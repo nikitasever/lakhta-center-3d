@@ -7235,106 +7235,146 @@ def create_hvac_insulated_duct_material(name="Mat_HVAC_Insulated_Duct") -> bpy.t
 
 def create_spire_perforated_mesh_material(name="Mat_Lakhta_Spire_Perforated_Mesh") -> bpy.types.Material:
     """
-    Fine perforated brushed stainless-steel openwork mesh for the 118m Spire (+377..+449m):
-    high-frequency micro-grid perforations + vertical stainless louver ribbing mixing
-    brushed silver-blue stainless steel (metallic=0.92, roughness=0.20) with airy sky-light
-    transmission (~0.36 effective openness) so internal diagrid truss & lights read cleanly.
+    Sprint 40 upgraded dark brushed stainless-steel perforated wind/acoustic spire mesh for
+    87-90F Spire (ref_d3_01, 0 TEX_IMAGE):
+    - #3C4047 dark gunmetal-stainless web (Metallic 0.86, Roughness 0.34, fine vertical brushing + AO).
+    - True triplanar crisp circular micro-perforations (~36% open area via MixShader(Transparent, Principled))
+      so internal diagonal spire trusses visibly show through in macro telephotos!
+    - Shadow-ray clean transparent passthrough + satisfies SPIRE_02 _material_has_translucency.
     """
     mat = make_clean_material(name)
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
 
     out = nodes.new("ShaderNodeOutputMaterial")
-    out.location = (820, 0)
+    out.location = (1320, 0)
 
     geom = nodes.new("ShaderNodeNewGeometry")
-    geom.location = (-1040, 0)
-    tc = nodes.new("ShaderNodeTexCoord")
-    tc.location = (-1040, -220)
+    geom.location = (-1420, 0)
 
-    # High-frequency 45-deg diamond perforated micro-mesh in world meters
-    rot_map = nodes.new("ShaderNodeMapping")
-    rot_map.location = (-820, 120)
-    rot_map.inputs["Rotation"].default_value = (0.0, 0.0, 0.785398)
-    links.new(geom.outputs["Position"], rot_map.inputs["Vector"])
+    # Triplanar wall coords for uniform circular micro-perforations on all 5 tapered spire faces
+    sep_p = nodes.new("ShaderNodeSeparateXYZ")
+    sep_p.location = (-1160, 220)
+    links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
 
-    vor = nodes.new("ShaderNodeTexVoronoi")
-    vor.location = (-600, 140)
-    vor.distance = "MANHATTAN"
-    vor.inputs["Scale"].default_value = 14.0
-    vor.inputs["Randomness"].default_value = 0.0
-    links.new(rot_map.outputs["Vector"], vor.inputs["Vector"])
+    sep_n = nodes.new("ShaderNodeSeparateXYZ")
+    sep_n.location = (-1160, -140)
+    links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
 
-    # ~36% aperture perforation mask (0 = open mesh hole, 1 = brushed stainless rib)
-    hole_ramp = nodes.new("ShaderNodeValToRGB")
-    hole_ramp.location = (-360, 140)
-    hole_ramp.color_ramp.elements[0].position = 0.27
-    hole_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    hole_ramp.color_ramp.elements[1].position = 0.34
-    hole_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
-    links.new(vor.outputs["Distance"], hole_ramp.inputs["Fac"])
+    abs_nx = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["X"], loc=(-940, -100))
+    abs_ny = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["Y"], loc=(-940, -200))
+    use_yz = _math_op(nodes, links, "GREATER_THAN", abs_nx, abs_ny, loc=(-740, -140))
 
-    # Fine vertical stainless louver ribs on UV.X so petals show crisp architectural lines
-    wave_rib = nodes.new("ShaderNodeTexWave")
-    wave_rib.location = (-600, -140)
-    wave_rib.wave_type = "BANDS"
-    wave_rib.bands_direction = "X"
-    wave_rib.inputs["Scale"].default_value = 14.0
-    links.new(tc.outputs["UV"], wave_rib.inputs["Vector"])
+    comb_xz = nodes.new("ShaderNodeCombineXYZ")
+    comb_xz.location = (-920, 320)
+    links.new(sep_p.outputs["X"], comb_xz.inputs["X"])
+    links.new(sep_p.outputs["Z"], comb_xz.inputs["Y"])
 
-    rib_ramp = nodes.new("ShaderNodeValToRGB")
-    rib_ramp.location = (-360, -140)
-    rib_ramp.color_ramp.elements[0].position = 0.42
-    rib_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    rib_ramp.color_ramp.elements[1].position = 0.54
-    rib_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
-    links.new(wave_rib.outputs["Fac"], rib_ramp.inputs["Fac"])
+    comb_yz = nodes.new("ShaderNodeCombineXYZ")
+    comb_yz.location = (-920, 140)
+    links.new(sep_p.outputs["Y"], comb_yz.inputs["X"])
+    links.new(sep_p.outputs["Z"], comb_yz.inputs["Y"])
 
-    steel_mask = _math_op(nodes, links, "MAXIMUM", hole_ramp.outputs["Color"], rib_ramp.outputs["Color"], use_clamp=True, loc=(-120, 40))
+    # Fine circular perforation lattice (Scale=24 -> ~4.2cm pitch, crisp in macro telephotos)
+    vor_xz = nodes.new("ShaderNodeTexVoronoi")
+    vor_xz.location = (-680, 320)
+    vor_xz.voronoi_dimensions = "2D"
+    vor_xz.feature = "F1"
+    vor_xz.inputs["Scale"].default_value = 24.0
+    vor_xz.inputs["Randomness"].default_value = 0.0
+    links.new(comb_xz.outputs["Vector"], vor_xz.inputs["Vector"])
 
-    # Brushed silver-blue stainless steel shader
+    vor_yz = nodes.new("ShaderNodeTexVoronoi")
+    vor_yz.location = (-680, 100)
+    vor_yz.voronoi_dimensions = "2D"
+    vor_yz.feature = "F1"
+    vor_yz.inputs["Scale"].default_value = 24.0
+    vor_yz.inputs["Randomness"].default_value = 0.0
+    links.new(comb_yz.outputs["Vector"], vor_yz.inputs["Vector"])
+
+    hole_dist = _mix_float(nodes, links, use_yz, vor_xz.outputs["Distance"], vor_yz.outputs["Distance"], loc=(-420, 200))
+
+    # ~36% open circular aperture (pi * 0.34^2 = 0.363): 0 = open hole, 1 = dark stainless web
+    hole_mask = nodes.new("ShaderNodeMapRange")
+    hole_mask.location = (-180, 200)
+    hole_mask.interpolation_type = "SMOOTHSTEP"
+    hole_mask.inputs["From Min"].default_value = 0.32
+    hole_mask.inputs["From Max"].default_value = 0.36
+    hole_mask.inputs["To Min"].default_value = 0.0
+    hole_mask.inputs["To Max"].default_value = 1.0
+    links.new(hole_dist, hole_mask.inputs["Value"])
+
+    # Fine vertical stainless brushing streaks
+    brush_map = nodes.new("ShaderNodeMapping")
+    brush_map.location = (-920, -360)
+    brush_map.inputs["Scale"].default_value = (18.0, 18.0, 1.8)
+    links.new(geom.outputs["Position"], brush_map.inputs["Vector"])
+
+    brush_n = nodes.new("ShaderNodeTexNoise")
+    brush_n.location = (-660, -360)
+    brush_n.inputs["Scale"].default_value = 4.5
+    brush_n.inputs["Detail"].default_value = 8.0
+    brush_n.inputs["Roughness"].default_value = 0.65
+    links.new(brush_map.outputs["Vector"], brush_n.inputs["Vector"])
+
+    # #3C4047 dark brushed stainless steel web
+    web_base = _mix_rgba(
+        nodes, links, brush_n.outputs["Fac"],
+        (0.044, 0.050, 0.060, 1.0),
+        (0.072, 0.080, 0.092, 1.0),
+        loc=(-180, -140),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-160, 20)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.0
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (120, -60)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(web_base, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.50, 0.52, 0.56, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(-20, 20)), ao_mult.inputs[7])
+
     steel_bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    steel_bsdf.location = (260, 180)
-    steel_bsdf.inputs["Base Color"].default_value = (0.74, 0.78, 0.84, 1.0)
-    steel_bsdf.inputs["Metallic"].default_value = 0.92
-    steel_bsdf.inputs["Roughness"].default_value = 0.20
-    ec = get_principled_socket(steel_bsdf, "Emission Color")
-    if ec:
-        ec.default_value = (0.86, 0.92, 1.0, 1.0)
-    es = get_principled_socket(steel_bsdf, "Emission Strength")
-    if es:
-        es.default_value = 0.0
+    steel_bsdf.location = (400, -40)
+    links.new(ao_mult.outputs[2], steel_bsdf.inputs["Base Color"])
+    steel_bsdf.inputs["Metallic"].default_value = 0.86
+    links.new(_mix_float(nodes, links, brush_n.outputs["Fac"], 0.30, 0.38, loc=(160, -240)), steel_bsdf.inputs["Roughness"])
 
     bump = nodes.new("ShaderNodeBump")
-    bump.location = (60, 10)
-    bump.inputs["Strength"].default_value = 0.18
-    bump.inputs["Distance"].default_value = 0.015
-    links.new(steel_mask, bump.inputs["Height"])
+    bump.location = (160, -400)
+    bump.inputs["Strength"].default_value = 0.10
+    bump.inputs["Distance"].default_value = 0.006
+    links.new(hole_mask.outputs["Result"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], steel_bsdf.inputs["Normal"])
 
-    # Airy sky-transmitting glass/aperture shader (satisfies SPIRE_02 translucency & avoids solid grey cone)
-    sky_bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    sky_bsdf.location = (260, -160)
-    sky_bsdf.inputs["Base Color"].default_value = (0.80, 0.89, 0.96, 1.0)
-    sky_bsdf.inputs["Roughness"].default_value = 0.03
-    sky_bsdf.inputs["IOR"].default_value = 1.50
-    tr = get_principled_socket(sky_bsdf, "Transmission Weight")
-    if tr:
-        tr.default_value = 0.92
-    al = get_principled_socket(sky_bsdf, "Alpha")
-    if al:
-        al.default_value = 0.24
-    tw = get_principled_socket(sky_bsdf, "Thin Wall")
-    if tw:
-        tw.default_value = True
+    # True transparent circular perforations (satisfies SPIRE_02 translucency + crystal-clear truss visibility)
+    transp_hole = nodes.new("ShaderNodeBsdfTransparent")
+    transp_hole.location = (400, 240)
+    transp_hole.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
 
-    mix_sh = nodes.new("ShaderNodeMixShader")
-    mix_sh.location = (560, 0)
-    links.new(steel_mask, mix_sh.inputs["Fac"])
-    links.new(sky_bsdf.outputs["BSDF"], mix_sh.inputs[1])
-    links.new(steel_bsdf.outputs["BSDF"], mix_sh.inputs[2])
+    mesh_sh = nodes.new("ShaderNodeMixShader")
+    mesh_sh.location = (740, 100)
+    links.new(hole_mask.outputs["Result"], mesh_sh.inputs["Fac"])
+    links.new(transp_hole.outputs["BSDF"], mesh_sh.inputs[1])
+    links.new(steel_bsdf.outputs["BSDF"], mesh_sh.inputs[2])
 
-    links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    # Clean shadow-ray passthrough so internal trusses catch soft perforated sunlight with zero fireflies
+    lp = nodes.new("ShaderNodeLightPath")
+    lp.location = (740, 320)
+    transp_shad = nodes.new("ShaderNodeBsdfTransparent")
+    transp_shad.location = (740, -140)
+    transp_shad.inputs["Color"].default_value = (0.42, 0.44, 0.46, 1.0)
+
+    final_sh = nodes.new("ShaderNodeMixShader")
+    final_sh.location = (1040, 60)
+    links.new(lp.outputs["Is Shadow Ray"], final_sh.inputs["Fac"])
+    links.new(mesh_sh.outputs["Shader"], final_sh.inputs[1])
+    links.new(transp_shad.outputs["BSDF"], final_sh.inputs[2])
+
+    links.new(final_sh.outputs["Shader"], out.inputs["Surface"])
     return mat
 
 
@@ -17239,6 +17279,1962 @@ def create_nordic_birch_bark_material(name="Mat_Nordic_Birch_Bark") -> bpy.types
     return mat
 
 
+# =============================================================================
+# SPRINT 38 — BLOCK D.1 MATERIALS (Tri Vetra, Tinkoff Arena / Lakhta Hall, Primorsky Pr.)
+# =============================================================================
+
+def _add_triplanar_panel_grid(
+    nodes, links, pos_sock, norm_sock,
+    brick_w: float, row_h: float, mortar_size: float, mortar_smooth: float,
+    col1, col2, mortar_col, offset: float = 0.0, loc_x: int = -760,
+):
+    """
+    Distortion-free triplanar architectural panel grid for curved crescents, cylindrical drums,
+    flat walls, and horizontal copings (zero cylinder-center singularity, zero UV dependency).
+    Horizontal joints strictly follow World Z around 360-degree curves; vertical joints stay
+    uniformly spaced via |Nx| vs |Ny| selection, switching to XY on horizontal faces (|Nz| > 0.707).
+    Returns (color_socket, mortar_fac_socket).
+    """
+    sep_p = nodes.new("ShaderNodeSeparateXYZ")
+    sep_p.location = (loc_x - 360, 160)
+    links.new(pos_sock, sep_p.inputs["Vector"])
+
+    sep_n = nodes.new("ShaderNodeSeparateXYZ")
+    sep_n.location = (loc_x - 360, -220)
+    links.new(norm_sock, sep_n.inputs["Vector"])
+
+    abs_nx = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["X"], loc=(loc_x - 180, -140))
+    abs_ny = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["Y"], loc=(loc_x - 180, -240))
+    abs_nz = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["Z"], loc=(loc_x - 180, -340))
+
+    use_yz = _math_op(nodes, links, "GREATER_THAN", abs_nx, abs_ny, loc=(loc_x, -180))
+    use_xy = _math_op(nodes, links, "GREATER_THAN", abs_nz, 0.707, loc=(loc_x, -340))
+
+    comb_xz = nodes.new("ShaderNodeCombineXYZ")
+    comb_xz.location = (loc_x - 120, 320)
+    links.new(sep_p.outputs["X"], comb_xz.inputs["X"])
+    links.new(sep_p.outputs["Z"], comb_xz.inputs["Y"])
+
+    comb_yz = nodes.new("ShaderNodeCombineXYZ")
+    comb_yz.location = (loc_x - 120, 140)
+    links.new(sep_p.outputs["Y"], comb_yz.inputs["X"])
+    links.new(sep_p.outputs["Z"], comb_yz.inputs["Y"])
+
+    comb_xy = nodes.new("ShaderNodeCombineXYZ")
+    comb_xy.location = (loc_x - 120, -20)
+    links.new(sep_p.outputs["X"], comb_xy.inputs["X"])
+    links.new(sep_p.outputs["Y"], comb_xy.inputs["Y"])
+
+    def _make_brick(vec_sock, ly):
+        b = nodes.new("ShaderNodeTexBrick")
+        b.location = (loc_x + 120, ly)
+        b.offset = offset
+        b.inputs["Scale"].default_value = 1.0
+        b.inputs["Brick Width"].default_value = brick_w
+        b.inputs["Row Height"].default_value = row_h
+        b.inputs["Mortar Size"].default_value = mortar_size
+        b.inputs["Mortar Smooth"].default_value = mortar_smooth
+        b.inputs["Color1"].default_value = col1
+        b.inputs["Color2"].default_value = col2
+        b.inputs["Mortar"].default_value = mortar_col
+        links.new(vec_sock, b.inputs["Vector"])
+        return b
+
+    b_xz = _make_brick(comb_xz.outputs["Vector"], 340)
+    b_yz = _make_brick(comb_yz.outputs["Vector"], 120)
+    b_xy = _make_brick(comb_xy.outputs["Vector"], -100)
+
+    col_wall = _mix_rgba(nodes, links, use_yz, b_xz.outputs["Color"], b_yz.outputs["Color"], loc=(loc_x + 360, 260))
+    col_out = _mix_rgba(nodes, links, use_xy, col_wall, b_xy.outputs["Color"], loc=(loc_x + 540, 220))
+
+    fac_wall = _mix_float(nodes, links, use_yz, b_xz.outputs["Fac"], b_yz.outputs["Fac"], loc=(loc_x + 360, 40))
+    fac_out = _mix_float(nodes, links, use_xy, fac_wall, b_xy.outputs["Fac"], loc=(loc_x + 540, 20))
+    return col_out, fac_out
+
+
+def _build_trivetra_porcelain_material(
+    name: str, col1, col2, mortar_col, rough_lo: float, rough_hi: float,
+    brick_w: float = 1.20, row_h: float = 0.60,
+) -> bpy.types.Material:
+    """
+    Shared builder for LCD 'Tri Vetra' ventilated architectural porcelain facades
+    (ref_d1_01, ref_d1_02, ref_d1_03b, 0 TEX_IMAGE):
+    - Triplanar 1.2m x 0.6m panel joint grid (crisp on curved crescents & flat parapets).
+    - Balanced AgX porcelain albedo, micro-ceramic grain, subtle clearcoat sheen, AO crevices.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1120, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (760, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1380, 0)
+
+    tile_col, mortar_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=brick_w, row_h=row_h, mortar_size=0.0085, mortar_smooth=0.06,
+        col1=col1, col2=col2, mortar_col=mortar_col, offset=0.0, loc_x=-760,
+    )
+    tile_mask = _math_op(nodes, links, "SUBTRACT", 1.0, mortar_fac, loc=(-40, 60))
+
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.location = (-360, -280)
+    grain.inputs["Scale"].default_value = 26.0
+    grain.inputs["Detail"].default_value = 8.0
+    grain.inputs["Roughness"].default_value = 0.65
+    links.new(geom.outputs["Position"], grain.inputs["Vector"])
+
+    macro = nodes.new("ShaderNodeTexNoise")
+    macro.location = (-360, -480)
+    macro.inputs["Scale"].default_value = 0.45
+    macro.inputs["Detail"].default_value = 4.0
+    macro.inputs["Roughness"].default_value = 0.55
+    links.new(geom.outputs["Position"], macro.inputs["Vector"])
+
+    # Subtle coastal weathering tint modulation (kept very tight so panels read clean architectural)
+    col_var = _mix_rgba(
+        nodes, links,
+        _math_op(nodes, links, "MULTIPLY", macro.outputs["Fac"], 0.10, loc=(-80, -340)),
+        tile_col,
+        (col1[0] * 0.88, col1[1] * 0.88, col1[2] * 0.86, 1.0),
+        loc=(180, 180),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (200, 380)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.4
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (480, 180)
+    ao_mult.inputs[0].default_value = 0.68
+    links.new(col_var, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.64, 0.64, 0.62, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(340, 380)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.02
+    r_face = _mix_float(nodes, links, grain.outputs["Fac"], rough_lo, rough_hi, loc=(140, -140))
+    links.new(_mix_float(nodes, links, tile_mask, 0.78, r_face, loc=(440, -40)), bsdf.inputs["Roughness"])
+
+    spec = get_principled_socket(bsdf, "Specular IOR Level")
+    if spec:
+        spec.default_value = 0.52
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        links.new(_mix_float(nodes, links, tile_mask, 0.0, 0.14, loc=(440, -120)), cw)
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.24
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (460, -260)
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.010
+    links.new(_mix_float(nodes, links, 0.18, tile_mask, grain.outputs["Fac"], loc=(180, -260)), bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_trivetra_ivory_porcelain_material(name="Mat_TriVetra_Ivory_Porcelain") -> bpy.types.Material:
+    """
+    Warm cream-ivory architectural ventilated porcelain for LCD 'Tri Vetra' mega-grid
+    (ref_d1_01, ref_d1_03b, 0 TEX_IMAGE): #D6D3C8 AgX-calibrated (zero white blowout),
+    Roughness 0.34, crisp 1.2m x 0.6m panel joint grooves + AO crevice darkening.
+    """
+    return _build_trivetra_porcelain_material(
+        name=name,
+        col1=(0.545, 0.518, 0.448, 1.0),
+        col2=(0.605, 0.576, 0.502, 1.0),
+        mortar_col=(0.155, 0.146, 0.130, 1.0),
+        rough_lo=0.31,
+        rough_hi=0.37,
+    )
+
+
+def create_trivetra_sage_accent_material(name="Mat_TriVetra_Sage_Accent") -> bpy.types.Material:
+    """
+    Muted Baltic seafoam/sage-green architectural porcelain for 'Mistral' lower vertical piers
+    & curved prow accents (ref_d1_01, ref_d1_02, 0 TEX_IMAGE): #728A83, Roughness 0.36, crisp panel seams + AO.
+    """
+    return _build_trivetra_porcelain_material(
+        name=name,
+        col1=(0.148, 0.228, 0.202, 1.0),
+        col2=(0.186, 0.276, 0.246, 1.0),
+        mortar_col=(0.042, 0.062, 0.056, 1.0),
+        rough_lo=0.33,
+        rough_hi=0.39,
+    )
+
+
+def create_trivetra_greige_porcelain_material(name="Mat_TriVetra_Greige_Porcelain") -> bpy.types.Material:
+    """
+    Warm taupe-greige ventilated porcelain for 'Briz' & 'Norte' crescents
+    (ref_d1_02, 0 TEX_IMAGE): #958D82, Roughness 0.38, crisp panel seams + AO.
+    """
+    return _build_trivetra_porcelain_material(
+        name=name,
+        col1=(0.265, 0.234, 0.196, 1.0),
+        col2=(0.322, 0.286, 0.242, 1.0),
+        mortar_col=(0.070, 0.062, 0.052, 1.0),
+        rough_lo=0.35,
+        rough_hi=0.41,
+    )
+
+
+def create_trivetra_gabion_stone_material(name="Mat_TriVetra_Gabion_Stone") -> bpy.types.Material:
+    """
+    Multi-tone angular Baltic granite cobbles packed inside galvanized steel wire-mesh gabion cages
+    for the 'Tri Vetra' waterfront terrace (ref_d1_01, 0 TEX_IMAGE):
+    - #6B6A66-#969086 multi-tone Voronoi rock facets + dark inter-cobble air voids + granite grain.
+    - Crisp triplanar galvanized steel welded wire-grid overlay (0.09m mesh, Metallic 0.85, Roughness 0.34).
+    - Stone Roughness 0.76, 2-stage fracture + cobble volume Bump (Strength 0.65) + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1320, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (940, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1480, 0)
+
+    # Slight organic warp so Voronoi cobbles look like tumbled angular granite rather than rigid hexagons
+    warp_n = nodes.new("ShaderNodeTexNoise")
+    warp_n.location = (-1220, 260)
+    warp_n.inputs["Scale"].default_value = 8.0
+    warp_n.inputs["Detail"].default_value = 4.0
+    warp_n.inputs["Roughness"].default_value = 0.62
+    links.new(geom.outputs["Position"], warp_n.inputs["Vector"])
+
+    warp_vec = nodes.new("ShaderNodeMix")
+    warp_vec.data_type = "VECTOR"
+    warp_vec.location = (-980, 220)
+    warp_vec.inputs[0].default_value = 0.035
+    links.new(geom.outputs["Position"], warp_vec.inputs[4])
+    links.new(warp_n.outputs["Color"], warp_vec.inputs[5])
+
+    # 3D Voronoi cobble IDs (13-18cm tumbled Baltic granite cobbles matching ref_d1_01)
+    vor_f1 = nodes.new("ShaderNodeTexVoronoi")
+    vor_f1.location = (-740, 320)
+    vor_f1.feature = "F1"
+    vor_f1.inputs["Scale"].default_value = 7.8
+    vor_f1.inputs["Randomness"].default_value = 0.92
+    links.new(warp_vec.outputs[1], vor_f1.inputs["Vector"])
+
+    vor_edge = nodes.new("ShaderNodeTexVoronoi")
+    vor_edge.location = (-740, 60)
+    vor_edge.feature = "DISTANCE_TO_EDGE"
+    vor_edge.inputs["Scale"].default_value = 7.8
+    vor_edge.inputs["Randomness"].default_value = 0.92
+    links.new(warp_vec.outputs[1], vor_edge.inputs["Vector"])
+
+    sep_cid = nodes.new("ShaderNodeSeparateColor")
+    sep_cid.location = (-500, 360)
+    links.new(vor_f1.outputs["Color"], sep_cid.inputs["Color"])
+
+    # Multi-tone granite cobble palette matching ref_d1_01 (#6B6A66 - #969086 + warm Baltic buff/pinkish stones)
+    cob_ramp = nodes.new("ShaderNodeValToRGB")
+    cob_ramp.location = (-280, 380)
+    cob_ramp.color_ramp.elements[0].position = 0.12
+    cob_ramp.color_ramp.elements[0].color = (0.105, 0.100, 0.094, 1.0)    # Dark charcoal-grey granite cobble
+    cob_ramp.color_ramp.elements[1].position = 0.86
+    cob_ramp.color_ramp.elements[1].color = (0.365, 0.325, 0.270, 1.0)    # Warm buff-sandstone/granite cobble (#969086)
+    e1 = cob_ramp.color_ramp.elements.new(0.38)
+    e1.color = (0.195, 0.188, 0.178, 1.0)                                 # Medium grey granite (#6B6A66)
+    e2 = cob_ramp.color_ramp.elements.new(0.64)
+    e2.color = (0.295, 0.238, 0.192, 1.0)                                 # Warm pinkish Baltic granite cobble
+    links.new(sep_cid.outputs["Red"], cob_ramp.inputs["Fac"])
+
+    # Deep inter-cobble dark air cavities
+    cavity = nodes.new("ShaderNodeMapRange")
+    cavity.location = (-460, 60)
+    cavity.interpolation_type = "SMOOTHSTEP"
+    cavity.inputs["From Min"].default_value = 0.015
+    cavity.inputs["From Max"].default_value = 0.15
+    cavity.inputs["To Min"].default_value = 0.0
+    cavity.inputs["To Max"].default_value = 1.0
+    links.new(vor_edge.outputs["Distance"], cavity.inputs["Value"])
+
+    # Fine granite mineral fracture grain
+    rock_n = nodes.new("ShaderNodeTexNoise")
+    rock_n.location = (-740, -220)
+    rock_n.inputs["Scale"].default_value = 46.0
+    rock_n.inputs["Detail"].default_value = 10.0
+    rock_n.inputs["Roughness"].default_value = 0.78
+    links.new(geom.outputs["Position"], rock_n.inputs["Vector"])
+
+    stone_tex = _mix_rgba(
+        nodes, links, 0.22,
+        cob_ramp.outputs["Color"],
+        _mix_rgba(nodes, links, rock_n.outputs["Fac"], (0.09, 0.086, 0.080, 1.0), (0.36, 0.33, 0.29, 1.0), loc=(-260, -180)),
+        loc=(-20, 300),
+    )
+    stone_cav = _mix_rgba(nodes, links, cavity.outputs["Result"], (0.020, 0.019, 0.018, 1.0), stone_tex, loc=(180, 260))
+
+    # Crisp delicate triplanar galvanized welded steel wire-mesh gabion cage (0.10m x 0.10m, 3.8mm wire)
+    _, wire_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=0.10, row_h=0.10, mortar_size=0.0038, mortar_smooth=0.08,
+        col1=(0.0, 0.0, 0.0, 1.0), col2=(0.0, 0.0, 0.0, 1.0), mortar_col=(1.0, 1.0, 1.0, 1.0),
+        offset=0.0, loc_x=-760,
+    )
+
+    # Wire color slightly weathered galvanized steel (#888E94 linear ~0.24..0.27) so cobbles dominate
+    col_with_wire = _mix_rgba(nodes, links, wire_fac, stone_cav, (0.24, 0.25, 0.27, 1.0), loc=(420, 220))
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (400, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.90
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (660, 220)
+    ao_mult.inputs[0].default_value = 0.78
+    links.new(col_with_wire, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.48, 0.47, 0.45, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(540, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic 0.85 on galvanized wire mesh, 0.0 on granite cobbles
+    links.new(_mix_float(nodes, links, wire_fac, 0.0, 0.85, loc=(640, 20)), bsdf.inputs["Metallic"])
+
+    # Roughness 0.72..0.82 (avg 0.76) on granite cobbles, 0.34 on galvanized wire
+    r_stone = _mix_float(nodes, links, rock_n.outputs["Fac"], 0.71, 0.82, loc=(360, -80))
+    links.new(_mix_float(nodes, links, wire_fac, r_stone, 0.34, loc=(640, -80)), bsdf.inputs["Roughness"])
+
+    # 2-stage chained Bump: fine granite fracture -> strong cobble volume + welded wire relief
+    bump_fine = nodes.new("ShaderNodeBump")
+    bump_fine.location = (380, -280)
+    bump_fine.inputs["Strength"].default_value = 0.42
+    bump_fine.inputs["Distance"].default_value = 0.012
+    links.new(rock_n.outputs["Fac"], bump_fine.inputs["Height"])
+
+    cob_vol = _math_op(nodes, links, "MAXIMUM", cavity.outputs["Result"], _math_op(nodes, links, "MULTIPLY", wire_fac, 1.15, loc=(220, -140)), loc=(420, -160))
+    bump_main = nodes.new("ShaderNodeBump")
+    bump_main.location = (660, -240)
+    bump_main.inputs["Strength"].default_value = 0.65
+    bump_main.inputs["Distance"].default_value = 0.042
+    links.new(cob_vol, bump_main.inputs["Height"])
+    links.new(bump_fine.outputs["Normal"], bump_main.inputs["Normal"])
+    links.new(bump_main.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_tinkoff_drum_composite_material(name="Mat_Tinkoff_Drum_Composite") -> bpy.types.Material:
+    """
+    Warm satin light-grey/ivory architectural aluminum composite (Alucobond) panels for
+    'Tinkoff Arena / Lakhta Hall' cylindrical drum (ref_d1_04, ref_d1_06, 0 TEX_IMAGE):
+    - #CFD0CA AgX-calibrated, Metallic 0.28, Roughness 0.28, triplanar 2.4m x 1.2m cassette joints + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1120, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (760, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1380, 0)
+
+    # Wide 2.4m x 1.2m satin Alucobond cassette panels wrapping cleanly around the cylindrical drum
+    panel_col, seam_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=2.40, row_h=1.20, mortar_size=0.015, mortar_smooth=0.06,
+        col1=(0.485, 0.490, 0.468, 1.0),
+        col2=(0.532, 0.536, 0.512, 1.0),
+        mortar_col=(0.045, 0.048, 0.052, 1.0),
+        offset=0.0, loc_x=-760,
+    )
+    panel_mask = _math_op(nodes, links, "SUBTRACT", 1.0, seam_fac, loc=(-40, 60))
+
+    # Ultra-fine satin anodized micro-grain
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.location = (-360, -260)
+    grain.inputs["Scale"].default_value = 34.0
+    grain.inputs["Detail"].default_value = 6.0
+    grain.inputs["Roughness"].default_value = 0.55
+    links.new(geom.outputs["Position"], grain.inputs["Vector"])
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (200, 380)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.6
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (480, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(panel_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.60, 0.61, 0.62, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(340, 380)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic 0.28 on satin composite panel face, 0.05 in dark gasket seam
+    links.new(_mix_float(nodes, links, panel_mask, 0.05, 0.28, loc=(440, 40)), bsdf.inputs["Metallic"])
+
+    r_face = _mix_float(nodes, links, grain.outputs["Fac"], 0.25, 0.31, loc=(140, -140))
+    links.new(_mix_float(nodes, links, panel_mask, 0.78, r_face, loc=(440, -40)), bsdf.inputs["Roughness"])
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        links.new(_mix_float(nodes, links, panel_mask, 0.0, 0.22, loc=(440, -120)), cw)
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.16
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (460, -240)
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.014
+    links.new(_mix_float(nodes, links, 0.08, panel_mask, grain.outputs["Fac"], loc=(180, -240)), bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_tinkoff_visor_charcoal_material(name="Mat_Tinkoff_Visor_Charcoal") -> bpy.types.Material:
+    """
+    Matte dark-charcoal anodized structural steel for 'Tinkoff Arena / Lakhta Hall' cantilevered
+    ribbed perimeter visor & drum trim (ref_d1_04, 0 TEX_IMAGE):
+    - #1E242B, Metallic 0.78, Roughness 0.34, subtle directional brushing + AO rib darkening.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (980, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (620, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-980, 0)
+
+    brush_map = nodes.new("ShaderNodeMapping")
+    brush_map.location = (-740, -120)
+    brush_map.inputs["Scale"].default_value = (14.0, 14.0, 2.2)
+    links.new(geom.outputs["Position"], brush_map.inputs["Vector"])
+
+    brush_n = nodes.new("ShaderNodeTexNoise")
+    brush_n.location = (-480, -120)
+    brush_n.inputs["Scale"].default_value = 3.8
+    brush_n.inputs["Detail"].default_value = 8.0
+    brush_n.inputs["Roughness"].default_value = 0.62
+    links.new(brush_map.outputs["Vector"], brush_n.inputs["Vector"])
+
+    fine_n = nodes.new("ShaderNodeTexNoise")
+    fine_n.location = (-480, -340)
+    fine_n.inputs["Scale"].default_value = 65.0
+    fine_n.inputs["Detail"].default_value = 6.0
+    links.new(geom.outputs["Position"], fine_n.inputs["Vector"])
+
+    # #1E242B charcoal anodized steel linear base (~0.015..0.028)
+    base_col = _mix_rgba(
+        nodes, links, brush_n.outputs["Fac"],
+        (0.013, 0.018, 0.025, 1.0),
+        (0.024, 0.031, 0.042, 1.0),
+        loc=(-140, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-120, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.2
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (260, 180)
+    ao_mult.inputs[0].default_value = 0.78
+    links.new(base_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.48, 0.50, 0.54, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(80, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.78
+    links.new(_mix_float(nodes, links, brush_n.outputs["Fac"], 0.30, 0.38, loc=(240, -20)), bsdf.inputs["Roughness"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (280, -220)
+    bump.inputs["Strength"].default_value = 0.055
+    bump.inputs["Distance"].default_value = 0.005
+    links.new(_mix_float(nodes, links, 0.35, brush_n.outputs["Fac"], fine_n.outputs["Fac"], loc=(-40, -220)), bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_tinkoff_marquee_glow_material(name="Mat_Tinkoff_Marquee_Glow") -> bpy.types.Material:
+    """
+    Illuminated architectural marquee channel-letter face for 'Tinkoff Arena / Lakhta Hall'
+    (ref_d1_04, ref_d1_06, 0 TEX_IMAGE):
+    - Crisp glossy white acrylic face (#F4F6F8, Roughness 0.16, Coat 0.45).
+    - Keyframed diurnal Emission Strength: f1..1120 = 0.80 -> f1380..1440 = 6.80 (clean crisp
+      night marquee glow matching ref_d1_06 without AgX clipping).
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (260, 0)
+
+    bsdf.inputs["Base Color"].default_value = (0.78, 0.81, 0.84, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.16
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.45
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.05
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (0.96, 0.98, 1.0, 1.0)
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 0.80), (1120, 0.80), (1260, 1.35), (1310, 4.20), (1380, 6.80), (1440, 6.80)],
+    )
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_primorsky_terracotta_paver_material(name="Mat_Primorsky_Terracotta_Paver") -> bpy.types.Material:
+    """
+    Authentic St. Petersburg terracotta-brown interlocking 2:1 herringbone concrete plaza pavers
+    (ref_d1_09 Savushkina / Mercury Plaza, 0 TEX_IMAGE):
+    - Exact zero-overlap procedural 2:1 herringbone lattice (11cm x 22cm bricks rotated 45 deg)
+      with unified per-paver WhiteNoise ID across both halves of each brick.
+    - #6D5956 muted terracotta-brown with subtle dusty-rose/brown per-paver variation, fine
+      sandy granite-concrete aggregate speckle, dark-grey sand joints, dampness Roughness 0.48..0.72,
+      crisp chamfered paver bump & AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1560, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (1180, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1820, 0)
+
+    # Rotate XY by 45 deg and scale to 11cm paver module (22cm x 11cm authentic SPb brick)
+    rot_map = nodes.new("ShaderNodeMapping")
+    rot_map.location = (-1560, 120)
+    rot_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(45.0))
+    rot_map.inputs["Scale"].default_value = (1.0 / 0.11, 1.0 / 0.11, 1.0)
+    links.new(geom.outputs["Position"], rot_map.inputs["Vector"])
+
+    sep_uv = nodes.new("ShaderNodeSeparateXYZ")
+    sep_uv.location = (-1320, 120)
+    links.new(rot_map.outputs["Vector"], sep_uv.inputs["Vector"])
+
+    iu = _math_op(nodes, links, "FLOOR", sep_uv.outputs["X"], loc=(-1100, 320))
+    iv = _math_op(nodes, links, "FLOOR", sep_uv.outputs["Y"], loc=(-1100, 180))
+    fu = _math_op(nodes, links, "FRACT", sep_uv.outputs["X"], loc=(-1100, -40))
+    fv = _math_op(nodes, links, "FRACT", sep_uv.outputs["Y"], loc=(-1100, -180))
+
+    # Exact 4-state herringbone tiling parity: q = floored_mod(iu + iv, 4) in {0, 1, 2, 3}
+    # q=0,1: horizontal 2x1 brick; q=2,3: vertical 1x2 brick
+    sum_i = _math_op(nodes, links, "ADD", iu, iv, loc=(-900, 260))
+    q = _math_op(nodes, links, "FLOORED_MODULO", sum_i, 4.0, loc=(-720, 260))
+
+    is_v = _math_op(nodes, links, "GREATER_THAN", q, 1.5, loc=(-520, 320))
+    # q_is_1 = (0.5 < q < 1.5), q_is_3 = (q > 2.5)
+    q_gt05 = _math_op(nodes, links, "GREATER_THAN", q, 0.5, loc=(-520, 180))
+    q_lt15 = _math_op(nodes, links, "LESS_THAN", q, 1.5, loc=(-520, 80))
+    q_is_1 = _math_op(nodes, links, "MULTIPLY", q_gt05, q_lt15, loc=(-320, 140))
+    q_is_3 = _math_op(nodes, links, "GREATER_THAN", q, 2.5, loc=(-320, 40))
+
+    # Unified Brick ID: (iu - q_is_1, iv - q_is_3, 0) so both halves of a brick share exact ID
+    id_x = _math_op(nodes, links, "SUBTRACT", iu, q_is_1, loc=(-100, 320))
+    id_y = _math_op(nodes, links, "SUBTRACT", iv, q_is_3, loc=(-100, 180))
+    comb_id = nodes.new("ShaderNodeCombineXYZ")
+    comb_id.location = (100, 260)
+    links.new(id_x, comb_id.inputs["X"])
+    links.new(id_y, comb_id.inputs["Y"])
+
+    wn_id = nodes.new("ShaderNodeTexWhiteNoise")
+    wn_id.location = (280, 260)
+    wn_id.noise_dimensions = "3D"
+    links.new(comb_id.outputs["Vector"], wn_id.inputs["Vector"])
+
+    # Exact edge distance to nearest brick mortar seam
+    # Horizontal brick (q=0,1): lx = fu + q in [0, 2], short axis = fv in [0, 1]
+    lx = _math_op(nodes, links, "ADD", fu, q, loc=(-700, -40))
+    d_lx = _math_op(nodes, links, "MINIMUM", lx, _math_op(nodes, links, "SUBTRACT", 2.0, lx, loc=(-520, -100)), loc=(-320, -60))
+    d_fv = _math_op(nodes, links, "MINIMUM", fv, _math_op(nodes, links, "SUBTRACT", 1.0, fv, loc=(-520, -220)), loc=(-320, -180))
+    dist_h = _math_op(nodes, links, "MINIMUM", d_lx, d_fv, loc=(-120, -100))
+
+    # Vertical brick (q=2,3): ly = fv + (q - 2) in [0, 2], short axis = fu in [0, 1]
+    q_m2 = _math_op(nodes, links, "SUBTRACT", q, 2.0, loc=(-700, -300))
+    ly = _math_op(nodes, links, "ADD", fv, q_m2, loc=(-520, -340))
+    d_ly = _math_op(nodes, links, "MINIMUM", ly, _math_op(nodes, links, "SUBTRACT", 2.0, ly, loc=(-340, -400)), loc=(-140, -340))
+    d_fu = _math_op(nodes, links, "MINIMUM", fu, _math_op(nodes, links, "SUBTRACT", 1.0, fu, loc=(-340, -500)), loc=(-140, -460))
+    dist_v = _math_op(nodes, links, "MINIMUM", d_ly, d_fu, loc=(60, -380))
+
+    edge_dist = _mix_float(nodes, links, is_v, dist_h, dist_v, loc=(240, -180))
+
+    # Crisp 6mm chamfered sand joint mask: 0 in joint, 1 on paver top face
+    paver_mask = nodes.new("ShaderNodeMapRange")
+    paver_mask.location = (440, -180)
+    paver_mask.interpolation_type = "SMOOTHSTEP"
+    paver_mask.inputs["From Min"].default_value = 0.038
+    paver_mask.inputs["From Max"].default_value = 0.082
+    paver_mask.inputs["To Min"].default_value = 0.0
+    paver_mask.inputs["To Max"].default_value = 1.0
+    links.new(edge_dist, paver_mask.inputs["Value"])
+
+    # Per-paver authentic St. Petersburg terracotta-brown palette (#6D5956 in ref_d1_09)
+    paver_ramp = nodes.new("ShaderNodeValToRGB")
+    paver_ramp.location = (480, 280)
+    paver_ramp.color_ramp.elements[0].position = 0.12
+    paver_ramp.color_ramp.elements[0].color = (0.115, 0.068, 0.062, 1.0)    # Darker damp/fired terracotta
+    paver_ramp.color_ramp.elements[1].position = 0.90
+    paver_ramp.color_ramp.elements[1].color = (0.205, 0.135, 0.124, 1.0)    # Dusty rose-terracotta paver
+    e_mid = paver_ramp.color_ramp.elements.new(0.52)
+    e_mid.color = (0.156, 0.100, 0.092, 1.0)                                # Core #6D5956 SPb paver tone
+    links.new(wn_id.outputs["Value"], paver_ramp.inputs["Fac"])
+
+    # Fine sandy concrete-granite aggregate speckle & Baltic dampness patches
+    speckle = nodes.new("ShaderNodeTexNoise")
+    speckle.location = (180, -480)
+    speckle.inputs["Scale"].default_value = 135.0
+    speckle.inputs["Detail"].default_value = 8.0
+    speckle.inputs["Roughness"].default_value = 0.78
+    links.new(geom.outputs["Position"], speckle.inputs["Vector"])
+
+    damp = nodes.new("ShaderNodeTexNoise")
+    damp.location = (180, -680)
+    damp.inputs["Scale"].default_value = 0.36
+    damp.inputs["Detail"].default_value = 4.0
+    damp.inputs["Roughness"].default_value = 0.58
+    links.new(geom.outputs["Position"], damp.inputs["Vector"])
+
+    brick_col = _mix_rgba(
+        nodes, links, 0.24,
+        paver_ramp.outputs["Color"],
+        _mix_rgba(nodes, links, speckle.outputs["Fac"], (0.095, 0.062, 0.058, 1.0), (0.265, 0.215, 0.200, 1.0), loc=(460, -460)),
+        loc=(740, 220),
+    )
+    col_with_mortar = _mix_rgba(nodes, links, paver_mask.outputs["Result"], (0.034, 0.032, 0.030, 1.0), brick_col, loc=(900, 180))
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (700, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.2
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (1000, 220)
+    ao_mult.inputs[0].default_value = 0.70
+    links.new(col_with_mortar, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.56, 0.55, 0.54, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(860, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    # Subtle Baltic dampness roughness variation 0.48..0.72 on paver tops, 0.86 in sand mortar joints
+    r_paver = _mix_float(nodes, links, damp.outputs["Fac"], 0.48, 0.72, loc=(680, -340))
+    links.new(_mix_float(nodes, links, paver_mask.outputs["Result"], 0.86, r_paver, loc=(920, -40)), bsdf.inputs["Roughness"])
+
+    bump_h = _mix_float(nodes, links, 0.16, paver_mask.outputs["Result"], speckle.outputs["Fac"], loc=(740, -240))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (940, -240)
+    bump.inputs["Strength"].default_value = 0.34
+    bump.inputs["Distance"].default_value = 0.012
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_spb_ped_sign_neonyellow_material(name="Mat_SPB_Ped_Sign_NeonYellow") -> bpy.types.Material:
+    """
+    St. Petersburg / Russian GOST retro-reflective fluorescent yellow-green border for overhead
+    pedestrian crossing gantry signs (ref_d1_07, 0 TEX_IMAGE):
+    - #C8D824 vivid fluorescent chartreuse-yellow, Roughness 0.22, micro-prismatic diamond
+      retro-reflective sheeting facets, subtle Coat Weight 0.65.
+    - Keyframed diurnal retro-reflection Emission Strength: f1..1120 = 0.05 -> f1380..1440 = 0.55.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (920, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (560, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-720, 0)
+
+    # Fine micro-prismatic retro-reflective sheeting honeycomb/diamond cells
+    prism = nodes.new("ShaderNodeTexVoronoi")
+    prism.location = (-440, -100)
+    prism.feature = "F1"
+    prism.distance = "MANHATTAN"
+    prism.inputs["Scale"].default_value = 180.0
+    prism.inputs["Randomness"].default_value = 0.12
+    links.new(geom.outputs["Position"], prism.inputs["Vector"])
+
+    # Vivid GOST #C8D824 fluorescent yellow-green calibrated for AgX
+    col_sign = _mix_rgba(
+        nodes, links, prism.outputs["Distance"],
+        (0.50, 0.62, 0.018, 1.0),
+        (0.60, 0.72, 0.026, 1.0),
+        loc=(140, 140),
+    )
+    links.new(col_sign, bsdf.inputs["Base Color"])
+    bsdf.inputs["Metallic"].default_value = 0.08
+    links.new(_mix_float(nodes, links, prism.outputs["Distance"], 0.18, 0.26, loc=(220, -40)), bsdf.inputs["Roughness"])
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.65
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.08
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (0.72, 0.86, 0.04, 1.0)
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 0.05), (1120, 0.05), (1260, 0.16), (1310, 0.38), (1380, 0.55), (1440, 0.55)],
+    )
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (260, -220)
+    bump.inputs["Strength"].default_value = 0.035
+    bump.inputs["Distance"].default_value = 0.002
+    links.new(prism.outputs["Distance"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+# =============================================================================
+# SPRINT 39 — BLOCK D.2 MATERIALS (Primorsky Victory Park & Krestovsky Island)
+# =============================================================================
+
+def create_victory_fountain_granite_material(name="Mat_Victory_Fountain_Granite") -> bpy.types.Material:
+    """
+    Warm reddish-brown honed Karelian granite for the circular Central Fountain Plaza basin rim
+    (ref_d2_03, 0 TEX_IMAGE): #7B5850 w/ pink feldspar, quartz & dark biotite mineral speckle,
+    distortion-free triplanar block joints around circular rim, Roughness 0.28..0.38, damp sheen + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1280, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (900, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1480, 0)
+
+    # Radial/triplanar Karelian granite coping block joints (2.0m blocks around curved basin)
+    block_col, seam_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=2.00, row_h=0.95, mortar_size=0.008, mortar_smooth=0.08,
+        col1=(0.178, 0.086, 0.072, 1.0),    # Core warm #7B5850 Karelian reddish-brown granite
+        col2=(0.222, 0.112, 0.094, 1.0),    # Subtle block-to-block warm tone variation
+        mortar_col=(0.048, 0.036, 0.032, 1.0),
+        offset=0.5, loc_x=-780,
+    )
+    stone_mask = _math_op(nodes, links, "SUBTRACT", 1.0, seam_fac, loc=(-40, 60))
+
+    # Pink feldspar & pale quartz crystal grain
+    feldspar = nodes.new("ShaderNodeTexNoise")
+    feldspar.location = (-560, -240)
+    feldspar.inputs["Scale"].default_value = 48.0
+    feldspar.inputs["Detail"].default_value = 10.0
+    feldspar.inputs["Roughness"].default_value = 0.78
+    links.new(geom.outputs["Position"], feldspar.inputs["Vector"])
+
+    # Dark biotite mica flecks
+    biotite = nodes.new("ShaderNodeTexVoronoi")
+    biotite.location = (-560, -460)
+    biotite.feature = "F1"
+    biotite.inputs["Scale"].default_value = 95.0
+    biotite.inputs["Randomness"].default_value = 0.96
+    links.new(geom.outputs["Position"], biotite.inputs["Vector"])
+
+    sep_bio = nodes.new("ShaderNodeSeparateColor")
+    sep_bio.location = (-340, -460)
+    links.new(biotite.outputs["Color"], sep_bio.inputs["Color"])
+
+    r_bio = nodes.new("ShaderNodeValToRGB")
+    r_bio.location = (-140, -460)
+    r_bio.color_ramp.elements[0].position = 0.64
+    r_bio.color_ramp.elements[1].position = 0.82
+    links.new(sep_bio.outputs["Red"], r_bio.inputs["Fac"])
+
+    # Subtle fountain spray dampness variation
+    damp = nodes.new("ShaderNodeTexNoise")
+    damp.location = (-560, -680)
+    damp.inputs["Scale"].default_value = 1.5
+    damp.inputs["Detail"].default_value = 4.0
+    damp.inputs["Roughness"].default_value = 0.58
+    links.new(geom.outputs["Position"], damp.inputs["Vector"])
+
+    gran_f = _mix_rgba(
+        nodes, links, 0.30,
+        block_col,
+        _mix_rgba(nodes, links, feldspar.outputs["Fac"], (0.145, 0.068, 0.056, 1.0), (0.340, 0.195, 0.168, 1.0), loc=(-180, -240)),
+        loc=(180, 200),
+    )
+    bio_fac = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", r_bio.outputs["Color"], stone_mask, loc=(80, -420)), 0.48, loc=(240, -420))
+    gran_speck = _mix_rgba(nodes, links, bio_fac, gran_f, (0.032, 0.026, 0.024, 1.0), loc=(420, 180))
+
+    # Subtle damp splash rim darkening
+    damp_dark = _mix_rgba(
+        nodes, links,
+        _math_op(nodes, links, "MULTIPLY", damp.outputs["Fac"], 0.24, loc=(240, -600)),
+        gran_speck,
+        (0.095, 0.044, 0.036, 1.0),
+        loc=(560, 180),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (440, 400)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.2
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (700, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(damp_dark, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.56, 0.54, 0.52, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(580, 400)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    # Honed Karelian granite Roughness 0.26..0.38 (smoother in damp splash zones), 0.72 in joint
+    r_face = _mix_float(nodes, links, damp.outputs["Fac"], 0.38, 0.26, loc=(440, -80))
+    links.new(_mix_float(nodes, links, stone_mask, 0.72, r_face, loc=(660, -40)), bsdf.inputs["Roughness"])
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        links.new(_mix_float(nodes, links, stone_mask, 0.0, _mix_float(nodes, links, damp.outputs["Fac"], 0.22, 0.55, loc=(440, -180)), loc=(660, -140)), cw)
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.14
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (660, -280)
+    bump.inputs["Strength"].default_value = 0.14
+    bump.inputs["Distance"].default_value = 0.008
+    links.new(_mix_float(nodes, links, 0.35, stone_mask, feldspar.outputs["Fac"], loc=(420, -280)), bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_victory_rotunda_plaster_material(name="Mat_Victory_Rotunda_Plaster") -> bpy.types.Material:
+    """
+    Classical St. Petersburg warm alabaster-white architectural stucco/limestone for the 8-column
+    Lebyazhy Pond Rotunda & classical pondside flower urns (ref_d2_05/06, 0 TEX_IMAGE):
+    - #D8D6CE balanced under AgX (zero sun highlight blowout), Roughness 0.52, micro-plaster grain + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1020, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (660, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-980, 0)
+
+    # Broad heritage lime-stucco tonal patina
+    patina = nodes.new("ShaderNodeTexNoise")
+    patina.location = (-680, 180)
+    patina.inputs["Scale"].default_value = 1.4
+    patina.inputs["Detail"].default_value = 5.0
+    patina.inputs["Roughness"].default_value = 0.62
+    links.new(geom.outputs["Position"], patina.inputs["Vector"])
+
+    # Fine mineral lime-sand plaster micro-grain
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.location = (-680, -120)
+    grain.inputs["Scale"].default_value = 62.0
+    grain.inputs["Detail"].default_value = 10.0
+    grain.inputs["Roughness"].default_value = 0.78
+    links.new(geom.outputs["Position"], grain.inputs["Vector"])
+
+    # AgX-safe warm alabaster-white (#D8D6CE -> linear ~0.51..0.59, never blinding white)
+    base_col = _mix_rgba(
+        nodes, links, patina.outputs["Fac"],
+        (0.505, 0.492, 0.452, 1.0),
+        (0.590, 0.576, 0.532, 1.0),
+        loc=(-260, 180),
+    )
+    plaster_col = _mix_rgba(
+        nodes, links, 0.10,
+        base_col,
+        _mix_rgba(nodes, links, grain.outputs["Fac"], (0.42, 0.41, 0.38, 1.0), (0.64, 0.63, 0.59, 1.0), loc=(-260, -100)),
+        loc=(40, 180),
+    )
+
+    # Strong architectural AO crevice shading inside column fluting, capitals & urn reliefs
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (60, 380)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.90
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (360, 180)
+    ao_mult.inputs[0].default_value = 0.78
+    links.new(plaster_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.54, 0.53, 0.50, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(220, 380)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    links.new(_mix_float(nodes, links, patina.outputs["Fac"], 0.47, 0.58, loc=(320, -20)), bsdf.inputs["Roughness"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (360, -220)
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.008
+    links.new(_mix_float(nodes, links, 0.35, grain.outputs["Fac"], patina.outputs["Fac"], loc=(60, -220)), bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_victory_verdigris_copper_material(name="Mat_Victory_Verdigris_Copper") -> bpy.types.Material:
+    """
+    Oxidized St. Petersburg verdigris patina copper roof for the Lebyazhy Pond Rotunda dome
+    (ref_d2_05, 0 TEX_IMAGE): #52836A-#3B624F mottled patina over dark weathered bronze hints,
+    Metallic 0.38, Roughness 0.44, triplanar standing-seam ribs + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1220, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (840, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1320, 0)
+
+    # Organic rainwater-streaked verdigris patina
+    streak_map = nodes.new("ShaderNodeMapping")
+    streak_map.location = (-1040, 260)
+    streak_map.inputs["Scale"].default_value = (2.2, 2.2, 0.65)
+    links.new(geom.outputs["Position"], streak_map.inputs["Vector"])
+
+    patina_n = nodes.new("ShaderNodeTexNoise")
+    patina_n.location = (-780, 260)
+    patina_n.inputs["Scale"].default_value = 1.65
+    patina_n.inputs["Detail"].default_value = 8.0
+    patina_n.inputs["Roughness"].default_value = 0.66
+    links.new(streak_map.outputs["Vector"], patina_n.inputs["Vector"])
+
+    fine_n = nodes.new("ShaderNodeTexNoise")
+    fine_n.location = (-780, -40)
+    fine_n.inputs["Scale"].default_value = 24.0
+    fine_n.inputs["Detail"].default_value = 8.0
+    fine_n.inputs["Roughness"].default_value = 0.72
+    links.new(geom.outputs["Position"], fine_n.inputs["Vector"])
+
+    # Classic SPb oxidized copper ramp: dark bronze underside -> deep #3B624F -> bright #52836A verdigris
+    pat_ramp = nodes.new("ShaderNodeValToRGB")
+    pat_ramp.location = (-440, 280)
+    pat_ramp.color_ramp.elements[0].position = 0.22
+    pat_ramp.color_ramp.elements[0].color = (0.068, 0.054, 0.036, 1.0)    # Dark oxidized bronze hint
+    pat_ramp.color_ramp.elements[1].position = 0.80
+    pat_ramp.color_ramp.elements[1].color = (0.105, 0.275, 0.175, 1.0)    # Classic SPb #52836A verdigris
+    e1 = pat_ramp.color_ramp.elements.new(0.42)
+    e1.color = (0.045, 0.132, 0.084, 1.0)                                 # Deep #3B624F patina
+    e2 = pat_ramp.color_ramp.elements.new(0.64)
+    e2.color = (0.078, 0.215, 0.138, 1.0)                                 # Mid sea-verdigris copper
+    links.new(patina_n.outputs["Fac"], pat_ramp.inputs["Fac"])
+
+    # Subtle standing-seam metal sheet ribs (~0.55m spacing)
+    _, seam_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=0.55, row_h=3.20, mortar_size=0.018, mortar_smooth=0.14,
+        col1=(0.0, 0.0, 0.0, 1.0), col2=(0.0, 0.0, 0.0, 1.0), mortar_col=(1.0, 1.0, 1.0, 1.0),
+        offset=0.0, loc_x=-780,
+    )
+
+    col_seam = _mix_rgba(nodes, links, seam_fac, pat_ramp.outputs["Color"], (0.036, 0.085, 0.056, 1.0), loc=(180, 220))
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (220, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.0
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (480, 220)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(col_seam, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.50, 0.54, 0.52, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(360, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic ~0.38 average (more metallic on darker worn bronze, chalkier on bright green patina)
+    links.new(_mix_float(nodes, links, patina_n.outputs["Fac"], 0.54, 0.26, loc=(440, 20)), bsdf.inputs["Metallic"])
+    links.new(_mix_float(nodes, links, patina_n.outputs["Fac"], 0.36, 0.52, loc=(440, -80)), bsdf.inputs["Roughness"])
+
+    bump_h = _mix_float(nodes, links, 0.25, seam_fac, fine_n.outputs["Fac"], loc=(280, -240))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (520, -240)
+    bump.inputs["Strength"].default_value = 0.18
+    bump.inputs["Distance"].default_value = 0.015
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_victory_pond_water_material(name="Mat_Victory_Pond_Water") -> bpy.types.Material:
+    """
+    Mirror-calm deep olive-slate park pond water for South Pond & Lebyazhy Pond
+    (ref_d2_04, ref_d2_05, 0 TEX_IMAGE): #18231D base, ultra-fine low-amplitude wind ripples
+    (Bump 0.04), Roughness 0.03, IOR 1.333 for sharp mirror reflections of sky, trees & rotunda.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (980, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (620, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1040, 0)
+
+    # Subtle broad depth/algal olive-slate tint variation (#18231D)
+    depth_n = nodes.new("ShaderNodeTexNoise")
+    depth_n.location = (-720, 220)
+    depth_n.inputs["Scale"].default_value = 0.18
+    depth_n.inputs["Detail"].default_value = 4.0
+    depth_n.inputs["Roughness"].default_value = 0.55
+    links.new(geom.outputs["Position"], depth_n.inputs["Vector"])
+
+    # Gentle breeze cat's-paw macro wave
+    wave_lo = nodes.new("ShaderNodeTexNoise")
+    wave_lo.location = (-720, -40)
+    wave_lo.inputs["Scale"].default_value = 1.6
+    wave_lo.inputs["Detail"].default_value = 4.0
+    wave_lo.inputs["Roughness"].default_value = 0.50
+    links.new(geom.outputs["Position"], wave_lo.inputs["Vector"])
+
+    # Ultra-fine anisotropic park breeze capillary ripples (matching ref_d2_05 foreground)
+    rip_map = nodes.new("ShaderNodeMapping")
+    rip_map.location = (-780, -280)
+    rip_map.inputs["Scale"].default_value = (1.0, 2.8, 1.0)
+    links.new(geom.outputs["Position"], rip_map.inputs["Vector"])
+
+    wave_hi = nodes.new("ShaderNodeTexNoise")
+    wave_hi.location = (-520, -280)
+    wave_hi.inputs["Scale"].default_value = 9.0
+    wave_hi.inputs["Detail"].default_value = 6.0
+    wave_hi.inputs["Roughness"].default_value = 0.58
+    links.new(rip_map.outputs["Vector"], wave_hi.inputs["Vector"])
+
+    pond_col = _mix_rgba(
+        nodes, links, depth_n.outputs["Fac"],
+        (0.007, 0.014, 0.010, 1.0),    # Deep olive-slate pond shadow
+        (0.014, 0.025, 0.018, 1.0),    # #18231D rich park pond olive-slate
+        loc=(180, 200),
+    )
+    links.new(pond_col, bsdf.inputs["Base Color"])
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["IOR"].default_value = 1.333
+    links.new(_mix_float(nodes, links, wave_lo.outputs["Fac"], 0.024, 0.038, loc=(240, 20)), bsdf.inputs["Roughness"])
+
+    spec = get_principled_socket(bsdf, "Specular IOR Level")
+    if spec:
+        spec.default_value = 0.58
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.25
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.015
+
+    # 2-octave gentle mirror-preserving pond ripples (final strength 0.04)
+    bump_lo = nodes.new("ShaderNodeBump")
+    bump_lo.location = (80, -140)
+    bump_lo.inputs["Strength"].default_value = 0.024
+    bump_lo.inputs["Distance"].default_value = 0.015
+    links.new(wave_lo.outputs["Fac"], bump_lo.inputs["Height"])
+
+    bump_hi = nodes.new("ShaderNodeBump")
+    bump_hi.location = (340, -220)
+    bump_hi.inputs["Strength"].default_value = 0.040
+    bump_hi.inputs["Distance"].default_value = 0.008
+    links.new(wave_hi.outputs["Fac"], bump_hi.inputs["Height"])
+    links.new(bump_lo.outputs["Normal"], bump_hi.inputs["Normal"])
+    links.new(bump_hi.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_krestovsky_larsen_oxide_material(name="Mat_Krestovsky_Larsen_Oxide") -> bpy.types.Material:
+    """
+    Weathered red-oxide ribbed Larsen steel sheet-piling along Krestovsky Island's western coastal
+    seawall (ref_d2_08, 0 TEX_IMAGE):
+    - #763027 marine red-oxide steel primer, triplanar vertical interlocking Larsen-IV flute ribs
+      (0.42m pitch), automatic waterline damp/rust patina (Z < 1.15m), Metallic 0.55, Roughness 0.56.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1320, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (940, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1480, 0)
+
+    sep_p = nodes.new("ShaderNodeSeparateXYZ")
+    sep_p.location = (-1220, 260)
+    links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+
+    sep_n = nodes.new("ShaderNodeSeparateXYZ")
+    sep_n.location = (-1220, -220)
+    links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
+
+    abs_nx = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["X"], loc=(-1000, -160))
+    abs_ny = _math_op(nodes, links, "ABSOLUTE", sep_n.outputs["Y"], loc=(-1000, -260))
+    use_y = _math_op(nodes, links, "GREATER_THAN", abs_nx, abs_ny, loc=(-800, -200))
+
+    # Triplanar vertical interlocking Larsen sheet-pile ribs (~0.42m trapezoidal flutes)
+    wave_x = nodes.new("ShaderNodeTexWave")
+    wave_x.location = (-960, 120)
+    wave_x.wave_type = "BANDS"
+    wave_x.bands_direction = "X"
+    wave_x.wave_profile = "SIN"
+    wave_x.inputs["Scale"].default_value = 0.76
+    links.new(geom.outputs["Position"], wave_x.inputs["Vector"])
+
+    wave_y = nodes.new("ShaderNodeTexWave")
+    wave_y.location = (-960, -40)
+    wave_y.wave_type = "BANDS"
+    wave_y.bands_direction = "Y"
+    wave_y.wave_profile = "SIN"
+    wave_y.inputs["Scale"].default_value = 0.76
+    links.new(geom.outputs["Position"], wave_y.inputs["Vector"])
+
+    flute_raw = _mix_float(nodes, links, use_y, wave_x.outputs["Fac"], wave_y.outputs["Fac"], loc=(-640, 40))
+
+    # Shape sinusoid into trapezoidal Larsen-IV sheet-pile crests & recessed shadow valleys
+    flute_trap = nodes.new("ShaderNodeMapRange")
+    flute_trap.location = (-440, 40)
+    flute_trap.interpolation_type = "SMOOTHSTEP"
+    flute_trap.inputs["From Min"].default_value = 0.24
+    flute_trap.inputs["From Max"].default_value = 0.76
+    flute_trap.inputs["To Min"].default_value = 0.0
+    flute_trap.inputs["To Max"].default_value = 1.0
+    links.new(flute_raw, flute_trap.inputs["Value"])
+
+    # Baltic salt-spray rust & weathered oxide patina
+    rust_n = nodes.new("ShaderNodeTexNoise")
+    rust_n.location = (-680, -340)
+    rust_n.inputs["Scale"].default_value = 3.2
+    rust_n.inputs["Detail"].default_value = 9.0
+    rust_n.inputs["Roughness"].default_value = 0.72
+    links.new(geom.outputs["Position"], rust_n.inputs["Vector"])
+
+    # Automatic waterline damp/algae darkening below Z = 1.15m
+    wet_mask = nodes.new("ShaderNodeMapRange")
+    wet_mask.location = (-780, 320)
+    wet_mask.interpolation_type = "SMOOTHSTEP"
+    wet_mask.inputs["From Min"].default_value = 0.45
+    wet_mask.inputs["From Max"].default_value = 1.25
+    wet_mask.inputs["To Min"].default_value = 1.0
+    wet_mask.inputs["To Max"].default_value = 0.0
+    links.new(sep_p.outputs["Z"], wet_mask.inputs["Value"])
+
+    # #763027 red-oxide marine primer + deeper rust brown + dark flute shadow recesses
+    oxide_base = _mix_rgba(
+        nodes, links, rust_n.outputs["Fac"],
+        (0.115, 0.022, 0.015, 1.0),    # Deep oxidized marine rust
+        (0.215, 0.036, 0.024, 1.0),    # Classic #763027 red-oxide sheet-piling primer
+        loc=(-140, 180),
+    )
+    oxide_rib = _mix_rgba(
+        nodes, links, flute_trap.outputs["Result"],
+        (0.055, 0.012, 0.009, 1.0),    # Recessed Larsen flute valley shadow
+        oxide_base,
+        loc=(140, 180),
+    )
+    oxide_wet = _mix_rgba(
+        nodes, links,
+        _math_op(nodes, links, "MULTIPLY", wet_mask.outputs["Result"], 0.55, loc=(-120, 340)),
+        oxide_rib,
+        (0.042, 0.014, 0.010, 1.0),    # Wet wave-splashed waterline darkening
+        loc=(380, 200),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (380, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.0
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (660, 200)
+    ao_mult.inputs[0].default_value = 0.74
+    links.new(oxide_wet, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.48, 0.46, 0.46, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(520, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic ~0.55 on red-oxide steel, slightly lower on heavy rust scale
+    links.new(_mix_float(nodes, links, rust_n.outputs["Fac"], 0.38, 0.64, loc=(600, 20)), bsdf.inputs["Metallic"])
+
+    # Roughness ~0.56 dry, dropping to 0.26 in wave-splashed wet waterline zone
+    r_dry = _mix_float(nodes, links, rust_n.outputs["Fac"], 0.50, 0.64, loc=(320, -100))
+    links.new(_mix_float(nodes, links, wet_mask.outputs["Result"], r_dry, 0.26, loc=(620, -80)), bsdf.inputs["Roughness"])
+
+    bump_fine = nodes.new("ShaderNodeBump")
+    bump_fine.location = (360, -280)
+    bump_fine.inputs["Strength"].default_value = 0.24
+    bump_fine.inputs["Distance"].default_value = 0.010
+    links.new(rust_n.outputs["Fac"], bump_fine.inputs["Height"])
+
+    bump_rib = nodes.new("ShaderNodeBump")
+    bump_rib.location = (640, -240)
+    bump_rib.inputs["Strength"].default_value = 0.55
+    bump_rib.inputs["Distance"].default_value = 0.045
+    links.new(flute_trap.outputs["Result"], bump_rib.inputs["Height"])
+    links.new(bump_fine.outputs["Normal"], bump_rib.inputs["Normal"])
+    links.new(bump_rib.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_krestovsky_seawall_concrete_material(name="Mat_Krestovsky_Seawall_Concrete") -> bpy.types.Material:
+    """
+    Weathered precast light-grey coastal concrete seawall parapet along Krestovsky Island
+    (ref_d2_08, ref_d2_09, 0 TEX_IMAGE):
+    - #868A82 weathered concrete, triplanar 2.5m vertical expansion joints, blotchy Baltic salt/spray
+      weathering, automatic damp lower waterline staining, mineral grain, Roughness 0.68 + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1320, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (940, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1480, 0)
+
+    sep_p = nodes.new("ShaderNodeSeparateXYZ")
+    sep_p.location = (-1220, 380)
+    links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+
+    # Triplanar 2.5m vertical precast parapet block expansion joints (row_h=6.0 suppresses extra horizontal seams)
+    wall_col, joint_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=2.50, row_h=6.00, mortar_size=0.022, mortar_smooth=0.10,
+        col1=(0.228, 0.238, 0.214, 1.0),    # #868A82 weathered coastal precast concrete
+        col2=(0.272, 0.282, 0.258, 1.0),    # Subtle precast slab batch variation
+        mortar_col=(0.052, 0.055, 0.050, 1.0),
+        offset=0.0, loc_x=-780,
+    )
+    slab_mask = _math_op(nodes, links, "SUBTRACT", 1.0, joint_fac, loc=(-40, 60))
+
+    # Blotchy Baltic salt-spray & rain-streak concrete weathering (visible in ref_d2_08 & ref_d2_09)
+    mottle = nodes.new("ShaderNodeTexNoise")
+    mottle.location = (-620, -240)
+    mottle.inputs["Scale"].default_value = 1.45
+    mottle.inputs["Detail"].default_value = 8.0
+    mottle.inputs["Roughness"].default_value = 0.70
+    links.new(geom.outputs["Position"], mottle.inputs["Vector"])
+
+    mottle_ramp = nodes.new("ShaderNodeValToRGB")
+    mottle_ramp.location = (-360, -240)
+    mottle_ramp.color_ramp.elements[0].position = 0.34
+    mottle_ramp.color_ramp.elements[0].color = (0.108, 0.112, 0.100, 1.0)    # Damp coastal concrete stain
+    mottle_ramp.color_ramp.elements[1].position = 0.68
+    mottle_ramp.color_ramp.elements[1].color = (0.355, 0.362, 0.342, 1.0)    # Sun-bleached weathered precast face
+    links.new(mottle.outputs["Fac"], mottle_ramp.inputs["Fac"])
+
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.location = (-620, -480)
+    grain.inputs["Scale"].default_value = 38.0
+    grain.inputs["Detail"].default_value = 10.0
+    grain.inputs["Roughness"].default_value = 0.82
+    links.new(geom.outputs["Position"], grain.inputs["Vector"])
+
+    # Damp lower waterline splash staining (below Z = 1.45m)
+    damp_z = nodes.new("ShaderNodeMapRange")
+    damp_z.location = (-800, 380)
+    damp_z.interpolation_type = "SMOOTHSTEP"
+    damp_z.inputs["From Min"].default_value = 0.45
+    damp_z.inputs["From Max"].default_value = 1.45
+    damp_z.inputs["To Min"].default_value = 1.0
+    damp_z.inputs["To Max"].default_value = 0.0
+    links.new(sep_p.outputs["Z"], damp_z.inputs["Value"])
+
+    # Combine weathered blotches + aggregate grit on slab face, then cut crisp dark 2.5m expansion joints
+    conc_face = _mix_rgba(nodes, links, 0.52, wall_col, mottle_ramp.outputs["Color"], loc=(120, 220))
+    conc_grit = _mix_rgba(
+        nodes, links, 0.18,
+        conc_face,
+        _mix_rgba(nodes, links, grain.outputs["Fac"], (0.09, 0.092, 0.085, 1.0), (0.36, 0.365, 0.348, 1.0), loc=(-140, -480)),
+        loc=(280, 220),
+    )
+    conc_damp = _mix_rgba(
+        nodes, links,
+        _math_op(nodes, links, "MULTIPLY", damp_z.outputs["Result"], 0.45, loc=(-120, 380)),
+        conc_grit,
+        (0.095, 0.092, 0.078, 1.0),
+        loc=(420, 220),
+    )
+    conc_jointed = _mix_rgba(nodes, links, slab_mask, (0.028, 0.030, 0.027, 1.0), conc_damp, loc=(560, 200))
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (420, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.4
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (700, 180)
+    ao_mult.inputs[0].default_value = 0.74
+    links.new(conc_jointed, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.54, 0.55, 0.52, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(560, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    r_dry = _mix_float(nodes, links, mottle.outputs["Fac"], 0.62, 0.74, loc=(340, -100))
+    r_slab = _mix_float(nodes, links, damp_z.outputs["Result"], r_dry, 0.42, loc=(520, -100))
+    links.new(_mix_float(nodes, links, slab_mask, 0.88, r_slab, loc=(700, -40)), bsdf.inputs["Roughness"])
+
+    bump_h = _mix_float(nodes, links, 0.42, slab_mask, grain.outputs["Fac"], loc=(420, -260))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (680, -240)
+    bump.inputs["Strength"].default_value = 0.36
+    bump.inputs["Distance"].default_value = 0.020
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_krestovsky_heritage_iron_material(name="Mat_Krestovsky_Heritage_Iron") -> bpy.types.Material:
+    """
+    Ornate St. Petersburg black cast iron for 3-globe & hexagonal heritage park lampposts,
+    bench scroll arms & Martynova railings (ref_d2_02, ref_d2_09, 0 TEX_IMAGE):
+    - #181C20 satin-black painted cast iron, Metallic 0.82, Roughness 0.34, foundry micro-texture + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (980, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (620, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-920, 0)
+
+    # Fine sand-cast foundry micro-pitting
+    cast_n = nodes.new("ShaderNodeTexNoise")
+    cast_n.location = (-560, -120)
+    cast_n.inputs["Scale"].default_value = 85.0
+    cast_n.inputs["Detail"].default_value = 8.0
+    cast_n.inputs["Roughness"].default_value = 0.72
+    links.new(geom.outputs["Position"], cast_n.inputs["Vector"])
+
+    wear_n = nodes.new("ShaderNodeTexNoise")
+    wear_n.location = (-560, 140)
+    wear_n.inputs["Scale"].default_value = 4.5
+    wear_n.inputs["Detail"].default_value = 5.0
+    links.new(geom.outputs["Position"], wear_n.inputs["Vector"])
+
+    # #181C20 deep heritage cast-iron black linear (~0.009..0.020)
+    iron_col = _mix_rgba(
+        nodes, links, wear_n.outputs["Fac"],
+        (0.009, 0.011, 0.015, 1.0),
+        (0.019, 0.023, 0.029, 1.0),
+        loc=(-140, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-120, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.65
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (260, 180)
+    ao_mult.inputs[0].default_value = 0.80
+    links.new(iron_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.42, 0.44, 0.48, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(80, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.82
+    links.new(_mix_float(nodes, links, cast_n.outputs["Fac"], 0.30, 0.38, loc=(240, -20)), bsdf.inputs["Roughness"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (280, -220)
+    bump.inputs["Strength"].default_value = 0.075
+    bump.inputs["Distance"].default_value = 0.004
+    links.new(cast_n.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_krestovsky_lamp_globe_material(name="Mat_Krestovsky_Lamp_Globe") -> bpy.types.Material:
+    """
+    Frosted opal/milk-glass heritage St. Petersburg park lamp globe (ref_d2_02, ref_d2_09, 0 TEX_IMAGE):
+    - #F4ECD6 warm frosted milk glass, Roughness 0.22, Coat 0.65, Subsurface 0.25.
+    - Keyframed diurnal warm 2800K Emission Strength: f1..1120 = 0.40 -> f1380..1440 = 8.50.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (640, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (280, 0)
+
+    bsdf.inputs["Base Color"].default_value = (0.82, 0.76, 0.60, 1.0)    # Warm #F4ECD6 opal milk-glass
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.22
+
+    ss = get_principled_socket(bsdf, "Subsurface Weight")
+    if ss:
+        ss.default_value = 0.25
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.65
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.06
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (1.0, 0.74, 0.36, 1.0)    # Authentic warm 2800K heritage park lantern glow
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 0.40), (1120, 0.40), (1260, 1.60), (1310, 5.50), (1380, 8.50), (1440, 8.50)],
+    )
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+# =============================================================================
+# SPRINT 40 — BLOCK D.3 MATERIALS (Lakhta Spire 87-90F, Passage/Cafe, Panoramic Offices)
+# =============================================================================
+
+def create_spire_brushed_steel_material(name="Mat_Spire_Brushed_Steel") -> bpy.types.Material:
+    """
+    Anisotropic vertically brushed marine-grade stainless steel for the 5 converging tubular
+    BMU corner rails, fluted corner fins, exterior BMU ladder & conical pinnacle nose cap
+    (ref_d3_01, ref_d3_02, 0 TEX_IMAGE): #9097A0, Metallic 0.90, Roughness 0.25 + vertical streaks & AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1020, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (660, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1040, 0)
+
+    brush_map = nodes.new("ShaderNodeMapping")
+    brush_map.location = (-780, -80)
+    brush_map.inputs["Scale"].default_value = (24.0, 24.0, 1.8)
+    links.new(geom.outputs["Position"], brush_map.inputs["Vector"])
+
+    brush_n = nodes.new("ShaderNodeTexNoise")
+    brush_n.location = (-520, -80)
+    brush_n.inputs["Scale"].default_value = 4.8
+    brush_n.inputs["Detail"].default_value = 10.0
+    brush_n.inputs["Roughness"].default_value = 0.68
+    links.new(brush_map.outputs["Vector"], brush_n.inputs["Vector"])
+
+    # #9097A0 marine brushed stainless steel linear (~0.28..0.44)
+    steel_col = _mix_rgba(
+        nodes, links, brush_n.outputs["Fac"],
+        (0.285, 0.312, 0.352, 1.0),
+        (0.415, 0.445, 0.488, 1.0),
+        loc=(-140, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-120, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.2
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (280, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(steel_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.50, 0.52, 0.58, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(80, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.90
+    links.new(_mix_float(nodes, links, brush_n.outputs["Fac"], 0.21, 0.29, loc=(240, -20)), bsdf.inputs["Roughness"])
+
+    aniso = get_principled_socket(bsdf, "Anisotropic")
+    if aniso:
+        aniso.default_value = 0.45
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (300, -220)
+    bump.inputs["Strength"].default_value = 0.055
+    bump.inputs["Distance"].default_value = 0.004
+    links.new(brush_n.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_spire_beacon_slot_material(name="Mat_Spire_Beacon_Slot") -> bpy.types.Material:
+    """
+    High-intensity aviation beacon optical lens for Lakhta spire pinnacle vertical beacon slots
+    (ref_d3_02, ref_d3_03, 0 TEX_IMAGE):
+    - #F8FBFF crisp bright white optical lens, Coat 0.90, Roughness 0.10.
+    - Keyframed diurnal Emission Strength: f1..1120 = 4.50 -> f1380..1440 = 18.00.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (260, 0)
+
+    bsdf.inputs["Base Color"].default_value = (0.86, 0.90, 0.96, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.10
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.90
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.02
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (0.94, 0.97, 1.0, 1.0)
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 4.50), (1120, 4.50), (1260, 8.00), (1310, 13.50), (1380, 18.00), (1440, 18.00)],
+    )
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_passage_patina_graphite_material(name="Mat_Passage_Patina_Graphite") -> bpy.types.Material:
+    """
+    Sculptural matte-patinated architectural zinc/graphite metal for the ovoid 'PA PA POWER COFFEE'
+    cafe pod in Lakhta Center's 2-story passage (ref_d3_05, 0 TEX_IMAGE):
+    - #565E62 hand-patinated cloudy metal variation across Roughness 0.40..0.56, Metallic 0.48,
+      fine triplanar curved sheet seam lines + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1280, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (900, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1420, 0)
+
+    # Organic hand-patinated cloudy zinc/graphite patina (signature mottled finish in ref_d3_05)
+    cloud_lo = nodes.new("ShaderNodeTexNoise")
+    cloud_lo.location = (-960, 260)
+    cloud_lo.inputs["Scale"].default_value = 1.6
+    cloud_lo.inputs["Detail"].default_value = 7.0
+    cloud_lo.inputs["Roughness"].default_value = 0.65
+    cloud_lo.inputs["Distortion"].default_value = 0.45
+    links.new(geom.outputs["Position"], cloud_lo.inputs["Vector"])
+
+    cloud_hi = nodes.new("ShaderNodeTexNoise")
+    cloud_hi.location = (-960, 0)
+    cloud_hi.inputs["Scale"].default_value = 8.5
+    cloud_hi.inputs["Detail"].default_value = 9.0
+    cloud_hi.inputs["Roughness"].default_value = 0.72
+    links.new(geom.outputs["Position"], cloud_hi.inputs["Vector"])
+
+    patina_fac = _mix_float(nodes, links, 0.38, cloud_lo.outputs["Fac"], cloud_hi.outputs["Fac"], loc=(-640, 140))
+
+    # Rich #565E62 hand-patinated zinc/graphite color ramp
+    pat_ramp = nodes.new("ShaderNodeValToRGB")
+    pat_ramp.location = (-400, 180)
+    pat_ramp.color_ramp.elements[0].position = 0.28
+    pat_ramp.color_ramp.elements[0].color = (0.056, 0.064, 0.070, 1.0)    # Deep smoky graphite shadow cloud
+    pat_ramp.color_ramp.elements[1].position = 0.74
+    pat_ramp.color_ramp.elements[1].color = (0.168, 0.184, 0.194, 1.0)    # Hand-rubbed silvery zinc patina highlight
+    e_mid = pat_ramp.color_ramp.elements.new(0.50)
+    e_mid.color = (0.095, 0.112, 0.120, 1.0)                              # Core #565E62 architectural graphite
+    links.new(patina_fac, pat_ramp.inputs["Fac"])
+
+    # Subtle curved sheet-metal panel joint lines (~2.2m x 1.8m, fine 5mm dark reveal)
+    _, seam_fac = _add_triplanar_panel_grid(
+        nodes, links, geom.outputs["Position"], geom.outputs["Normal"],
+        brick_w=2.20, row_h=1.80, mortar_size=0.005, mortar_smooth=0.08,
+        col1=(0.0, 0.0, 0.0, 1.0), col2=(0.0, 0.0, 0.0, 1.0), mortar_col=(1.0, 1.0, 1.0, 1.0),
+        offset=0.35, loc_x=-760,
+    )
+    panel_mask = _math_op(nodes, links, "SUBTRACT", 1.0, seam_fac, loc=(40, -60))
+
+    col_seamed = _mix_rgba(nodes, links, panel_mask, (0.015, 0.018, 0.020, 1.0), pat_ramp.outputs["Color"], loc=(340, 180))
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (320, 400)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.1
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (620, 180)
+    ao_mult.inputs[0].default_value = 0.74
+    links.new(col_seamed, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.50, 0.52, 0.54, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(480, 400)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic 0.48 on patinated zinc sheet, 0.10 in hairline seam
+    links.new(_mix_float(nodes, links, panel_mask, 0.10, 0.48, loc=(600, 20)), bsdf.inputs["Metallic"])
+
+    # Hand-patinated cloud roughness variation 0.40..0.56 across the ovoid shell
+    r_cloud = _mix_float(nodes, links, patina_fac, 0.56, 0.40, loc=(340, -80))
+    links.new(_mix_float(nodes, links, panel_mask, 0.80, r_cloud, loc=(600, -80)), bsdf.inputs["Roughness"])
+
+    bump_h = _mix_float(nodes, links, 0.28, panel_mask, cloud_hi.outputs["Fac"], loc=(360, -240))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (620, -240)
+    bump.inputs["Strength"].default_value = 0.14
+    bump.inputs["Distance"].default_value = 0.008
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_passage_boucle_stone_material(name="Mat_Passage_Boucle_Stone") -> bpy.types.Material:
+    """
+    Warm pale-stone architectural boucle upholstery for modular passage lounge sofas
+    (ref_d3_05, 0 TEX_IMAGE): #B8B5AE, knotted textile Voronoi/Noise micro-bump,
+    Roughness 0.88, Sheen Weight 0.45 + cushion-seam AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1060, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (680, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1040, 0)
+
+    # Tactile knotted boucle yarn nubs (fine Voronoi + fibrous weave noise)
+    nub_vor = nodes.new("ShaderNodeTexVoronoi")
+    nub_vor.location = (-680, 160)
+    nub_vor.feature = "F1"
+    nub_vor.inputs["Scale"].default_value = 165.0
+    nub_vor.inputs["Randomness"].default_value = 0.88
+    links.new(geom.outputs["Position"], nub_vor.inputs["Vector"])
+
+    weave_n = nodes.new("ShaderNodeTexNoise")
+    weave_n.location = (-680, -120)
+    weave_n.inputs["Scale"].default_value = 90.0
+    weave_n.inputs["Detail"].default_value = 10.0
+    weave_n.inputs["Roughness"].default_value = 0.78
+    links.new(geom.outputs["Position"], weave_n.inputs["Vector"])
+
+    boucle_h = _mix_float(nodes, links, 0.45, nub_vor.outputs["Distance"], weave_n.outputs["Fac"], loc=(-340, 20))
+
+    # Warm pale-stone boucle (#B8B5AE -> linear ~0.43..0.52)
+    fabric_col = _mix_rgba(
+        nodes, links, boucle_h,
+        (0.415, 0.402, 0.372, 1.0),
+        (0.515, 0.500, 0.466, 1.0),
+        loc=(-40, 180),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-20, 380)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.45
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (300, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(fabric_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.56, 0.54, 0.50, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(140, 380)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    links.new(_mix_float(nodes, links, boucle_h, 0.84, 0.92, loc=(280, -20)), bsdf.inputs["Roughness"])
+
+    sw = get_principled_socket(bsdf, "Sheen Weight")
+    if sw:
+        sw.default_value = 0.45
+    sr = get_principled_socket(bsdf, "Sheen Roughness")
+    if sr:
+        sr.default_value = 0.55
+    st = get_principled_socket(bsdf, "Sheen Tint")
+    if st:
+        st.default_value = (0.85, 0.82, 0.76, 1.0)
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (320, -220)
+    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Distance"].default_value = 0.004
+    links.new(boucle_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_office_acoustic_felt_material(name="Mat_Office_Acoustic_Felt") -> bpy.types.Material:
+    """
+    Cool heather-grey architectural acoustic PET felt for workstation desk dividers & executive
+    wingback chairs (ref_d3_08, ref_d3_09, 0 TEX_IMAGE): #7B838A marled heather fibers,
+    soft fibrous micro-bump, Roughness 0.90, Sheen Weight 0.25 + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1020, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (660, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-980, 0)
+
+    fiber_hi = nodes.new("ShaderNodeTexNoise")
+    fiber_hi.location = (-660, 140)
+    fiber_hi.inputs["Scale"].default_value = 140.0
+    fiber_hi.inputs["Detail"].default_value = 10.0
+    fiber_hi.inputs["Roughness"].default_value = 0.82
+    links.new(geom.outputs["Position"], fiber_hi.inputs["Vector"])
+
+    heather_lo = nodes.new("ShaderNodeTexNoise")
+    heather_lo.location = (-660, -140)
+    heather_lo.inputs["Scale"].default_value = 18.0
+    heather_lo.inputs["Detail"].default_value = 6.0
+    heather_lo.inputs["Roughness"].default_value = 0.68
+    links.new(geom.outputs["Position"], heather_lo.inputs["Vector"])
+
+    felt_h = _mix_float(nodes, links, 0.35, fiber_hi.outputs["Fac"], heather_lo.outputs["Fac"], loc=(-340, 20))
+
+    # Cool heather-grey #7B838A marled acoustic felt
+    felt_col = _mix_rgba(
+        nodes, links, felt_h,
+        (0.155, 0.178, 0.200, 1.0),
+        (0.245, 0.275, 0.305, 1.0),
+        loc=(-40, 180),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-20, 380)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.42
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (300, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(felt_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.54, 0.56, 0.60, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(140, 380)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    links.new(_mix_float(nodes, links, felt_h, 0.87, 0.93, loc=(280, -20)), bsdf.inputs["Roughness"])
+
+    sw = get_principled_socket(bsdf, "Sheen Weight")
+    if sw:
+        sw.default_value = 0.25
+    sr = get_principled_socket(bsdf, "Sheen Roughness")
+    if sr:
+        sr.default_value = 0.65
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (320, -220)
+    bump.inputs["Strength"].default_value = 0.18
+    bump.inputs["Distance"].default_value = 0.003
+    links.new(felt_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_office_gazprom_coffer_blue_material(name="Mat_Office_Gazprom_Coffer_Blue") -> bpy.types.Material:
+    """
+    Signature Gazprom deep navy-cobalt architectural acoustic matte for geometric executive
+    lounge ceiling coffers (ref_d3_09, 0 TEX_IMAGE): #12487A, Roughness 0.68, micro-acoustic
+    pin-perforation texture + strong geometric coffer AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1020, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (660, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-980, 0)
+
+    # Fine micro-acoustic pin-perforation ceiling grid
+    perf = nodes.new("ShaderNodeTexVoronoi")
+    perf.location = (-640, -100)
+    perf.feature = "F1"
+    perf.inputs["Scale"].default_value = 115.0
+    perf.inputs["Randomness"].default_value = 0.05
+    links.new(geom.outputs["Position"], perf.inputs["Vector"])
+
+    perf_mask = nodes.new("ShaderNodeMapRange")
+    perf_mask.location = (-380, -100)
+    perf_mask.interpolation_type = "SMOOTHSTEP"
+    perf_mask.inputs["From Min"].default_value = 0.16
+    perf_mask.inputs["From Max"].default_value = 0.26
+    perf_mask.inputs["To Min"].default_value = 0.0
+    perf_mask.inputs["To Max"].default_value = 1.0
+    links.new(perf.outputs["Distance"], perf_mask.inputs["Value"])
+
+    # Signature Gazprom deep navy-cobalt (#12487A -> linear (0.006, 0.065, 0.195))
+    coffer_col = _mix_rgba(
+        nodes, links, perf_mask.outputs["Result"],
+        (0.002, 0.022, 0.075, 1.0),
+        (0.007, 0.068, 0.205, 1.0),
+        loc=(-60, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-40, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.0
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (280, 180)
+    ao_mult.inputs[0].default_value = 0.80
+    links.new(coffer_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.40, 0.44, 0.52, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(120, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.04
+    links.new(_mix_float(nodes, links, perf_mask.outputs["Result"], 0.84, 0.68, loc=(280, -20)), bsdf.inputs["Roughness"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (320, -220)
+    bump.inputs["Strength"].default_value = 0.085
+    bump.inputs["Distance"].default_value = 0.004
+    links.new(perf_mask.outputs["Result"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_office_baffle_led_3500k_material(name="Mat_Office_Baffle_LED_3500K") -> bpy.types.Material:
+    """
+    Warm-neutral 3500K suspended office ceiling linear/baffle luminaire clearly visible through
+    Lakhta Tower's twisted curved glass curtain wall at twilight/night (ref_d3_07, ref_d3_08, 0 TEX_IMAGE):
+    - #FFF3DC opal diffuser, Roughness 0.24.
+    - Keyframed diurnal Emission Strength: f1..1120 = 2.80 -> f1380..1440 = 6.50.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (260, 0)
+
+    bsdf.inputs["Base Color"].default_value = (0.90, 0.86, 0.78, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.24
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (1.0, 0.88, 0.68, 1.0)    # Authentic 3500K architectural office LED
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 2.80), (1120, 2.80), (1260, 3.80), (1310, 5.20), (1380, 6.50), (1440, 6.50)],
+    )
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
 def create_all_materials() -> dict:
     """Creates and returns the complete dictionary of Lakhta Center materials."""
     materials = {
@@ -17544,6 +19540,30 @@ def create_all_materials() -> dict:
         "metro_zenit_concrete_pier": create_metro_zenit_concrete_pier_material(),
         "metro_green_glass": create_metro_green_glass_material(),
         "nordic_birch_bark": create_nordic_birch_bark_material(),
+        "trivetra_ivory_porcelain": create_trivetra_ivory_porcelain_material(),
+        "trivetra_sage_accent": create_trivetra_sage_accent_material(),
+        "trivetra_greige_porcelain": create_trivetra_greige_porcelain_material(),
+        "trivetra_gabion_stone": create_trivetra_gabion_stone_material(),
+        "tinkoff_drum_composite": create_tinkoff_drum_composite_material(),
+        "tinkoff_visor_charcoal": create_tinkoff_visor_charcoal_material(),
+        "tinkoff_marquee_glow": create_tinkoff_marquee_glow_material(),
+        "primorsky_terracotta_paver": create_primorsky_terracotta_paver_material(),
+        "spb_ped_sign_neonyellow": create_spb_ped_sign_neonyellow_material(),
+        "victory_fountain_granite": create_victory_fountain_granite_material(),
+        "victory_rotunda_plaster": create_victory_rotunda_plaster_material(),
+        "victory_verdigris_copper": create_victory_verdigris_copper_material(),
+        "victory_pond_water": create_victory_pond_water_material(),
+        "krestovsky_larsen_oxide": create_krestovsky_larsen_oxide_material(),
+        "krestovsky_seawall_concrete": create_krestovsky_seawall_concrete_material(),
+        "krestovsky_heritage_iron": create_krestovsky_heritage_iron_material(),
+        "krestovsky_lamp_globe": create_krestovsky_lamp_globe_material(),
+        "spire_brushed_steel": create_spire_brushed_steel_material(),
+        "spire_beacon_slot": create_spire_beacon_slot_material(),
+        "passage_patina_graphite": create_passage_patina_graphite_material(),
+        "passage_boucle_stone": create_passage_boucle_stone_material(),
+        "office_acoustic_felt": create_office_acoustic_felt_material(),
+        "office_gazprom_coffer_blue": create_office_gazprom_coffer_blue_material(),
+        "office_baffle_led_3500k": create_office_baffle_led_3500k_material(),
     }
     return materials
 

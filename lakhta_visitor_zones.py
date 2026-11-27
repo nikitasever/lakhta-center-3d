@@ -123,6 +123,25 @@ LAKHTA_INTERIOR_FLOOR_ZONES = {
     },
 }
 
+# Sprint 40 (Block Д.3): 10 verified walkable (x, y, z) 3-tuples inside the
+# 2-Story Entrance 13 Passage & "PA PA POWER COFFEE" Lounge (6 GF + 4 2F Balcony).
+# Strictly clear of the ovoid cafe pod, tulip tables, chairs, boucle sofas, plants,
+# Entrance 13 spiral stair/phytowall, ENT_01 rays, and CAM_01..03 camera corridors.
+TOWER_PASSAGE_CAFE_SPOTS = [
+    # Ground-floor Cafe & Boucle Lounge Gallery (Z = 0.446m)
+    (74.4, -3.55, 0.446),   # Stepping through Entrance 13 doorway portal into 2-story gallery
+    (79.8, +0.65, 0.446),   # Ordering at the recessed "PA PA POWER COFFEE" barista alcove
+    (77.0, -2.75, 0.446),   # Admiring the sculpted patinated-graphite ovoid flank & lettering
+    (71.6, -2.45, 0.446),   # Open gallery concourse west of the ovoid pod & doorway
+    (66.2, -1.65, 0.446),   # Beside warm pale-stone modular boucle lounge sofas
+    (64.8, +1.25, 0.446),   # Strolling beside the sunlit spider-fitted glass curtain wall
+    # 2F Gallery Balcony Overlook behind mirror-silver geometric lace balustrade (Z = 4.65m)
+    (63.5, -2.85, 4.650),   # 2F West Balcony overlook
+    (69.5, -3.15, 4.650),   # 2F Mid-West Balcony overlooking boucle lounge & ovoid pod
+    (76.2, -3.55, 4.650),   # 2F Center Balcony directly overlooking "PA PA POWER COFFEE" pod
+    (82.5, -3.25, 4.650),   # 2F East Balcony diagonal vista across 2-story passage
+]
+
 
 def _add_interior_light(
     col, name, loc, energy, color=(1.0, 0.92, 0.80), size=1.4, size_y=None,
@@ -1011,6 +1030,808 @@ def _bm_living_green_wall(
 
 
 # ==============================================================================
+# SPRINT 40 (BLOCK D.3): 2-STORY ENTRANCE 13 PASSAGE & "PA PA POWER COFFEE" POD
+# ==============================================================================
+
+_S40_STROKE_FONT = {
+    "P": [((0.0, 0.0), (0.0, 1.0)), ((0.0, 1.0), (0.58, 1.0)), ((0.58, 1.0), (0.72, 0.86)),
+          ((0.72, 0.86), (0.72, 0.62)), ((0.72, 0.62), (0.58, 0.48)), ((0.58, 0.48), (0.0, 0.48))],
+    "A": [((0.0, 0.0), (0.36, 1.0)), ((0.36, 1.0), (0.72, 0.0)), ((0.14, 0.34), (0.58, 0.34))],
+    "O": [((0.18, 0.0), (0.56, 0.0)), ((0.56, 0.0), (0.74, 0.22)), ((0.74, 0.22), (0.74, 0.78)),
+          ((0.74, 0.78), (0.56, 1.0)), ((0.56, 1.0), (0.18, 1.0)), ((0.18, 1.0), (0.0, 0.78)),
+          ((0.0, 0.78), (0.0, 0.22)), ((0.0, 0.22), (0.18, 0.0))],
+    "W": [((0.0, 1.0), (0.20, 0.0)), ((0.20, 0.0), (0.45, 0.64)),
+          ((0.45, 0.64), (0.70, 0.0)), ((0.70, 0.0), (0.90, 1.0))],
+    "E": [((0.0, 0.0), (0.0, 1.0)), ((0.0, 1.0), (0.64, 1.0)),
+          ((0.0, 0.52), (0.54, 0.52)), ((0.0, 0.0), (0.66, 0.0))],
+    "R": [((0.0, 0.0), (0.0, 1.0)), ((0.0, 1.0), (0.56, 1.0)), ((0.56, 1.0), (0.70, 0.86)),
+          ((0.70, 0.86), (0.70, 0.62)), ((0.70, 0.62), (0.56, 0.48)), ((0.56, 0.48), (0.0, 0.48)),
+          ((0.42, 0.48), (0.72, 0.0))],
+    "C": [((0.68, 0.84), (0.52, 1.0)), ((0.52, 1.0), (0.18, 1.0)), ((0.18, 1.0), (0.0, 0.78)),
+          ((0.0, 0.78), (0.0, 0.22)), ((0.0, 0.22), (0.18, 0.0)), ((0.18, 0.0), (0.52, 0.0)),
+          ((0.52, 0.0), (0.68, 0.16))],
+    "F": [((0.0, 0.0), (0.0, 1.0)), ((0.0, 1.0), (0.64, 1.0)), ((0.0, 0.52), (0.52, 0.52))],
+    " ": [],
+}
+
+
+def _bm_tulip_cafe_table(bm, cx, cy, z0, mat_white, mat_cup=None, mat_dark=None, seed=0.0):
+    """Builds a sleek Saarinen-style matte-white tulip pedestal cafe table (ref_d3_05)."""
+    profile = [
+        (0.255, 0.000),
+        (0.250, 0.022),
+        (0.185, 0.055),
+        (0.105, 0.145),
+        (0.062, 0.285),
+        (0.050, 0.430),
+        (0.064, 0.565),
+        (0.118, 0.655),
+        (0.215, 0.708),
+        (0.415, 0.716),
+        (0.420, 0.738),
+        (0.405, 0.744),
+    ]
+    n_seg = 24
+    rings = []
+    for rad, zz in profile:
+        ring = []
+        for s in range(n_seg):
+            a = (s / n_seg) * 2.0 * math.pi
+            ring.append(bm.verts.new((cx + rad * math.cos(a), cy + rad * math.sin(a), z0 + zz)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        _bm_quad_strip(bm, rings[i], rings[i + 1], mat_white, smooth=True, cap_start=(i == 0), cap_end=(i == len(rings) - 2))
+    # Subtle ceramic coffee cup + saucer resting off-center on the tabletop
+    if mat_cup is not None:
+        ca, sa = math.cos(seed * 2.1 + 0.6), math.sin(seed * 2.1 + 0.6)
+        ux, uy = cx + 0.14 * ca, cy + 0.14 * sa
+        _bm_cyl(bm, ux, uy, z0 + 0.749, 0.068, 0.074, 0.010, segs=14, mat_idx=mat_cup, smooth=True)
+        _bm_cyl(bm, ux, uy, z0 + 0.785, 0.032, 0.039, 0.064, segs=14, mat_idx=mat_cup, smooth=True)
+        if mat_dark is not None:
+            _bm_cyl(bm, ux, uy, z0 + 0.812, 0.033, 0.033, 0.006, segs=12, mat_idx=mat_dark, smooth=True)
+
+
+def _bm_designer_cafe_chair(bm, cx, cy, z0, rot_z, mat_black):
+    """Builds a sculpted matte-black European designer cafe chair w/ curved crescent backrest (ref_d3_05)."""
+    cr, sr = math.cos(rot_z), math.sin(rot_z)
+
+    def _wpt(lx, ly, lz):
+        return Vector((cx + lx * cr - ly * sr, cy + lx * sr + ly * cr, z0 + lz))
+
+    # 4 subtly splayed tapered tubular legs
+    for sx, sy in ((-1.0, -1.0), (+1.0, -1.0), (-1.0, +1.0), (+1.0, +1.0)):
+        p_bot = _wpt(sx * 0.215, sy * 0.220, 0.0)
+        p_top = _wpt(sx * 0.175, sy * 0.175, 0.445)
+        _bm_loft_branch(bm, [p_bot, p_top], [0.014, 0.018], segs=8, mat_idx=mat_black)
+
+    # Cross under-seat frame struts
+    _bm_strut(bm, _wpt(-0.17, -0.17, 0.425), _wpt(+0.17, +0.17, 0.425), wx=0.022, wy=0.022, mat_idx=mat_black)
+    _bm_strut(bm, _wpt(-0.17, +0.17, 0.425), _wpt(+0.17, -0.17, 0.425), wx=0.022, wy=0.022, mat_idx=mat_black)
+
+    # Sculpted rounded seat pan (z = 0.445..0.480m)
+    _bm_cyl(bm, cx, cy, z0 + 0.462, 0.218, 0.212, 0.036, segs=20, mat_idx=mat_black, smooth=True)
+
+    # Twin slender rear backrest uprights rising smoothly behind the seat
+    for sy_b in (-0.155, +0.155):
+        _bm_loft_branch(
+            bm,
+            [_wpt(-0.175, sy_b, 0.445), _wpt(-0.205, sy_b * 1.04, 0.620), _wpt(-0.218, sy_b * 1.06, 0.775)],
+            [0.017, 0.016, 0.015],
+            segs=8,
+            mat_idx=mat_black,
+        )
+
+    # Sculpted curved crescent/horseshoe wraparound backrest (z = 0.655..0.805m)
+    n_arc = 12
+    back_rings = []
+    for ai in range(n_arc + 1):
+        ang = math.radians(102.0 + (ai / n_arc) * 156.0)
+        rad_in, rad_out = 0.205, 0.232
+        ca, sa = math.cos(ang), math.sin(ang)
+        z_bot_b = 0.665 + 0.020 * abs(math.cos(ang - math.pi))
+        z_top_b = 0.805 - 0.018 * (1.0 - abs(math.cos(ang - math.pi)))
+        ring = [
+            bm.verts.new(_wpt(rad_in * ca, rad_in * sa, z_bot_b)),
+            bm.verts.new(_wpt(rad_out * ca, rad_out * sa, z_bot_b)),
+            bm.verts.new(_wpt(rad_out * ca, rad_out * sa, z_top_b)),
+            bm.verts.new(_wpt(rad_in * ca, rad_in * sa, z_top_b)),
+        ]
+        back_rings.append(ring)
+    for ai in range(n_arc):
+        _bm_quad_strip(bm, back_rings[ai], back_rings[ai + 1], mat_black, smooth=True, cap_start=(ai == 0), cap_end=(ai == n_arc - 1))
+
+
+def _bm_rounded_cushion_block(bm, cx, cy, z0, sx, sy, sz, rot_z, mat_idx, bevel_r=0.075):
+    """Lofts a plush rounded-edge upholstered architectural cushion volume (no harsh razor corners)."""
+    cr, sr = math.cos(rot_z), math.sin(rot_z)
+    hx, hy = max(0.08, 0.5 * sx), max(0.08, 0.5 * sy)
+    br = min(bevel_r, hx * 0.42, hy * 0.42, sz * 0.34)
+    # 16-point rounded rectangle perimeter in XY
+    perim = []
+    corners = ((+hx - br, +hy - br, 0.0), (-hx + br, +hy - br, 0.5 * math.pi),
+               (-hx + br, -hy + br, math.pi), (+hx - br, -hy + br, 1.5 * math.pi))
+    for ccx, ccy, a0 in corners:
+        for k in range(4):
+            a = a0 + (k / 3.0) * (0.5 * math.pi)
+            perim.append((ccx + br * math.cos(a), ccy + br * math.sin(a)))
+    # Vertical cushion bevel profile (inset_scale, z_frac)
+    z_prof = [
+        (0.92, 0.00),
+        (0.985, 0.08),
+        (1.00, 0.24),
+        (1.00, 0.76),
+        (0.975, 0.91),
+        (0.89, 1.00),
+    ]
+    rings = []
+    for sc, zf in z_prof:
+        ring = []
+        zz = z0 + zf * sz
+        for px, py in perim:
+            lx, ly = px * sc, py * sc
+            ring.append(bm.verts.new((cx + lx * cr - ly * sr, cy + lx * sr + ly * cr, zz)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        _bm_quad_strip(bm, rings[i], rings[i + 1], mat_idx, smooth=True, cap_start=(i == 0), cap_end=(i == len(rings) - 2))
+
+
+def _bm_boucle_lounge_sofa(bm, cx, cy, z0, rot_z, mat_boucle, mat_dark, width=1.78, depth=0.96, arm_side=1):
+    """Builds a warm pale-stone modular boucle architectural lounge sofa (ref_d3_05 foreground)."""
+    cr, sr = math.cos(rot_z), math.sin(rot_z)
+
+    def _wxy(lx, ly):
+        return cx + lx * cr - ly * sr, cy + lx * sr + ly * cr
+
+    # Recessed dark shadow plinth
+    _bm_box(bm, cx, cy, z0 + 0.030, depth - 0.14, width - 0.14, 0.060, rot_z=rot_z, mat_idx=mat_dark, smooth=False)
+    # Thick rounded monolithic seat cushion (z0 + 0.055..0.445m)
+    _bm_rounded_cushion_block(bm, cx, cy, z0 + 0.055, depth, width, 0.390, rot_z, mat_boucle, bevel_r=0.09)
+    # Chunky sculpted backrest block along -X edge (z0 + 0.40..0.81m)
+    bx, by = _wxy(-0.5 * depth + 0.145, 0.0)
+    _bm_rounded_cushion_block(bm, bx, by, z0 + 0.395, 0.275, width, 0.425, rot_z, mat_boucle, bevel_r=0.085)
+    # Modular thick side armrest block(s) matching ref_d3_05 chunky pale-stone boucle islands
+    arms = (-1.0, +1.0) if arm_side == 2 else ((float(arm_side),) if arm_side in (-1, 1) else ())
+    for aside in arms:
+        ax_w, ay_w = _wxy(0.06, aside * (0.5 * width - 0.135))
+        _bm_rounded_cushion_block(bm, ax_w, ay_w, z0 + 0.385, depth - 0.14, 0.255, 0.385, rot_z, mat_boucle, bevel_r=0.08)
+
+
+def _bm_potted_gallery_plant(bm, cx, cy, z0, height, mat_pot, mat_soil, mat_bark, mat_leaf, seed=0.0):
+    """Builds a delicate indoor potted architectural plant (ZERO icosphere blobs!)."""
+    pot_h = 0.64
+    _bm_cyl(bm, cx, cy, z0 + pot_h * 0.5, 0.24, 0.295, pot_h, segs=22, mat_idx=mat_pot, smooth=True)
+    _bm_cyl(bm, cx, cy, z0 + pot_h - 0.03, 0.265, 0.265, 0.04, segs=18, mat_idx=mat_soil, smooth=True)
+    # 4 graceful multi-stem branching shoots w/ airy lanceolate leaf blades
+    z_soil = z0 + pot_h - 0.02
+    h_plant = max(0.75, height - pot_h)
+    for st_i in range(4):
+        ang = seed * 1.7 + st_i * (0.5 * math.pi) + 0.25 * math.sin(st_i * 2.1 + seed)
+        ca, sa = math.cos(ang), math.sin(ang)
+        sp = (0.24 + 0.09 * (st_i % 2)) * h_plant
+        p0 = Vector((cx + ca * 0.04, cy + sa * 0.04, z_soil))
+        p1 = Vector((cx + ca * sp * 0.48, cy + sa * sp * 0.48, z_soil + 0.52 * h_plant))
+        p2 = Vector((cx + ca * sp, cy + sa * sp, z_soil + (0.86 + 0.14 * (st_i % 2)) * h_plant))
+        _bm_loft_branch(bm, [p0, p1, p2], [0.018, 0.012, 0.006], segs=6, mat_idx=mat_bark)
+        for node_p, node_sc in ((p1, 0.88), (p2, 1.05)):
+            for lf_i in range(6):
+                lyaw = ang + lf_i * (2.0 * math.pi / 6.0) + 0.3 * math.sin(st_i + lf_i)
+                lpitch = -0.22 + 0.42 * ((lf_i + st_i) % 3) / 2.0
+                xf = (
+                    Matrix.Translation(node_p + Vector((0.0, 0.0, (lf_i - 2.5) * 0.022)))
+                    @ Matrix.Rotation(lyaw, 4, 'Z')
+                    @ Matrix.Rotation(lpitch, 4, 'Y')
+                )
+                _bm_leaf_blade(bm, xf, 0.24 * node_sc, 0.095 * node_sc, droop=0.08 * node_sc, mat_idx=mat_leaf)
+
+
+def _bm_ovoid_cafe_pod(
+    bm, cx, cy, z0, rot_z,
+    mat_graphite, mat_dark, mat_white, mat_marble, mat_steel, mat_glass, mat_oak, mat_led, mat_ceram,
+):
+    """
+    Constructs the flagship sculptural matte-patinated graphite ovoid "PA PA POWER COFFEE" pod (ref_d3_05):
+    - Smooth double-walled asymmetric ovoid shell (~5.8 x 3.8 x 3.4m) with signature recessed diagonal seam
+    - Overarching sculptural outer hooded cowl arch framing the recessed curved barista coffee-bar alcove
+    - Interior honed-marble barista counter, chrome dual-group espresso machine, warm illuminated pastry vitrine
+    - Crisp curved white vector-stroke "PA PA POWER COFFEE" lettering + stylized portrait medallion
+    """
+    z_mid = z0 + 1.62
+    ax, ay, az = 2.76, 1.82, 1.72
+    lz_floor = -1.60
+    xform = Matrix.Translation((cx, cy, z_mid)) @ Matrix.Rotation(rot_z, 4, 'Z')
+    rot_m = Matrix.Rotation(rot_z, 4, 'Z')
+
+    def _ovoid_pt_and_nrm(phi, th, rad_off=0.0):
+        c_th, s_th = math.cos(th), math.sin(th)
+        c_ph, s_ph = math.cos(phi), math.sin(phi)
+        # Subtle organic egg asymmetry: sleeker prow on -X, broad flank facing -Y
+        egg_y = 1.0 - 0.06 * c_ph
+        lx = (ax + rad_off) * c_th * c_ph
+        ly = (ay * egg_y + rad_off) * c_th * s_ph
+        lz = max(lz_floor, (az + rad_off) * s_th)
+        nx = (c_th * c_ph) / max(0.2, ax)
+        ny = (c_th * s_ph) / max(0.2, ay * egg_y)
+        nz = s_th / max(0.2, az)
+        n_l = Vector((nx, ny, nz)).normalized()
+        return Vector((lx, ly, lz)), n_l
+
+    # 1. Recessed dark floor shadow plinth skirt beneath ovoid pod
+    _bm_cyl(bm, cx, cy, z0 + 0.032, 2.15, 2.22, 0.064, segs=36, rot_z=rot_z, mat_idx=mat_dark, smooth=True)
+
+    # 2. Smooth double-walled ovoid shell (56 azimuth x 24 elevation) with a RAZOR-SMOOTH curved arch opening
+    # (zero grid stair-stepping!): phi sweeps continuously from +26 deg around -180 deg to -42 deg, leaving
+    # a clean monolithic curved crescent opening into the warmly lit barista coffee-bar alcove (ref_d3_05!).
+    n_ph, n_th = 56, 24
+    th_min = math.asin(max(-0.98, lz_floor / az))
+    th_max = math.pi * 0.495
+    wall_t = 0.16
+
+    out_grid = [[None] * (n_th + 1) for _ in range(n_ph + 1)]
+    in_grid = [[None] * (n_th + 1) for _ in range(n_ph + 1)]
+
+    # Smoothly sweep phi from +26 deg -> +318 deg (-42 deg), curving the opening edge gently inward near the crown
+    for it in range(n_th + 1):
+        tv = it / n_th
+        th = th_min + tv * (th_max - th_min)
+        # Smoothly close the arch opening cleanly near the top crown (tv >= 0.72 -> full 360 closed dome!)
+        open_half = math.radians(34.0) * max(0.0, 1.0 - (tv / 0.78) ** 2.2)
+        phi_start = math.radians(-8.0) + open_half
+        phi_span = 2.0 * math.pi - 2.0 * open_half
+        for ip in range(n_ph + 1):
+            phi = phi_start + (ip / n_ph) * phi_span
+            p_o, n_o = _ovoid_pt_and_nrm(phi, th, 0.0)
+            p_i = Vector((p_o.x - n_o.x * wall_t, p_o.y - n_o.y * wall_t, max(lz_floor, p_o.z - n_o.z * wall_t)))
+            out_grid[ip][it] = bm.verts.new(xform @ p_o)
+            in_grid[ip][it] = bm.verts.new(xform @ p_i)
+
+    for ip in range(n_ph):
+        for it in range(n_th):
+            fo = bm.faces.new((out_grid[ip][it], out_grid[ip + 1][it], out_grid[ip + 1][it + 1], out_grid[ip][it + 1]))
+            fo.material_index = mat_graphite
+            fo.smooth = True
+            fi = bm.faces.new((in_grid[ip][it + 1], in_grid[ip + 1][it + 1], in_grid[ip + 1][it], in_grid[ip][it]))
+            fi.material_index = mat_dark
+            fi.smooth = True
+
+    # Smooth continuous monolithic 16cm wall-return lips framing both sides of the curved barista arch opening!
+    for it in range(n_th):
+        if (it / n_th) < 0.78:
+            fc_l = bm.faces.new((in_grid[0][it], out_grid[0][it], out_grid[0][it + 1], in_grid[0][it + 1]))
+            fc_l.material_index = mat_graphite
+            fc_l.smooth = True
+            fc_r = bm.faces.new((out_grid[n_ph][it], in_grid[n_ph][it], in_grid[n_ph][it + 1], out_grid[n_ph][it + 1]))
+            fc_r.material_index = mat_graphite
+            fc_r.smooth = True
+
+    # Top pole cap on ovoid crown
+    v_top_o = bm.verts.new(xform @ Vector((0.0, 0.0, az)))
+    v_top_i = bm.verts.new(xform @ Vector((0.0, 0.0, az - wall_t)))
+    for ip in range(n_ph):
+        fto = bm.faces.new((out_grid[ip][n_th], out_grid[ip + 1][n_th], v_top_o))
+        fto.material_index = mat_graphite
+        fto.smooth = True
+        fti = bm.faces.new((in_grid[ip + 1][n_th], in_grid[ip][n_th], v_top_i))
+        fti.material_index = mat_dark
+        fti.smooth = True
+
+    # 3. Signature Diagonal Architectural Shadow Seam sweeping across the graphite ovoid flank (ref_d3_05)
+    seam_pts = []
+    for si in range(28):
+        ts = si / 27.0
+        # Sweeps from upper-left (-148 deg, +56 deg) smoothly down to lower-front (-82 deg, -52 deg)
+        ph_s = math.radians(-148.0 + ts * 66.0)
+        th_s = math.radians(56.0 - ts * 108.0)
+        if th_s < th_min + 0.02:
+            continue
+        p_s, n_s = _ovoid_pt_and_nrm(ph_s, th_s, 0.007)
+        seam_pts.append(xform @ p_s)
+    for si in range(len(seam_pts) - 1):
+        _bm_strut(bm, seam_pts[si], seam_pts[si + 1], wx=0.016, wy=0.016, mat_idx=mat_dark, smooth=False)
+
+    # 4. Overarching Sculptural Outer Hooded Cowl Arch Shell wrapping the right cafe opening (ref_d3_05 right crescent!)
+    n_cu, n_cv = 24, 16
+    c_out, c_in = [], []
+    for iu in range(n_cu + 1):
+        tu = iu / n_cu
+        # Sweeps around the right crescent from front-right (-12 deg) over +X prow to back (+128 deg),
+        # leaving the dark sculptural arch opening clearly visible to the right of PA PA POWER COFFEE!
+        phi_c = math.radians(-10.0 + tu * 138.0)
+        c_ph, s_ph = math.cos(phi_c), math.sin(phi_c)
+        # Dramatic sculptural +0.76m crescent wing overhang on +X side tapering into the upper crown
+        bulge = 0.76 * (math.sin(math.pi * max(0.08, min(0.96, tu))) ** 0.52) + 0.16
+        row_o, row_i = [], []
+        for iv in range(n_cv + 1):
+            tv = iv / n_cv
+            th_c = th_min + tv * (math.radians(68.0) - th_min)
+            c_th, s_th = math.cos(th_c), math.sin(th_c)
+            rad_extra = bulge * (1.0 - 0.36 * (tv ** 1.5))
+            xo = (ax + rad_extra) * c_th * c_ph + 0.32 * (1.0 - 0.6 * tv)
+            yo = (ay + rad_extra * 0.78) * c_th * s_ph
+            zo = max(lz_floor, (az + rad_extra * 0.58) * s_th)
+            # Thick 0.28m monolithic hooded cowl shell
+            xi = (ax + rad_extra - 0.28) * c_th * c_ph + 0.22 * (1.0 - 0.6 * tv)
+            yi = (ay + rad_extra * 0.78 - 0.22) * c_th * s_ph
+            zi = max(lz_floor, (az + rad_extra * 0.58 - 0.20) * s_th)
+            row_o.append(bm.verts.new(xform @ Vector((xo, yo, zo))))
+            row_i.append(bm.verts.new(xform @ Vector((xi, yi, zi))))
+        c_out.append(row_o)
+        c_in.append(row_i)
+
+    for iu in range(n_cu):
+        for iv in range(n_cv):
+            fo = bm.faces.new((c_out[iu][iv], c_out[iu + 1][iv], c_out[iu + 1][iv + 1], c_out[iu][iv + 1]))
+            fo.material_index = mat_graphite
+            fo.smooth = True
+            fi = bm.faces.new((c_in[iu][iv + 1], c_in[iu + 1][iv + 1], c_in[iu + 1][iv], c_in[iu][iv]))
+            fi.material_index = mat_dark
+            fi.smooth = True
+        # Leading front lip cap & top crest cap of the outer cowl
+        ft = bm.faces.new((c_out[iu][n_cv], c_out[iu + 1][n_cv], c_in[iu + 1][n_cv], c_in[iu][n_cv]))
+        ft.material_index = mat_graphite
+        ft.smooth = True
+    for iv in range(n_cv):
+        # Dramatic thick sculpted front crescent arch lip facing the camera (ref_d3_05 right edge!)
+        fl = bm.faces.new((c_in[0][iv], c_out[0][iv], c_out[0][iv + 1], c_in[0][iv + 1]))
+        fl.material_index = mat_graphite
+        fl.smooth = True
+        fr = bm.faces.new((c_out[n_cu][iv], c_in[n_cu][iv], c_in[n_cu][iv + 1], c_out[n_cu][iv + 1]))
+        fr.material_index = mat_graphite
+        fr.smooth = True
+
+    # 5. Recessed Curved Barista Coffee-Bar Interior (honed marble counter, chrome espresso machine, pastry vitrine)
+    def _pod_w(lx, ly, lz_from_floor):
+        return xform @ Vector((lx, ly, lz_floor + lz_from_floor))
+
+    # Warm interior terrazzo floor pad (tucked strictly inside ovoid footprint!) + fluted oak back-bar wall + shelving
+    p_fl = _pod_w(0.15, 0.0, 0.015)
+    _bm_cyl(bm, p_fl.x, p_fl.y, p_fl.z, 1.55, 1.55, 0.03, segs=24, mat_idx=mat_dark, smooth=True)
+    # Fluted oak back-bar panel inside pod behind barista counter
+    for sl_i in range(11):
+        ly_sl = -0.78 + sl_i * 0.155
+        p_sl = _pod_w(0.18, ly_sl, 1.32)
+        _bm_box(bm, p_sl.x, p_sl.y, p_sl.z, 0.06, 0.10, 2.30, rot_z=rot_z, mat_idx=mat_oak, smooth=False)
+    # Floating dark coffee-bar wall shelves + stacked white ceramic espresso cups
+    for z_sh in (1.50, 1.96):
+        p_sh = _pod_w(0.36, 0.0, z_sh)
+        _bm_box(bm, p_sh.x, p_sh.y, p_sh.z, 0.28, 1.55, 0.035, rot_z=rot_z, mat_idx=mat_dark, smooth=False)
+        for ci in range(5):
+            p_cup = _pod_w(0.38, -0.56 + ci * 0.28, z_sh + 0.062)
+            _bm_cyl(bm, p_cup.x, p_cup.y, p_cup.z, 0.036, 0.042, 0.082, segs=10, mat_idx=mat_ceram, smooth=True)
+    # Concealed warm 3000K interior ceiling cove strip illuminating the coffee-bar alcove
+    p_cl = _pod_w(1.05, -0.10, 2.58)
+    _bm_box(bm, p_cl.x, p_cl.y, p_cl.z, 0.85, 1.15, 0.032, rot_z=rot_z, mat_idx=mat_led, smooth=False)
+
+    # Curved Honed White-Ivory Marble Barista Counter tucked cleanly inside the arched right opening (zero poke-through!)
+    bar_ang = rot_z + math.radians(-10.0)
+    p_bar = _pod_w(1.12, -0.10, 0.49)
+    _bm_box(bm, p_bar.x, p_bar.y, p_bar.z, 0.64, 1.56, 0.96, rot_z=bar_ang, mat_idx=mat_graphite, smooth=False)
+    p_top = _pod_w(1.14, -0.10, 1.00)
+    _bm_box(bm, p_top.x, p_top.y, p_top.z, 0.72, 1.64, 0.062, rot_z=bar_ang, mat_idx=mat_marble, smooth=False)
+
+    # Professional Brushed-Stainless Dual-Group Espresso Machine + Espresso Grinder
+    p_esp = _pod_w(1.08, +0.26, 1.25)
+    _bm_box(bm, p_esp.x, p_esp.y, p_esp.z, 0.44, 0.64, 0.44, rot_z=bar_ang, mat_idx=mat_steel, smooth=False)
+    p_drip = _pod_w(1.26, +0.24, 1.05)
+    _bm_box(bm, p_drip.x, p_drip.y, p_drip.z, 0.14, 0.60, 0.04, rot_z=bar_ang, mat_idx=mat_dark, smooth=False)
+    for gy_off in (-0.15, +0.15):
+        p_grp = _pod_w(1.24, +0.26 + gy_off, 1.32)
+        _bm_cyl(bm, p_grp.x, p_grp.y, p_grp.z, 0.052, 0.048, 0.10, segs=12, mat_idx=mat_steel, smooth=True)
+    # Espresso bean grinder hopper
+    p_grn = _pod_w(1.08, +0.62, 1.22)
+    _bm_box(bm, p_grn.x, p_grn.y, p_grn.z, 0.18, 0.18, 0.34, rot_z=bar_ang, mat_idx=mat_dark, smooth=False)
+    p_hop = _pod_w(1.08, +0.62, 1.50)
+    _bm_cyl(bm, p_hop.x, p_hop.y, p_hop.z, 0.048, 0.10, 0.22, segs=14, mat_idx=mat_glass, smooth=True)
+
+    # Warm-Illuminated Glass Pastry Display Vitrine (right-front of counter)
+    p_vit = _pod_w(1.16, -0.46, 1.25)
+    _bm_box(bm, p_vit.x, p_vit.y, p_vit.z, 0.50, 0.66, 0.44, rot_z=bar_ang, mat_idx=mat_glass, smooth=False)
+    p_vled = _pod_w(1.16, -0.46, 1.46)
+    _bm_box(bm, p_vled.x, p_vled.y, p_vled.z, 0.42, 0.60, 0.022, rot_z=bar_ang, mat_idx=mat_led, smooth=False)
+    for z_tr in (1.08, 1.25):
+        p_tr = _pod_w(1.16, -0.46, z_tr)
+        _bm_box(bm, p_tr.x, p_tr.y, p_tr.z, 0.40, 0.56, 0.020, rot_z=bar_ang, mat_idx=mat_dark, smooth=False)
+        for pi_p in range(3):
+            p_cro = _pod_w(1.16, -0.62 + pi_p * 0.16, z_tr + 0.040)
+            _bm_cyl(bm, p_cro.x, p_cro.y, p_cro.z, 0.052, 0.040, 0.052, segs=10, mat_idx=mat_oak, smooth=True)
+
+    # 6. Crisp Curved 3D White Vector-Stroke "PA PA POWER" + "COFFEE" + Stylized Portrait Emblem (ref_d3_05)
+    # Mapped mathematically onto the front ovoid flank (phi around -86..-50 deg, z around 2.02..2.36m)
+    def _add_curved_stroke(phi0, th0, phi1, th1, half_w_rad_ph, half_w_rad_th, proud_in=0.002, proud_out=0.018, mat_i=mat_white):
+        dp = phi1 - phi0
+        dt = th1 - th0
+        ln = math.hypot(dp, dt)
+        if ln < 1e-6:
+            return
+        # Perpendicular offset in (phi, theta) space
+        perp_p = -dt / ln * half_w_rad_ph
+        perp_t = dp / ln * half_w_rad_th
+        # Sample 3 steps along stroke so even long diagonals hug the ovoid shell cleanly
+        n_sub = 3
+        rings_st = []
+        for si in range(n_sub + 1):
+            tf = si / n_sub
+            ph_c = phi0 + tf * dp
+            th_c = th0 + tf * dt
+            p_a, n_a = _ovoid_pt_and_nrm(ph_c - perp_p, th_c - perp_t, 0.0)
+            p_b, n_b = _ovoid_pt_and_nrm(ph_c + perp_p, th_c + perp_t, 0.0)
+            va_in = bm.verts.new(xform @ (p_a + n_a * proud_in))
+            vb_in = bm.verts.new(xform @ (p_b + n_b * proud_in))
+            vb_out = bm.verts.new(xform @ (p_b + n_b * proud_out))
+            va_out = bm.verts.new(xform @ (p_a + n_a * proud_out))
+            rings_st.append([va_in, vb_in, vb_out, va_out])
+        for si in range(n_sub):
+            _bm_quad_strip(bm, rings_st[si], rings_st[si + 1], mat_i, smooth=False, cap_start=(si == 0), cap_end=(si == n_sub - 1))
+
+    def _draw_curved_text(text, phi_start_deg, th_base_deg, char_h_deg, char_w_deg, stroke_deg, mat_i=mat_white):
+        cur_ph = math.radians(phi_start_deg)
+        th_b = math.radians(th_base_deg)
+        ch_h = math.radians(char_h_deg)
+        ch_w = math.radians(char_w_deg)
+        hw = math.radians(stroke_deg)
+        for ch in text:
+            if ch == " ":
+                cur_ph += ch_w * 0.52
+                continue
+            segs = _S40_STROKE_FONT.get(ch, [])
+            w_mul = 1.22 if ch == "W" else 1.0
+            for (u0, v0), (u1, v1) in segs:
+                _add_curved_stroke(
+                    cur_ph + u0 * ch_w, th_b + v0 * ch_h,
+                    cur_ph + u1 * ch_w, th_b + v1 * ch_h,
+                    hw * 1.12, hw, mat_i=mat_i,
+                )
+            cur_ph += ch_w * (0.98 * w_mul)
+
+    # Upper bold line "PA PA POWER" & right-aligned subtitle "COFFEE" (ref_d3_05 exact proportions!)
+    _draw_curved_text("PA PA POWER", phi_start_deg=-86.5, th_base_deg=8.8, char_h_deg=5.2, char_w_deg=3.0, stroke_deg=0.44, mat_i=mat_white)
+    _draw_curved_text("COFFEE", phi_start_deg=-67.5, th_base_deg=2.8, char_h_deg=3.0, char_w_deg=1.85, stroke_deg=0.28, mat_i=mat_white)
+
+    # Stylized upright monochrome geometric portrait emblem right beside "PA PA POWER" (ref_d3_05)
+    emb_ph = math.radians(-50.5)
+    emb_th = math.radians(8.2)
+    p_em, n_em = _ovoid_pt_and_nrm(emb_ph, emb_th, 0.010)
+    w_em = xform @ p_em
+    wn_em = (rot_m @ n_em).normalized()
+    # Build exact upright orthonormal tangent basis (u_right, u_up, wn_em) so portrait stands vertically!
+    u_right = Vector((0.0, 0.0, 1.0)).cross(wn_em)
+    if u_right.length < 1e-5:
+        u_right = Vector((1.0, 0.0, 0.0))
+    else:
+        u_right.normalize()
+    u_up = wn_em.cross(u_right).normalized()
+    m_em = Matrix((
+        (u_right.x, u_up.x, wn_em.x, w_em.x),
+        (u_right.y, u_up.y, wn_em.y, w_em.y),
+        (u_right.z, u_up.z, wn_em.z, w_em.z),
+        (0.0,       0.0,    0.0,     1.0),
+    ))
+    # Dark obsidian portrait oval backing + bright white faceted geometric portrait strokes (upright!)
+    ret_ed = bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=16, radius1=0.145, radius2=0.140, depth=0.014,
+        matrix=m_em @ Matrix.Diagonal((0.78, 1.18, 1.0, 1.0)),
+    )
+    _mark_new_faces(bm, set(ret_ed["verts"]), mat_dark, smooth=False)
+    for (fx, fy, fw, fh) in ((-0.036, 0.055, 0.044, 0.050), (0.036, 0.055, 0.044, 0.050),
+                             (0.0, -0.005, 0.032, 0.072), (-0.038, -0.068, 0.048, 0.028), (0.038, -0.068, 0.048, 0.028)):
+        ret_ep = bmesh.ops.create_cube(
+            bm, size=1.0,
+            matrix=m_em @ Matrix.Translation((fx, fy, 0.009)) @ Matrix.Diagonal((fw, fh, 0.008, 1.0)),
+        )
+        _mark_new_faces(bm, set(ret_ep["verts"]), mat_white, smooth=False)
+
+
+def _bm_2f_lace_balcony(
+    bm, x0, x1, y_back, z_deck,
+    mat_marble, mat_champagne, mat_mirror, mat_dark, mat_led, mat_lace, mat_glass, mat_steel, mat_phyto, mat_leaf_dk,
+):
+    """
+    Constructs the 2F Gallery Balcony Overlook (Z_deck=4.65m, ref_d3_04 & ref_d3_06):
+    - Mirror-polished Emperador dark-marble balcony deck
+    - Faceted champagne-bronze sloped under-soffit w/ recessed mirror-triangle facets & warm 3000K downlights
+    - Curved laser-cut mirror-silver Voronoi/geometric lace balustrade framed in brushed brass
+    - Cascading botanical fern/ivy greenery strip along the balcony soffit edge + stainless gallery column
+    """
+    n_bays = 28
+    xs = [x0 + (i / n_bays) * (x1 - x0) for i in range(n_bays + 1)]
+
+    def _y_edge(xv):
+        # Sweeps forward over West lounge (Y~-1.48) and curves gracefully behind the ovoid pod (Y~-2.35)
+        t_x = (xv - x0) / max(1e-6, x1 - x0)
+        pod_notch = 0.56 * math.exp(-((xv - 76.2) / 6.2) ** 2)
+        wave = 0.28 * math.sin(t_x * math.pi * 2.0)
+        return -1.78 - pod_notch + wave
+
+    edge_pts = [Vector((xv, _y_edge(xv), z_deck)) for xv in xs]
+
+    # 1. Mirror-polished Emperador dark-marble 2F walkable deck (Z = z_deck) + thin fascia edge
+    v_top_b, v_top_f = [], []
+    v_bot_b, v_bot_f = [], []
+    for i, ep in enumerate(edge_pts):
+        v_top_b.append(bm.verts.new((ep.x, y_back, z_deck)))
+        v_top_f.append(bm.verts.new((ep.x, ep.y, z_deck)))
+        v_bot_b.append(bm.verts.new((ep.x, y_back, z_deck - 0.82)))
+        v_bot_f.append(bm.verts.new((ep.x, ep.y, z_deck - 0.14)))
+
+    for i in range(n_bays):
+        # Walkable 2F dark marble top floor
+        ft = bm.faces.new((v_top_b[i], v_top_b[i + 1], v_top_f[i + 1], v_top_f[i]))
+        ft.material_index = mat_marble
+        ft.smooth = False
+        # Outer balcony nose fascia
+        ff = bm.faces.new((v_bot_f[i], v_bot_f[i + 1], v_top_f[i + 1], v_top_f[i]))
+        ff.material_index = mat_champagne
+        ff.smooth = False
+    # West & East deck end caps
+    for idx_cap, rev in ((0, True), (n_bays, False)):
+        q = (v_bot_b[idx_cap], v_bot_f[idx_cap], v_top_f[idx_cap], v_top_b[idx_cap])
+        fc = bm.faces.new(tuple(reversed(q)) if rev else q)
+        fc.material_index = mat_champagne
+        fc.smooth = False
+
+    # 2. Faceted Champagne-Bronze Sloped Under-Soffit w/ ~24% Mirror-Triangle Facets & Warm 3000K Downlights (ref_d3_04)
+    n_rows_s = 3
+    sof_grid = []
+    for i, ep in enumerate(edge_pts):
+        col_s = []
+        for r in range(n_rows_s + 1):
+            tr = r / n_rows_s
+            yy = y_back + tr * (ep.y - y_back)
+            zz = (z_deck - 0.82) + tr * (0.68)
+            col_s.append(bm.verts.new((ep.x, yy, zz)))
+        sof_grid.append(col_s)
+
+    for i in range(n_bays):
+        for r in range(n_rows_s):
+            p00 = sof_grid[i][r]
+            p10 = sof_grid[i + 1][r]
+            p11 = sof_grid[i + 1][r + 1]
+            p01 = sof_grid[i][r + 1]
+            # Split every quad into 2 crisp architectural triangles with deterministic mirror & dark-acoustic inlays
+            h1 = (i * 7 + r * 5) % 11
+            h2 = (i * 5 + r * 9 + 3) % 11
+            m1 = mat_mirror if h1 in (1, 6) else (mat_dark if h1 == 9 else mat_champagne)
+            m2 = mat_mirror if h2 in (2, 8) else (mat_dark if h2 == 4 else mat_champagne)
+            t1 = bm.faces.new((p00, p01, p10))
+            t1.material_index = m1
+            t1.smooth = False
+            t2 = bm.faces.new((p10, p01, p11))
+            t2.material_index = m2
+            t2.smooth = False
+            # Recessed circular warm 3000K downlight cans matching ref_d3_04 ceiling sparkles
+            if (i % 2 == 0) and (r == 1):
+                mc = (p00.co + p10.co + p11.co + p01.co) * 0.25
+                _bm_cyl(bm, mc.x, mc.y, mc.z - 0.015, 0.062, 0.062, 0.032, segs=10, mat_idx=mat_dark, smooth=False)
+                _bm_cyl(bm, mc.x, mc.y, mc.z - 0.028, 0.040, 0.040, 0.014, segs=10, mat_idx=mat_led, smooth=False)
+
+    # Cascading greenery lip along the West-side balcony soffit edge (ref_d3_04 top-right accent!)
+    for i in range(2, 13):
+        ep = edge_pts[i]
+        for fk in range(4):
+            fyaw = math.pi * 0.5 + (fk - 1.5) * 0.45 + 0.15 * math.sin(i * 1.9)
+            xf = (
+                Matrix.Translation((ep.x + (fk - 1.5) * 0.24, ep.y + 0.06, z_deck - 0.14))
+                @ Matrix.Rotation(fyaw, 4, 'Z')
+                @ Matrix.Rotation(0.35 + 0.18 * (fk % 2), 4, 'Y')
+            )
+            _bm_leaf_blade(bm, xf, 0.34, 0.10, droop=0.18, mat_idx=mat_phyto if (fk % 2 == 0) else mat_leaf_dk)
+
+    # 3. Curved Laser-Cut Mirror-Silver Voronoi / Geometric Lace Balustrade Framed in Brushed Brass (ref_d3_06!)
+    rail_pts = [Vector((ep.x, ep.y - 0.08, z_deck)) for ep in edge_pts]
+    # Brushed-brass bottom base channel (Z = z_deck..z_deck+0.075) & chamfered top coping handrail (Z = z_deck+1.07..1.135)
+    _bm_ribbon_wall(bm, rail_pts, 0.052, z_deck, z_deck + 0.075, mat_wall=mat_champagne, smooth=True, round_caps=False)
+    _bm_ribbon_wall(bm, rail_pts, 0.060, z_deck + 1.070, z_deck + 1.135, mat_wall=mat_champagne, smooth=True, round_caps=False)
+    # Slim outer safety glass sheet tucked behind the lace filigree (never hides the silver lace from 2F viewers!)
+    glass_pts = [Vector((ep.x, ep.y - 0.045, z_deck)) for ep in edge_pts]
+    _bm_ribbon_wall(bm, glass_pts, 0.008, z_deck + 0.072, z_deck + 1.072, mat_wall=mat_glass, smooth=True, round_caps=False)
+
+    # True 3D laser-cut mirror-silver Voronoi / geometric triangular-star lace filigree across all 28 curved bays!
+    z_l0, z_l1 = z_deck + 0.075, z_deck + 1.070
+    # Dense architectural Voronoi-star lace topology (u, v in [0,1]) matching ref_d3_06 lace density
+    lace_nodes_base = [
+        (0.00, 0.00), (0.33, 0.00), (0.67, 0.00), (1.00, 0.00),
+        (0.00, 0.50), (1.00, 0.50),
+        (0.00, 1.00), (0.33, 1.00), (0.67, 1.00), (1.00, 1.00),
+        # Interior irregular Voronoi/star hub vertices
+        (0.18, 0.24), (0.50, 0.18), (0.82, 0.26),
+        (0.28, 0.52), (0.72, 0.48),
+        (0.16, 0.78), (0.50, 0.82), (0.84, 0.76),
+        (0.50, 0.50),
+    ]
+    lace_edges = [
+        (0, 10), (1, 10), (1, 11), (2, 11), (2, 12), (3, 12),
+        (4, 10), (4, 13), (4, 15), (5, 12), (5, 14), (5, 17),
+        (6, 15), (7, 15), (7, 16), (8, 16), (8, 17), (9, 17),
+        (10, 11), (11, 12), (10, 13), (11, 13), (11, 18), (11, 14), (12, 14),
+        (13, 18), (18, 14), (13, 15), (13, 16), (18, 16), (14, 16), (14, 17), (15, 16), (16, 17),
+    ]
+    # Gleaming laser-cut mirror-silver micro-triangles (authentic solid/void architectural lace contrast!)
+    lace_tris = [
+        (0, 1, 10), (2, 3, 12), (6, 7, 15), (8, 9, 17),
+        (11, 13, 18), (14, 16, 18), (10, 13, 4), (12, 14, 5),
+        (1, 10, 11), (7, 15, 16),
+    ]
+
+    for bi in range(n_bays):
+        pA = rail_pts[bi]
+        pB = rail_pts[bi + 1]
+        pts_3d = []
+        for ni, (nu, nv) in enumerate(lace_nodes_base):
+            uu, vv = nu, nv
+            if ni >= 10:
+                uu = max(0.08, min(0.92, nu + 0.055 * math.sin(bi * 2.3 + ni * 1.7)))
+                vv = max(0.08, min(0.92, nv + 0.050 * math.cos(bi * 1.9 + ni * 2.1)))
+            px = pA.x + uu * (pB.x - pA.x)
+            py = pA.y + uu * (pB.y - pA.y)
+            pz = z_l0 + vv * (z_l1 - z_l0)
+            pts_3d.append(Vector((px, py, pz)))
+
+        # Slim vertical brass seam post every 4 bays
+        if bi % 4 == 0:
+            _bm_box(bm, pA.x, pA.y, 0.5 * (z_l0 + z_l1), 0.028, 0.044, z_l1 - z_l0, mat_idx=mat_champagne, smooth=False)
+
+        for ei, (ea, eb) in enumerate(lace_edges):
+            _bm_strut(
+                bm, pts_3d[ea], pts_3d[eb],
+                wx=0.026, wy=0.016,
+                mat_idx=mat_steel if (ei % 3 == 0) else mat_lace,
+                smooth=False,
+            )
+
+        # Double-sided gleaming silver/mirror laser-cut micro-triangle inlays catching gallery light (ref_d3_06)
+        for ti, (ta, tb, tc) in enumerate(lace_tris):
+            if (bi + ti) % 2 == 0:
+                m_tri = mat_mirror if ((bi * 3 + ti) % 3 == 0) else mat_steel
+                for dy_s in (-0.008, +0.008):
+                    v0 = bm.verts.new(pts_3d[ta] + Vector((0.0, dy_s, 0.0)))
+                    v1 = bm.verts.new(pts_3d[tb] + Vector((0.0, dy_s, 0.0)))
+                    v2 = bm.verts.new(pts_3d[tc] + Vector((0.0, dy_s, 0.0)))
+                    try:
+                        ft_l = bm.faces.new((v0, v1, v2) if dy_s > 0 else (v0, v2, v1))
+                        ft_l.material_index = m_tri
+                        ft_l.smooth = False
+                    except ValueError:
+                        pass
+
+    # 4. Sleek Brushed-Stainless 2F Structural Gallery Column w/ Panel Reveals (ref_d3_06 left!)
+    col_x, col_y = 61.2, -3.78
+    _bm_box(bm, col_x, col_y, 0.5 * (z_deck + 8.95), 0.64, 0.54, 8.95 - z_deck, mat_idx=mat_steel, smooth=False)
+    for z_rv in (5.65, 6.75, 7.85):
+        _bm_box(bm, col_x, col_y, z_rv, 0.66, 0.56, 0.025, mat_idx=mat_dark, smooth=False)
+
+
+def _build_passage_cafe_and_2f_gallery_into_bm(bm, fz):
+    """
+    Populates the 2-story Entrance 13 Passage Gallery (X=56.0..87.2, Y=-4.6..+3.85, Z=0.44..9.02m)
+    inside `Lakhta_Visitor_Entrance13_And_WC` (100% clear of ENT_01, CAM_01..03, spiral stair & phytowall):
+    - Tall spider-fitted glass curtain-wall fins w/ stainless clamp plates, twin wind tie-rods & roller blinds
+    - Sculptural matte-patinated graphite ovoid "PA PA POWER COFFEE" cafe pod (passage_patina_graphite)
+    - 6 white tulip pedestal cafe tables + 14 sculpted matte-black designer cafe chairs
+    - 4 warm pale-stone modular boucle lounge sofas (passage_boucle_stone) + 3 low stone coffee tables + 4 potted plants
+    - 2F Gallery Balcony Overlook w/ faceted champagne-bronze soffit, recessed mirror triangles & laser-cut lace balustrade
+    Material indices match `build_visitor_entrance13_and_wc` `m_list`:
+      0=terrazzo, 2=wood, 3=steel, 4=glass, 5=led, 8=ceramic, 10=mirror, 11=marble, 12=oak,
+      13=dark_slot, 15=glass_fin, 17=phyto, 19=bark, 20=leaf_dk, 23=ivory_marble, 28=ceil_ivory,
+      29=patina_graphite, 30=boucle_stone, 31=champagne_brz, 32=lace_chrome, 33=corian_white
+    """
+    z_fl = fz + 0.006  # 0.446m flush micro-terrazzo gallery finish
+
+    # 1. Seamless honed micro-terrazzo gallery floor + matte-ivory 2-story ceiling w/ curved 3500K LED coves
+    _bm_box(bm, 71.6, -0.38, fz + 0.003, 31.2, 8.40, 0.006, mat_idx=0, smooth=False)
+    # 2-story acoustic ceiling at Z=8.95m (strictly < 10.75m & > 2.6m below Kalzip roof -> 0 roof penetrations!)
+    _bm_box(bm, 71.6, -0.38, 8.98, 31.2, 8.45, 0.08, mat_idx=28, smooth=False)
+    # 3 sweeping curved linear warm 3500K recessed ceiling coves (glowing downward cleanly, ref_d3_06 top!)
+    for cove_y_off, cove_amp in ((-2.4, +0.45), (+0.2, -0.55), (+2.1, +0.35)):
+        cove_pts = _catmull_rom_3d([
+            (57.8, cove_y_off, 8.93),
+            (65.5, cove_y_off + cove_amp, 8.93),
+            (74.5, cove_y_off - cove_amp * 0.7, 8.93),
+            (85.2, cove_y_off + cove_amp * 0.4, 8.93),
+        ], sub_per_seg=8)
+        _bm_ribbon_wall(bm, cove_pts, 0.16, 8.92, 8.96, mat_wall=13, smooth=True, round_caps=True)
+        _bm_ribbon_wall(bm, cove_pts, 0.11, 8.88, 8.92, mat_wall=5, smooth=True, round_caps=True)
+
+    # 2. Tall Spider-Fitted Glass Curtain-Wall Fins, Brushed-Stainless Clamps & Wind Tie-Rods (ref_d3_05 right!)
+    # North Glazed Gallery Wall (Y=+3.76, X=56.2..86.8, Z=0.44..8.88m)
+    x_gw0, x_gw1 = 56.2, 86.8
+    n_gbays = 14
+    dx_gb = (x_gw1 - x_gw0) / n_gbays
+    _bm_box(bm, 0.5 * (x_gw0 + x_gw1), 3.78, 4.66, x_gw1 - x_gw0, 0.032, 8.44, mat_idx=4, smooth=False)
+    # Base & head anodized glazing channels + charcoal roller-blind valances along upper glass (ref_d3_06)
+    _bm_box(bm, 0.5 * (x_gw0 + x_gw1), 3.74, fz + 0.06, x_gw1 - x_gw0, 0.14, 0.12, mat_idx=13, smooth=False)
+    _bm_box(bm, 0.5 * (x_gw0 + x_gw1), 3.68, 8.48, x_gw1 - x_gw0, 0.24, 0.72, mat_idx=13, smooth=False)
+    for gi in range(n_gbays + 1):
+        gx = x_gw0 + gi * dx_gb
+        # Tall structural glass wind fin projecting inward
+        _bm_box(bm, gx, 3.52, 4.66, 0.038, 0.46, 8.38, mat_idx=15, smooth=False)
+        # Base & top stainless fin clamp shoes
+        for z_sh in (fz + 0.11, 8.76):
+            _bm_box(bm, gx, 3.52, z_sh, 0.085, 0.50, 0.20, mat_idx=3, smooth=False)
+        # Horizontal stainless spider clamp plates & bolted buttons at 3 heights (ref_d3_05 right!)
+        for z_sp in (2.55, 5.10, 7.20):
+            _bm_box(bm, gx, 3.68, z_sp, 0.42, 0.045, 0.095, mat_idx=3, smooth=False)
+            _bm_box(bm, gx, 3.46, z_sp, 0.075, 0.44, 0.075, mat_idx=3, smooth=False)
+            for bx_s in (-0.14, +0.14):
+                _bm_cyl(bm, gx + bx_s, 3.72, z_sp, 0.022, 0.022, 0.05, segs=8, rot_x=math.pi * 0.5, mat_idx=3, smooth=True)
+    # Twin horizontal brushed-stainless tubular wind-bracing tie-rods across upper glazing (ref_d3_05 top-right!)
+    for z_rod in (6.92, 7.46):
+        _bm_cyl(bm, 0.5 * (x_gw0 + x_gw1), 3.32, z_rod, 0.022, 0.022, x_gw1 - x_gw0, segs=10, rot_y=math.pi * 0.5, mat_idx=3, smooth=True)
+        for gi in range(n_gbays + 1):
+            gx = x_gw0 + gi * dx_gb
+            _bm_strut(bm, (gx, 3.32, z_rod), (gx, 3.66, z_rod + 0.08), wx=0.024, wy=0.024, mat_idx=3, smooth=False)
+
+    # West Glazed Return Wall (X=56.2, Y=-4.5..+3.78) + East Architectural Matte-Ivory Feature Wall (X=87.1, Y=-4.5..+3.78)
+    _bm_box(bm, 56.2, -0.36, 4.66, 0.035, 8.28, 8.44, mat_idx=4, smooth=False)
+    for wy in (-3.2, -1.2, +0.8, +2.8):
+        _bm_box(bm, 56.44, wy, 4.66, 0.44, 0.036, 8.38, mat_idx=15, smooth=False)
+        for z_sp in (2.55, 5.10, 7.20):
+            _bm_box(bm, 56.28, wy, z_sp, 0.045, 0.40, 0.090, mat_idx=3, smooth=False)
+    _bm_box(bm, 87.1, -0.36, 4.68, 0.24, 8.35, 8.50, mat_idx=28, smooth=False)
+    for ey_r in (-3.0, -1.2, +0.6, +2.4):
+        _bm_box(bm, 86.96, ey_r, 4.68, 0.04, 0.04, 8.40, mat_idx=13, smooth=False)
+
+    # 3. Hero Sculptural Matte-Patinated Graphite Ovoid Cafe Pod ("PA PA POWER COFFEE", ref_d3_05)
+    # Oriented at +48 deg so the smooth ovoid flank + diagonal seam + "PA PA POWER COFFEE" face SE
+    # toward the boucle lounge & Entrance 13 doorway, while the hooded cowl & glowing barista bar open
+    # on the right right in front of the sunlit spider-fitted glass curtain wall (1-to-1 ref_d3_05!).
+    _bm_ovoid_cafe_pod(
+        bm, cx=75.6, cy=+0.25, z0=z_fl, rot_z=math.radians(+48.0),
+        mat_graphite=29, mat_dark=13, mat_white=33, mat_marble=23,
+        mat_steel=3, mat_glass=4, mat_oak=12, mat_led=5, mat_ceram=8,
+    )
+
+    # 4. 6 Sleek White Tulip Pedestal Cafe Tables + 14 Sculpted Matte-Black Designer Cafe Chairs (ref_d3_05)
+    table_specs = [
+        # (tx, ty, chair_angles_deg_list, seed)
+        (77.4, -1.65, [195.0, -35.0], 1.1),          # Left-front right beneath PA PA POWER flank (ref_d3_05 left!)
+        (79.2, -0.75, [210.0, -15.0], 2.3),          # Center-front beside hooded cowl opening (ref_d3_05 center!)
+        (80.8, +2.05, [155.0, -45.0], 3.5),          # Right-front beside sunlit spider-glass curtain wall (ref_d3_05 right!)
+        (70.5, -0.75, [145.0, -40.0], 4.7),          # West-side cafe bay beside pod left flank
+        (61.8, +2.05, [190.0, 290.0, 40.0], 5.9),    # Far-west sunlit window bay (3 chairs)
+        (66.4, +2.25, [175.0, 275.0, 25.0], 7.1),    # Mid-west sunlit window bay (3 chairs)
+    ]
+    for tx, ty, c_angs, tseed in table_specs:
+        _bm_tulip_cafe_table(bm, tx, ty, z_fl, mat_white=33, mat_cup=8, mat_dark=13, seed=tseed)
+        for ca_deg in c_angs:
+            ca_rad = math.radians(ca_deg)
+            ch_x = tx + 0.64 * math.cos(ca_rad)
+            ch_y = ty + 0.64 * math.sin(ca_rad)
+            _bm_designer_cafe_chair(bm, ch_x, ch_y, z_fl, rot_z=ca_rad + math.pi, mat_black=13)
+
+    # 5. 4 Warm Pale-Stone Modular Boucle Lounge Sofas (passage_boucle_stone) + 3 Low Stone Coffee Tables (ref_d3_05 foreground!)
+    # East foreground lounge pair right in front of the "PA PA POWER COFFEE" pod (matches ref_d3_05 bottom foreground!)
+    _bm_boucle_lounge_sofa(bm, 81.4, -2.05, z_fl, rot_z=math.radians(+135.0), mat_boucle=30, mat_dark=13, width=1.82, depth=0.96, arm_side=1)
+    _bm_boucle_lounge_sofa(bm, 83.2, -0.75, z_fl, rot_z=math.radians(+156.0), mat_boucle=30, mat_dark=13, width=1.74, depth=0.94, arm_side=-1)
+    # West gallery lounge pair
+    _bm_boucle_lounge_sofa(bm, 67.4, -0.95, z_fl, rot_z=math.radians(+18.0),  mat_boucle=30, mat_dark=13, width=1.78, depth=0.94, arm_side=2)
+    _bm_boucle_lounge_sofa(bm, 63.6, -0.32, z_fl, rot_z=math.radians(+4.0),   mat_boucle=30, mat_dark=13, width=1.82, depth=0.96, arm_side=2)
+
+    # 3 Low Architectural Stone Coffee Tables / Monolithic Plinths (ref_d3_05)
+    for (kx, ky, kw, kd, kz_h, kr) in (
+        (80.6, -1.15, 0.92, 0.66, 0.34, 0.65),
+        (65.5, -0.55, 0.88, 0.64, 0.34, 0.12),
+        (84.4, +2.35, 1.35, 0.58, 0.44, -0.10),  # Low concrete/stone architectural block near far-right glass (ref_d3_05!)
+    ):
+        _bm_box(bm, kx, ky, z_fl + 0.03, kw - 0.14, kd - 0.14, 0.06, rot_z=kr, mat_idx=13, smooth=False)
+        _bm_rounded_cushion_block(bm, kx, ky, z_fl + 0.055, kw, kd, kz_h, kr, mat_idx=23, bevel_r=0.04)
+
+    # 6. 4 Delicate Architectural Potted Indoor Plants (ZERO icosphere blobs!)
+    for px_p, py_p, ph_p, ps_p in (
+        (59.0, +2.65, 1.75, 1.2),
+        (70.6, +2.85, 1.85, 2.7),
+        (85.2, +0.95, 1.70, 4.1),
+        (85.2, -2.75, 1.80, 5.4),
+    ):
+        _bm_potted_gallery_plant(bm, px_p, py_p, z_fl, height=ph_p, mat_pot=33, mat_soil=13, mat_bark=19, mat_leaf=17, seed=ps_p)
+
+    # 7. 2F Gallery Balcony Overlook w/ Faceted Champagne-Bronze Soffit & Mirror-Silver Lace Balustrade (ref_d3_04 & ref_d3_06)
+    _bm_2f_lace_balcony(
+        bm, x0=56.8, x1=86.8, y_back=-4.52, z_deck=4.65,
+        mat_marble=11, mat_champagne=31, mat_mirror=10, mat_dark=13, mat_led=5,
+        mat_lace=32, mat_glass=4, mat_steel=3, mat_phyto=17, mat_leaf_dk=20,
+    )
+
+
+# ==============================================================================
 # 1. ENTRANCE #13, RIBBON CONCOURSE, SPIRAL AMPHITHEATER & PUBLIC WC
 # ==============================================================================
 
@@ -1055,6 +1876,12 @@ def build_visitor_entrance13_and_wc(parent_col, mats):
     mat_rope = _mat(mats, "stanchion_navy_rope", "mullion")
     mat_smoked = _mat(mats, "lakhta_int_smoked_glass", "interior_glass", "glass")
     mat_exit = _mat(mats, "exit_sign_green", "schindler_port_panel")
+    # Sprint 40 (Block Д.3): 2-story Passage Cafe Pod, Boucle Lounge & 2F Lace Balcony shaders
+    mat_patina_graphite = _mat(mats, "passage_patina_graphite", "mullion", "visitor_dark_slot")
+    mat_boucle_stone = _mat(mats, "passage_boucle_stone", "visitor_light_terrazzo", "visitor_white_sculpt")
+    mat_champagne_brz = _mat(mats, "lakhta_int_champagne_bronze", "brass_stanchion", "brushed_stainless")
+    mat_lace_chrome = _mat(mats, "lakhta_int_lace_chrome", "visitor_mirror", "brushed_stainless")
+    mat_corian_matte = _mat(mats, "atrium_corian_white", "lakhta_int_corian_white", "visitor_white_sculpt")
 
     # Dedicated matte-ivory non-emissive acoustic ceiling material (ref_li_01: #E6E4DE, Roughness 0.55 — zero ceiling blowout!)
     mat_ceil_ivory = bpy.data.materials.get("Mat_Lakhta_Int_Ent13_Ceil_Ivory")
@@ -1070,35 +1897,40 @@ def build_visitor_entrance13_and_wc(parent_col, mats):
                 bsdf_ci.inputs["Emission Strength"].default_value = 0.0
 
     m_list = [
-        mat_terrazzo,   # 0 pale honed terrazzo floor
-        mat_white,      # 1 smooth sculpted white ribbons & spiral walls
-        mat_wood,       # 2 oak vertical-slat security rotunda & lockers
-        mat_steel,      # 3 turnstiles / hardware / structural fins / handrails
-        mat_glass,      # 4 curtain glass / glass balustrades
-        mat_led,        # 5 restrained recessed LED accents (never full ceiling slabs!)
-        mat_tile,       # 6 beige ceramic WC wall tiles
-        mat_frost,      # 7 WC frosted divider
-        mat_ceram,      # 8 sanitary urinals & vessel sinks
-        mat_mullion,    # 9 dark frames / structural trim
-        mat_mirror,     # 10 real vanity & triangular ceiling mirror accents
-        mat_marble,     # 11 dark marble/basalt accents, mats & WC floor
-        mat_oak,        # 12 warm oak spiral amphitheater treads & channels
-        mat_slot,       # 13 deep matte charcoal ceiling reveal slots
-        mat_port,       # 14 Schindler PORT cyan-backlit glass terminal displays
-        mat_fin,        # 15 laminated multi-ply structural glass fin mullions
-        mat_lawn,       # 16 emerald lawn planter turf
-        mat_phyto,      # 17 Sprint 34 multi-species botanical phytowall leaf bands
-        mat_olive,      # 18 Sprint 34 silvery-olive Mediterranean Olive foliage
-        mat_bark,       # 19 gnarled Olive trunk & branch bark
-        mat_leaf_dk,    # 20 deep emerald fern shadow frond accent
-        mat_tri_wall,   # 21 triangular mirror-inlaid champagne/silver acoustic panels & parapet
-        mat_corian,     # 22 glossy sculpted white Corian reception desk & wave bench
-        mat_ivory_fl,   # 23 mirror-polished ivory terrazzo/marble island
-        mat_brass,      # 24 champagne brass stanchion posts
-        mat_rope,       # 25 navy velvet stanchion ropes
-        mat_smoked,     # 26 architectural smoked glass
-        mat_exit,       # 27 glowing green ВЫХОД exit signs
-        mat_ceil_ivory, # 28 matte ivory acoustic shell ceiling (Roughness 0.58, zero blowout!)
+        mat_terrazzo,        # 0 pale honed terrazzo floor
+        mat_white,           # 1 smooth sculpted white ribbons & spiral walls
+        mat_wood,            # 2 oak vertical-slat security rotunda & lockers
+        mat_steel,           # 3 turnstiles / hardware / structural fins / handrails
+        mat_glass,           # 4 curtain glass / glass balustrades
+        mat_led,             # 5 restrained recessed LED accents (never full ceiling slabs!)
+        mat_tile,            # 6 beige ceramic WC wall tiles
+        mat_frost,           # 7 WC frosted divider
+        mat_ceram,           # 8 sanitary urinals, vessel sinks & cafe porcelain cups
+        mat_mullion,         # 9 dark frames / structural trim
+        mat_mirror,          # 10 real vanity & triangular ceiling/soffit mirror accents
+        mat_marble,          # 11 dark Emperador marble floor, accents & WC floor
+        mat_oak,             # 12 warm oak spiral amphitheater treads & cafe bar slats
+        mat_slot,            # 13 deep matte charcoal ceiling reveal slots & black cafe chairs
+        mat_port,            # 14 Schindler PORT cyan-backlit glass terminal displays
+        mat_fin,             # 15 laminated multi-ply structural glass fin mullions
+        mat_lawn,            # 16 emerald lawn planter turf
+        mat_phyto,           # 17 Sprint 34 multi-species botanical phytowall leaf bands
+        mat_olive,           # 18 Sprint 34 silvery-olive Mediterranean Olive foliage
+        mat_bark,            # 19 gnarled Olive trunk & branch bark
+        mat_leaf_dk,         # 20 deep emerald fern shadow frond accent
+        mat_tri_wall,        # 21 triangular mirror-inlaid champagne/silver acoustic panels & parapet
+        mat_corian,          # 22 glossy sculpted white Corian reception desk & wave bench
+        mat_ivory_fl,        # 23 mirror-polished ivory terrazzo/marble island & barista counter
+        mat_brass,           # 24 champagne brass stanchion posts
+        mat_rope,            # 25 navy velvet stanchion ropes
+        mat_smoked,          # 26 architectural smoked glass
+        mat_exit,            # 27 glowing green ВЫХОД exit signs
+        mat_ceil_ivory,      # 28 matte ivory acoustic shell ceiling (Roughness 0.58, zero blowout!)
+        mat_patina_graphite, # 29 Sprint 40 hand-patinated graphite ovoid cafe pod
+        mat_boucle_stone,    # 30 Sprint 40 warm pale-stone modular boucle lounge sofas
+        mat_champagne_brz,   # 31 Sprint 40 faceted champagne-bronze 2F soffit & brass balustrade rails
+        mat_lace_chrome,     # 32 Sprint 40 laser-cut mirror-silver Voronoi geometric lace balustrade
+        mat_corian_matte,    # 33 Sprint 40 matte white tulip tables, planters & PA PA POWER COFFEE lettering
     ]
 
     bm = bmesh.new()
@@ -1578,20 +2410,15 @@ def build_visitor_entrance13_and_wc(parent_col, mats):
     _bm_box(bm, 0.5 * (x_port_r + x_wall_r), -4.8, 5.10, max(0.4, x_wall_r - x_port_r), 0.36, 9.40, mat_idx=1, smooth=False)
     _bm_box(bm, 0.5 * (x_port_l + x_port_r), -4.8, 6.65, x_port_r - x_port_l, 0.36, 6.30, mat_idx=1, smooth=False)
     # Clean dark-anodized architectural portal frame (jambs, deep transom header, brushed stainless threshold & warm lintel LED)
+    # Opens straight into the Sprint 40 2-Story Entrance 13 Passage & "PA PA POWER COFFEE" Lounge (X=56.0..87.2, Y=-4.6..+3.85)!
     _bm_box(bm, x_port_l + 0.09, -4.88, 1.75, 0.18, 0.48, 3.50, mat_idx=13, smooth=False)
     _bm_box(bm, x_port_r - 0.09, -4.88, 1.75, 0.18, 0.48, 3.50, mat_idx=13, smooth=False)
     _bm_box(bm, 0.5 * (x_port_l + x_port_r), -4.88, 3.54, x_port_r - x_port_l + 0.24, 0.50, 0.24, mat_idx=13, smooth=False)
     _bm_box(bm, 0.5 * (x_port_l + x_port_r), -4.96, 3.38, x_port_r - x_port_l - 0.18, 0.08, 0.04, mat_idx=7, smooth=False)
     _bm_box(bm, 0.5 * (x_port_l + x_port_r), -4.80, fz + 0.015, x_port_r - x_port_l, 0.42, 0.03, mat_idx=3, smooth=False)
-    # Recessed architectural lobby corridor depth (z = 0..3.50m, y = -4.8..-1.2m, strictly <= +4.5m!)
-    _bm_box(bm, x_port_l + 0.08, -3.0, 1.75, 0.16, 3.60, 3.50, mat_idx=10, smooth=False)
-    _bm_box(bm, x_port_r - 0.08, -3.0, 1.75, 0.16, 3.60, 3.50, mat_idx=10, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -3.0, 3.45, x_port_r - x_port_l, 3.60, 0.16, mat_idx=1, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -3.0, 3.36, x_port_r - x_port_l - 0.50, 3.20, 0.04, mat_idx=7, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -1.25, 1.75, x_port_r - x_port_l, 0.14, 3.50, mat_idx=1, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -1.55, 1.65, x_port_r - x_port_l - 0.40, 0.04, 3.10, mat_idx=2, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -1.55, 1.65, 0.08, 0.10, 3.15, mat_idx=13, smooth=False)
-    _bm_box(bm, 0.5 * (x_port_l + x_port_r), -3.0, fz + 0.04, x_port_r - x_port_l, 3.60, 0.08, mat_idx=11, smooth=False)
+
+    # --- D1B. SPRINT 40 (BLOCK D.3): 2-STORY PASSAGE GALLERY, "PA PA POWER COFFEE" POD & 2F LACE BALCONY ---
+    _build_passage_cafe_and_2f_gallery_into_bm(bm, fz)
 
     # Interior Multi-Ply Laminated Structural Glass Curtain Fins, Clamp Shoes & Spider Brackets (inside "1 Вход" Z<=9.8m)
     for yy in range(-34, 4, 4):
@@ -1929,6 +2756,7 @@ def build_visitor_entrance13_and_wc(parent_col, mats):
         False, True, False, False, False, False, False, False, True, False,
         False, False, False, True, False, False, False,
         True, True, True, True, False, True, True, True, True, False, False, True,
+        True, True, False, False, True,
     ]
     obj = _new_obj_from_bmesh("Lakhta_Visitor_Entrance13_And_WC", bm, m_list, col, face_smooth=face_smooth)
     obj["zone"] = "VISITOR_ENTRANCE13_WC"
@@ -1937,6 +2765,10 @@ def build_visitor_entrance13_and_wc(parent_col, mats):
     _add_interior_light(col, "Lakhta_IntLight_Ent13_PhytoWash", (64.0, -11.8, 7.8), energy=950.0, color=(1.0, 0.94, 0.84), size=5.5, size_y=2.2, rot_euler=(math.radians(24.0), 0.0, 0.0), spread_deg=110.0)
     _add_interior_light(col, "Lakhta_IntLight_Ent13_SpiralFill", (64.0, -18.5, 7.6), energy=850.0, color=(1.0, 0.93, 0.82), size=4.8, size_y=4.2, rot_euler=(0.0, 0.0, 0.0), spread_deg=120.0)
     _add_interior_light(col, "Lakhta_IntLight_Ent13_Reception", (52.5, -22.5, 7.6), energy=750.0, color=(1.0, 0.93, 0.83), size=4.2, size_y=5.5, rot_euler=(0.0, 0.0, 0.0), spread_deg=115.0)
+    # Sprint 40 (Block Д.3): Cool Nordic skylight curtain-wall wash + warm gallery fill for 2-story Passage & Cafe Pod
+    _add_interior_light(col, "Lakhta_IntLight_PassageCafe_WindowDaylight", (74.5, +4.45, 5.2), energy=2200.0, color=(0.91, 0.96, 1.0), size=20.0, size_y=4.8, rot_euler=(math.radians(78.0), 0.0, 0.0), spread_deg=110.0)
+    _add_interior_light(col, "Lakhta_IntLight_PassageCafe_PodHero", (77.5, -0.6, 8.1), energy=980.0, color=(1.0, 0.95, 0.88), size=7.5, size_y=3.5, rot_euler=(0.0, 0.0, 0.0), spread_deg=115.0)
+    _add_interior_light(col, "Lakhta_IntLight_PassageCafe_2FBalcony", (71.5, -2.8, 8.3), energy=880.0, color=(1.0, 0.96, 0.90), size=14.0, size_y=2.4, rot_euler=(0.0, 0.0, 0.0), spread_deg=115.0)
 
     # Crisp architectural signage: "1 Вход" on Arch transom + blue street pylon-totem + "13 Вход" proud at r=1.61m on Tower Petal drum
     mat_hdr_sign = bpy.data.materials.get("Mat_Entrance_Header_Sign")

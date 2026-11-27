@@ -91,6 +91,50 @@ LAKHTA_PLAZA_SPOTS = [
     (622.0, 56.0, 0.30),
 ]
 
+# Sprint 38: Verified walkable (x, y, z) 3-tuples for ЖК «Три ветра» waterfront gabion promenade & courtyards (@city_life_h)
+TRI_VETRA_SPOTS = [
+    (1972.0, -626.0, 0.62),
+    (1992.0, -629.0, 0.62),
+    (2014.0, -631.0, 0.62),
+    (2038.0, -630.0, 0.62),
+    (2060.0, -627.0, 0.62),
+    (2078.0, -622.0, 0.62),
+    (1996.0, -592.0, 0.42),
+    (2030.0, -590.0, 0.42),
+    (2062.0, -590.0, 0.42),
+    (2028.0, -558.0, 0.42),
+]
+
+# Sprint 38: Verified walkable (x, y, z) 3-tuples on «Тинькофф Арена / Лахта Холл» forecourt plaza (@city_life_h)
+TINKOFF_ARENA_SPOTS = [
+    (548.0, 184.0, 0.34),
+    (556.0, 180.0, 0.34),
+    (566.0, 177.0, 0.34),
+    (575.0, 176.0, 0.34),
+    (584.0, 177.0, 0.34),
+    (594.0, 180.0, 0.34),
+    (603.0, 184.0, 0.34),
+    (562.0, 171.0, 0.34),
+    (578.0, 170.0, 0.34),
+    (592.0, 172.0, 0.34),
+]
+
+# Sprint 39 (Block D2): Verified walkable (x, y, z) 3-tuples along Batareynaya Alley, Central Fountain Plaza & Krestovsky Coastal Seawall (@city_life_h)
+KRESTOVSKY_ALLEY_SPOTS = [
+    (2710.4, -1593.5, 0.84),  # Batareynaya Alley west (u=340, v=-4.5)
+    (2764.4, -1606.7, 0.84),  # Batareynaya Alley mid-west (u=395, v=+3.5)
+    (2824.8, -1605.0, 0.84),  # Batareynaya Alley mid-east (u=455, v=-4.0)
+    (2868.9, -1616.3, 0.84),  # Batareynaya Alley fountain approach (u=500, v=+3.0)
+    (2943.6, -1604.4, 0.84),  # Central Fountain Plaza NE quadrant (R=23m)
+    (2911.1, -1601.3, 0.84),  # Central Fountain Plaza NW quadrant (R=23m)
+    (2914.2, -1633.7, 0.84),  # Central Fountain Plaza SW quadrant (R=23m)
+    (2946.7, -1636.8, 0.84),  # Central Fountain Plaza SE quadrant (R=23m)
+    (2991.0, -1621.5, 0.84),  # Batareynaya Alley east of Fountain Plaza (u=622, v=-3.5)
+    (1816.8, -1649.0, 1.00),  # Western Krestovsky Coastal Seawall Jogging Promenade
+    (1820.3, -1376.1, 1.00),  # NW Krestovsky Coastal Seawall Jogging Promenade
+    (2265.0, -1223.5, 1.00),  # Northern Krestovsky Coastal Seawall Promenade (Yakhtenny Bridge vista)
+]
+
 # OSM building IDs handled by lakhta_peninsula_kz2.py or lakhta_geometry.py (strictly excluded here)
 PENINSULA_KZ2_EXCLUDED_IDS = {
     "way/674245127",   # KZ-2 main complex
@@ -785,6 +829,10 @@ _SIGN_VECTOR_GLYPHS = {
         ((0.88, 0.94), (0.12, 0.06)),
         ((0.12, 0.06), (0.88, 0.06)),
     ),
+    "Х": (
+        ((0.14, 0.00), (0.86, 1.00)),
+        ((0.86, 0.00), (0.14, 1.00)),
+    ),
 }
 
 
@@ -1126,6 +1174,16 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
     mat_lp_boulder = _resolve_mat(mats, ["park300_boulder_pink", "breakwater_boulder"], "Fallback_LP_RiprapStone", (0.38, 0.34, 0.32, 1.0), roughness=0.78)
     mat_lp_smoke = _resolve_mat(mats, ["atrium_smoked_glass", "kz2_curtain_wall"], "Fallback_LP_BalconyGlass", (0.08, 0.12, 0.16, 1.0), metallic=0.22, roughness=0.06)
     mat_lp_sign_glow = _resolve_mat(mats, ["atlantic_crown_glow", "street_lamp_warm"], "Fallback_LP_SignWhite", (0.92, 0.94, 0.96, 1.0), roughness=0.22, emission_color=(0.96, 0.97, 1.0, 1.0), emission_strength=2.8)
+    # Sprint 38 Block D1 materials (Tri Vetra & Tinkoff Arena / Lakhta Hall)
+    mat_tv_ivory = _resolve_mat(mats, ["trivetra_ivory_porcelain", "atlantic_podium_cream"], "Fallback_TV_Ivory", (0.86, 0.84, 0.78, 1.0), roughness=0.40)
+    mat_tv_sage = _resolve_mat(mats, ["trivetra_sage_accent"], "Fallback_TV_Sage", (0.48, 0.58, 0.54, 1.0), roughness=0.44)
+    mat_tv_greige = _resolve_mat(mats, ["trivetra_greige_porcelain", "travertine_warm"], "Fallback_TV_Greige", (0.62, 0.56, 0.50, 1.0), roughness=0.46)
+    mat_tv_gabion = _resolve_mat(mats, ["trivetra_gabion_stone", "breakwater_boulder"], "Fallback_TV_Gabion", (0.48, 0.44, 0.40, 1.0), roughness=0.82)
+    mat_tk_drum = _resolve_mat(mats, ["tinkoff_drum_composite", "atlantic_podium_cream"], "Fallback_TK_Drum", (0.80, 0.79, 0.77, 1.0), roughness=0.34)
+    mat_tk_visor = _resolve_mat(mats, ["tinkoff_visor_charcoal", "mullion"], "Fallback_TK_Visor", (0.14, 0.15, 0.17, 1.0), metallic=0.72, roughness=0.36)
+    mat_tk_marquee = _resolve_mat(mats, ["tinkoff_marquee_glow", "atlantic_crown_glow"], "Fallback_TK_Marquee", (0.95, 0.96, 0.98, 1.0), roughness=0.20, emission_color=(0.98, 0.98, 1.0, 1.0), emission_strength=4.2)
+    mat_terracotta = _resolve_mat(mats, ["primorsky_terracotta_paver", "yakhtenny_red_bikelane"], "Fallback_TV_Terracotta", (0.58, 0.28, 0.22, 1.0), roughness=0.78)
+    mat_bollard_yellow = _resolve_mat(mats, ["spb_ped_sign_neonyellow", "hercules_crane_yellow"], "Fallback_TK_BollardYellow", (0.92, 0.78, 0.12, 1.0), roughness=0.42)
 
     bldg_by_id = {str(b.get("osm_id")): b for b in osm_data.get("buildings", []) if b.get("osm_id")}
 
@@ -1501,139 +1559,235 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         stage=1,
     )
 
-    # --- 2. MTS LIVE HALL / TINKOFF ARENA (way/367532612 @ (577.6, 221.7)) ---
+    # --- 2. SPRINT 38 1-TO-1 PHOTO-GRADE «ТИНЬКОФФ АРЕНА / ЛАХТА ХОЛЛ» (way/367532612 @ (577.6, 221.7), ref_d1_04/05/06!) ---
     bm_arena = bmesh.new()
-    # mats: [0=silver_dome, 1=dark_glass, 2=travertine, 3=mullion, 4=warm_cove, 5=louver, 6=granite_pave, 7=asphalt, 8=lamp, 9=pine, 10=birch, 11=bark, 12=wood, 13=car_silver, 14=car_cobalt, 15=umbrella]
+    # mats: [0=tk_drum, 1=atlantic_blue, 2=tk_visor, 3=mullion, 4=warm_cove, 5=louver, 6=granite_pave, 7=asphalt,
+    #        8=lamp, 9=pine, 10=foliage, 11=lp_birch_bark, 12=wood, 13=car_silver, 14=car_cobalt, 15=tk_marquee,
+    #        16=ac_red, 17=bollard_yellow, 18=silver_roof, 19=ac_paint, 20=bark]
     ax, ay = TINKOFF_ARENA_CENTER
-    rx_a, ry_a = 47.5, 33.8
-    yaw_t = math.radians(-19.0)
+    rx_a, ry_a = 45.8, 33.8
+    yaw_t = math.radians(-16.0)
     ct, st = math.cos(yaw_t), math.sin(yaw_t)
-    n_az = 64
+    n_az = 72  # 72 segments -> 72 crisp radial under-ribs on cantilevered perimeter visor (ref_d1_04!)
 
     def t_pt(sc_x, sc_y, ang, z):
         lx = rx_a * sc_x * math.cos(ang)
         ly = ry_a * sc_y * math.sin(ang)
         return (ax + lx * ct - ly * st, ay + lx * st + ly * ct, z)
 
-    # 3D Paved Granite Forecourt, Concert Entry Plaza Steps & Surface Parking Apron
-    _add_box_prim(bm_arena, (ax - 6.0, ay - 8.0, 0.05), (154.0, 104.0, 0.55), yaw=yaw_t, mat_index=6)
-    _add_box_prim(bm_arena, (ax + 12.0, ay - 38.0, 0.34), (96.0, 30.0, 0.08), yaw=yaw_t, mat_index=7)
-    for stp in range(5):
-        _add_box_prim(bm_arena, (ax - 22.0 - stp * 1.4, ay - 30.0 - stp * 0.9, 0.35 + (4 - stp) * 0.22), (30.0, 3.2, 0.45), yaw=yaw_t, mat_index=2)
-    for lk in range(-3, 4):
-        _add_lamp_unit(bm_arena, ax + lk * 18.0 * ct, ay + lk * 18.0 * st - 38.0, 0.32, pole_h=5.2, bulb_r=0.30, mat_pole=3, mat_bulb=8)
-    for bi in range(-6, 7):
-        _add_disc_prism(bm_arena, ax + bi * 8.0 * ct - 22.0 * st, ay + bi * 8.0 * st - 30.0 * ct, 0.14, 0.12, 0.32, 1.15, segments=6, mat_side=3, mat_top=8)
+    # 1) Concrete Block-Paved Forecourt Plaza, Asphalt Perimeter Parking & 20 Yellow Cylindrical Safety Bollards (ref_d1_04/06!)
+    _add_box_prim(bm_arena, (ax - 4.0, ay - 8.0, 0.05), (156.0, 106.0, 0.56), yaw=yaw_t, mat_index=6)
+    _add_box_prim(bm_arena, (ax + 12.0, ay - 46.0, 0.34), (104.0, 24.0, 0.08), yaw=yaw_t, mat_index=7)
+    # 20 Iconic Yellow Cylindrical Concrete Safety Bollards lining the forecourt edge (ref_d1_06!)
+    for bi in range(-10, 10):
+        bl_x = ax + (bi * 4.6) * ct - (-43.0) * st
+        bl_y = ay + (bi * 4.6) * st + (-43.0) * ct
+        _add_disc_prism(bm_arena, bl_x, bl_y, 0.22, 0.20, 0.32, 1.05, segments=10, mat_side=17, mat_top=17)
+    for lk in range(-4, 5):
+        _add_lamp_unit(bm_arena, ax + lk * 16.0 * ct - (-44.5) * st, ay + lk * 16.0 * st + (-44.5) * ct, 0.32, pole_h=5.4, bulb_r=0.26, mat_pole=2, mat_bulb=8)
 
-    # Stepped circular/oval travertine plinth + 64-seg glazed foyer rotunda + cantilevered silver fascia
-    drum_tiers = [
-        (1.10, 1.10, 1.04, 1.04, -0.4, 1.4, 2),
-        (0.95, 0.95, 0.97, 0.97, 1.4, 10.0, 1),
-        (0.97, 0.97, 1.07, 1.07, 10.0, 10.45, 4),
-        (1.07, 1.07, 1.04, 1.04, 10.45, 13.6, 0),
+    # 2) Satin Ivory Alucobond Cylindrical Drum (Z=0.25..21.6m, tinkoff_drum_composite) w/ 3-Tier Curved Deep-Blue Entrance Portal & Upper Ribbon Windows (ref_d1_04/05/06!)
+    # Main entrance portal faces South/SW: local angle ang_mid = -pi/2 (-90 deg -> facing straight toward Primorsky Prospekt!)
+    portal_ang = -0.5 * math.pi
+    drum_z_bands = [
+        (0.25, 4.60, "ground"),    # Ground lobby doors (portal) vs ivory Alucobond w/ side punch windows
+        (4.60, 5.45, "spandrel"),  # Crisp Alucobond horizontal fascia band
+        (5.45, 10.55, "mezz"),     # 2nd floor curved blue glass bay + narrow flanking vertical slot windows (ref_d1_04!)
+        (10.55, 11.45, "visor"),   # Visor collar band
+        (11.45, 20.40, "upper"),   # Sweeping tall curved blue-glass portal crown + flanking side ribbon windows (ref_d1_04/05!)
+        (20.40, 21.65, "parapet"), # Top Alucobond parapet coping ring
     ]
-    for rbx, rby, rtx, rty, zb, zt, m_idx in drum_tiers:
-        vb = [bm_arena.verts.new(t_pt(rbx, rby, 2.0 * math.pi * i / n_az, zb)) for i in range(n_az)]
-        vt = [bm_arena.verts.new(t_pt(rtx, rty, 2.0 * math.pi * i / n_az, zt)) for i in range(n_az)]
+    for zb, zt, b_kind in drum_z_bands:
+        vb = [bm_arena.verts.new(t_pt(1.0, 1.0, 2.0 * math.pi * i / n_az, zb)) for i in range(n_az)]
+        vt = [bm_arena.verts.new(t_pt(1.0, 1.0, 2.0 * math.pi * i / n_az, zt)) for i in range(n_az)]
         for i in range(n_az):
             inext = (i + 1) % n_az
+            ang_c = 2.0 * math.pi * (i + 0.5) / n_az
+            # Signed angular distance from main South/SW entrance portal (-pi/2)
+            da = math.atan2(math.sin(ang_c - portal_ang), math.cos(ang_c - portal_ang))
+            abs_da = abs(da)
+            m_idx = 0  # Default warm satin ivory Alucobond drum (tinkoff_drum_composite)
+            if b_kind == "ground":
+                if abs_da < 0.42:
+                    m_idx = 1  # Continuous dark-framed glass lobby doors!
+                elif 0.50 < abs_da < 0.58:
+                    m_idx = 1  # Flanking vertical side entry doors (ref_d1_04!)
+            elif b_kind == "mezz":
+                if abs_da < 0.42:
+                    m_idx = 1  # Wide curved 2nd-floor blue curtain-glass bay!
+                elif 0.50 < abs_da < 0.58:
+                    m_idx = 1  # Signature twin narrow vertical tall slot windows flanking main bay (ref_d1_04!)
+                elif 0.85 < abs_da < 1.15:
+                    m_idx = 1  # Side punch windows
+            elif b_kind == "upper":
+                if abs_da < 0.62:
+                    m_idx = 1  # Sweeping 3rd/4th-floor tall curved deep-blue curtain-glass portal crown (ref_d1_04!)
+                elif 0.82 < abs_da < 1.95:
+                    m_idx = 1  # Upper curved perimeter ribbon windows along both flanks (ref_d1_05/06!)
+            elif b_kind == "visor":
+                m_idx = 2
             try:
                 f = bm_arena.faces.new((vb[i], vb[inext], vt[inext], vt[i]))
                 f.material_index = m_idx
+                f.smooth = True
             except ValueError:
                 pass
-    # 3 horizontal steel curtain transom rings + 64 vertical curtain-wall mullions on rotunda glazing
-    for z_tr in (3.8, 6.2, 8.6):
-        for i in range(n_az):
-            a0, a1 = 2.0 * math.pi * i / n_az, 2.0 * math.pi * ((i + 1) % n_az) / n_az
-            _add_strut(bm_arena, t_pt(0.96, 0.96, a0, z_tr), t_pt(0.96, 0.96, a1, z_tr), radius=0.10, segments=4, mat_index=3)
+
+    # Warm 3000K recessed interior lobby glow core visible through ground & mezzanine entrance doors (ref_d1_06!)
+    vb_l = [bm_arena.verts.new(t_pt(0.955, 0.955, portal_ang + (-0.44 + 0.88 * k / 12.0), 0.35)) for k in range(13)]
+    vt_l = [bm_arena.verts.new(t_pt(0.955, 0.955, portal_ang + (-0.44 + 0.88 * k / 12.0), 9.90)) for k in range(13)]
+    for k in range(12):
+        try:
+            fl = bm_arena.faces.new((vb_l[k], vb_l[k + 1], vt_l[k + 1], vt_l[k]))
+            fl.material_index = 4  # Warm interior lobby glow at twilight/night!
+        except ValueError:
+            pass
+
+    # Crisp Vertical & Horizontal Dark Charcoal Curtain Mullions across the 3-tier entrance glass & upper ribbon windows (ref_d1_04!)
     for i in range(n_az):
         ang = 2.0 * math.pi * i / n_az
-        _add_strut(bm_arena, t_pt(0.955, 0.955, ang, 1.4), t_pt(0.975, 0.975, ang, 10.0), radius=0.14, segments=5, mat_index=3)
+        da = abs(math.atan2(math.sin(ang - portal_ang), math.cos(ang - portal_ang)))
+        if da <= 0.64:
+            _add_strut(bm_arena, t_pt(1.005, 1.005, ang, 0.30), t_pt(1.005, 1.005, ang, 20.45), radius=0.095, segments=4, mat_index=2)
+        elif 0.80 <= da <= 1.96:
+            _add_strut(bm_arena, t_pt(1.005, 1.005, ang, 11.45), t_pt(1.005, 1.005, ang, 20.40), radius=0.085, segments=4, mat_index=2)
+    for z_m_h in (3.20, 4.62, 5.45, 7.95, 10.55, 13.60, 15.80, 18.00, 20.40):
+        for i in range(n_az):
+            a0, a1 = 2.0 * math.pi * i / n_az, 2.0 * math.pi * ((i + 1) % n_az) / n_az
+            da = abs(math.atan2(math.sin(0.5 * (a0 + a1) - portal_ang), math.cos(0.5 * (a0 + a1) - portal_ang)))
+            if da < 0.64 or (z_m_h >= 11.4 and da < 1.96):
+                _add_strut(bm_arena, t_pt(1.006, 1.006, a0, z_m_h), t_pt(1.006, 1.006, a1, z_m_h), radius=0.085, segments=4, mat_index=2)
 
-    # Cantilevered SW main entrance canopy + 3D "MTS LIVE HALL" glowing header frieze + terrace balustrade & cafe umbrellas
-    _add_box_prim(bm_arena, (ax - 24.0, ay - 29.0, 5.4), (26.0, 11.0, 0.50), yaw=yaw_t, mat_index=0)
-    _add_box_prim(bm_arena, (ax - 24.0, ay - 29.0, 5.10), (25.0, 10.2, 0.14), yaw=yaw_t, mat_index=4)
-    _add_3d_sign_letters(bm_arena, (ax - 25.8, ay - 33.9, 6.45), "MTS LIVE HALL", yaw_t, char_h=1.25, char_w=0.82, depth=0.25, mat_back=3, mat_glow=8)
+    # 3) Bold Cantilevered Dark-Charcoal Structural Perimeter Visor (tinkoff_visor_charcoal) w/ 72 CRISP RADIAL UNDER-RIBS (ref_d1_04!)
+    vis_in_b = [bm_arena.verts.new(t_pt(1.00, 1.00, 2.0 * math.pi * i / n_az, 10.75)) for i in range(n_az)]
+    vis_in_t = [bm_arena.verts.new(t_pt(1.00, 1.00, 2.0 * math.pi * i / n_az, 11.22)) for i in range(n_az)]
+    vis_out_b = [bm_arena.verts.new(t_pt(1.085, 1.095, 2.0 * math.pi * i / n_az, 10.88)) for i in range(n_az)]
+    vis_out_t = [bm_arena.verts.new(t_pt(1.085, 1.095, 2.0 * math.pi * i / n_az, 11.24)) for i in range(n_az)]
     for i in range(n_az):
-        a0, a1 = 2.0 * math.pi * i / n_az, 2.0 * math.pi * ((i + 1) % n_az) / n_az
-        _add_strut(bm_arena, t_pt(1.07, 1.07, a0, 1.40), t_pt(1.07, 1.07, a0, 2.45), radius=0.055, segments=4, mat_index=3)
-        _add_strut(bm_arena, t_pt(1.07, 1.07, a0, 2.43), t_pt(1.07, 1.07, a1, 2.43), radius=0.05, segments=4, mat_index=3)
-    for ui_t in range(6):
-        ux_t = ax - 40.0 + ui_t * 11.5
-        uy_t = ay - 24.5 - (ui_t % 2) * 3.5
-        _add_cafe_umbrella_and_table(bm_arena, ux_t, uy_t, 0.34, mat_pole=3, mat_canopy=15, mat_table=12)
+        inext = (i + 1) % n_az
+        for qv in (
+            (vis_in_t[i], vis_in_t[inext], vis_out_t[inext], vis_out_t[i]),
+            (vis_out_b[i], vis_out_b[inext], vis_out_t[inext], vis_out_t[i]),
+            (vis_in_b[inext], vis_in_b[i], vis_out_b[i], vis_out_b[inext]),
+        ):
+            try:
+                fv = bm_arena.faces.new(qv)
+                fv.material_index = 2  # tinkoff_visor_charcoal!
+            except ValueError:
+                pass
+        # 72 Crisp Radial Structural Under-Rib Brackets + secondary diagonal web struts & outer fascia rim (ref_d1_04!)
+        ang_r = 2.0 * math.pi * i / n_az
+        ang_r_next = 2.0 * math.pi * ((i + 1) % n_az) / n_az
+        ang_r2 = 2.0 * math.pi * (i + 0.5) / n_az
+        _add_strut(bm_arena, t_pt(0.998, 0.998, ang_r, 10.18), t_pt(1.084, 1.094, ang_r, 10.90), radius=0.095, r_top=0.065, segments=6, mat_index=2)
+        _add_strut(bm_arena, t_pt(1.002, 1.002, ang_r, 10.84), t_pt(1.084, 1.094, ang_r, 10.90), radius=0.080, segments=5, mat_index=2)
+        _add_strut(bm_arena, t_pt(1.000, 1.000, ang_r2, 10.32), t_pt(1.082, 1.092, ang_r2, 10.92), radius=0.065, r_top=0.048, segments=5, mat_index=2)
+        # Continuous cantilevered visor outer fascia rim & mid-span coffer purlin ring
+        _add_strut(bm_arena, t_pt(1.086, 1.096, ang_r, 11.06), t_pt(1.086, 1.096, ang_r_next, 11.06), radius=0.085, segments=5, mat_index=3)
+        _add_strut(bm_arena, t_pt(1.044, 1.050, ang_r, 10.86), t_pt(1.044, 1.050, ang_r_next, 10.86), radius=0.055, segments=4, mat_index=2)
+        # Vertical & Horizontal Alucobond composite cladding cassette reveal seams around the full curved drum (ref_d1_04/05!)
+        _add_strut(bm_arena, t_pt(1.002, 1.002, ang_r, 0.30), t_pt(1.002, 1.002, ang_r, 21.55), radius=0.048, segments=4, mat_index=3)
+        for z_cass in (2.30, 4.62, 5.45, 7.95, 13.60, 15.80, 18.00, 20.40, 21.62):
+            _add_strut(bm_arena, t_pt(1.003, 1.003, ang_r, z_cass), t_pt(1.003, 1.003, ang_r_next, z_cass), radius=0.042, segments=4, mat_index=3)
+        # Rooftop perimeter maintenance parapet handrail & standing-seam acoustic dome ribs + concentric dome purlin rings
+        _add_strut(bm_arena, t_pt(0.992, 0.992, ang_r, 21.60), t_pt(0.992, 0.992, ang_r, 22.65), radius=0.045, segments=4, mat_index=3)
+        _add_strut(bm_arena, t_pt(0.992, 0.992, ang_r, 22.62), t_pt(0.992, 0.992, ang_r_next, 22.62), radius=0.040, segments=4, mat_index=3)
+        for r_rib in range(6):
+            u0_r, u1_r = r_rib / 7.0, (r_rib + 1) / 7.0
+            sc0_r, sc1_r = math.cos(u0_r * math.pi * 0.5) * 1.00, math.cos(u1_r * math.pi * 0.5) * 1.00
+            z0_r, z1_r = 21.58 + 4.82 * math.sin(u0_r * math.pi * 0.5), 21.58 + 4.82 * math.sin(u1_r * math.pi * 0.5)
+            _add_strut(bm_arena, t_pt(sc0_r, sc0_r, ang_r, z0_r), t_pt(sc1_r, sc1_r, ang_r, z1_r), radius=0.085, segments=4, mat_index=5)
+            if r_rib in (1, 3, 5):
+                _add_strut(bm_arena, t_pt(sc1_r, sc1_r, ang_r, z1_r), t_pt(sc1_r, sc1_r, ang_r_next, z1_r), radius=0.055, segments=4, mat_index=5)
 
-    # Smooth 8-ring oval silver-aluminum concert dome + raised skylight spine + 4 rooftop HVAC chillers
-    n_rings = 8
+    # Entrance vestibule stainless double-door frames, door headers & warm canopy soffit downlights (ref_d1_04/06!)
+    for d_i in range(-6, 7):
+        ang_d0 = portal_ang + d_i * 0.062
+        ang_d1 = portal_ang + (d_i + 0.86) * 0.062
+        _add_strut(bm_arena, t_pt(1.008, 1.008, ang_d0, 0.30), t_pt(1.008, 1.008, ang_d0, 3.15), radius=0.055, segments=4, mat_index=18)
+        _add_strut(bm_arena, t_pt(1.008, 1.008, ang_d0, 3.15), t_pt(1.008, 1.008, ang_d1, 3.15), radius=0.055, segments=4, mat_index=18)
+        _add_strut(bm_arena, t_pt(1.009, 1.009, ang_d0, 1.15), t_pt(1.009, 1.009, ang_d1, 1.15), radius=0.032, segments=4, mat_index=18)
+        _add_box_prim(bm_arena, t_pt(1.045, 1.052, 0.5 * (ang_d0 + ang_d1), 10.80), (0.38, 0.38, 0.06), yaw=yaw_t, mat_index=8)
+
+    # 4) Crisp Illuminated Curved Channel-Letter Marquee "ЛАХТА ХОЛЛ" + Red Accent Badge perched right above the ribbed visor (ref_d1_04/06!)
+    sign_p = t_pt(1.055, 1.065, portal_ang, 13.05)
+    _add_3d_sign_letters(bm_arena, sign_p, "ЛАХТА ХОЛЛ", yaw_t, char_h=2.15, char_w=1.42, depth=0.38, mat_back=2, mat_glow=15)
+    # Iconic bright red architectural emblem badge w/ dark bezel & white luminous bars flanking the left of "ЛАХТА ХОЛЛ" (ref_d1_04/06!)
+    badge_yaw = yaw_t - 0.24
+    badge_p = t_pt(1.060, 1.070, portal_ang - 0.31, 13.05)
+    bnx, bny = math.sin(badge_yaw), -math.cos(badge_yaw)
+    _add_box_prim(bm_arena, (badge_p[0] - bnx * 0.10, badge_p[1] - bny * 0.10, badge_p[2]), (4.5, 0.36, 2.55), yaw=badge_yaw, mat_index=2)
+    _add_box_prim(bm_arena, badge_p, (4.1, 0.38, 2.15), yaw=badge_yaw, mat_index=16)
+    for b_off, b_h in ((-1.0, 1.35), (0.0, 1.65), (1.0, 1.15)):
+        bx_c = badge_p[0] + math.cos(badge_yaw) * b_off + bnx * 0.22
+        by_c = badge_p[1] + math.sin(badge_yaw) * b_off + bny * 0.22
+        _add_box_prim(bm_arena, (bx_c, by_c, badge_p[2]), (0.42, 0.12, b_h), yaw=badge_yaw, mat_index=15)
+
+    # 5) Sculpted Low-Profile Rooftop Acoustic Saucer Crown & Brushed-Silver HVAC Mechanical Yard (ref_d1_05/06!)
+    n_rings = 7
     ring_verts = []
     for ri in range(n_rings):
         u = ri / n_rings
         ang_el = u * (math.pi * 0.5)
-        sc = math.cos(ang_el) * 1.04
-        zd = 13.6 + 9.8 * math.sin(ang_el)
+        sc = math.cos(ang_el) * 0.995
+        zd = 21.55 + 4.8 * math.sin(ang_el)
         ring_verts.append([bm_arena.verts.new(t_pt(sc, sc, 2.0 * math.pi * i / n_az, zd)) for i in range(n_az)])
     for ri in range(n_rings - 1):
         r0_v, r1_v = ring_verts[ri], ring_verts[ri + 1]
-        m_dome = 1 if ri >= n_rings - 2 else 0
+        m_dome = 1 if ri >= n_rings - 2 else 18
         for i in range(n_az):
             inext = (i + 1) % n_az
             try:
                 f = bm_arena.faces.new((r0_v[i], r0_v[inext], r1_v[inext], r1_v[i]))
                 f.material_index = m_dome
+                f.smooth = True
             except ValueError:
                 pass
-    apex_v = bm_arena.verts.new((ax, ay, 23.6))
+    apex_v = bm_arena.verts.new((ax, ay, 26.45))
     last_r = ring_verts[-1]
     for i in range(n_az):
         inext = (i + 1) % n_az
         try:
             f = bm_arena.faces.new((last_r[i], last_r[inext], apex_v))
-            f.material_index = 1
+            f.material_index = 18
         except ValueError:
             pass
-    # Raised skylight lantern spine + transverse frames + rooftop HVAC penthouses
-    _add_box_prim(bm_arena, (ax, ay, 24.1), (26.0, 7.5, 1.4), yaw=yaw_t, mat_index=1)
-    for sk_i in range(-4, 5):
-        _add_box_prim(bm_arena, (ax + sk_i * 3.0 * ct, ay + sk_i * 3.0 * st, 24.85), (0.30, 7.9, 0.32), yaw=yaw_t, mat_index=3)
+    # Raised skylight lantern spine + 4 rooftop HVAC chillers & acoustic screen
+    _add_box_prim(bm_arena, (ax, ay, 26.6), (24.0, 7.2, 1.5), yaw=yaw_t, mat_index=1)
     for hx_o, hy_o in ((-18.0, 12.0), (18.0, 12.0), (-18.0, -12.0), (18.0, -12.0)):
         hx, hy = ax + hx_o * ct - hy_o * st, ay + hx_o * st + hy_o * ct
-        _add_box_prim(bm_arena, (hx, hy, 20.5), (4.2, 3.2, 2.2), yaw=yaw_t, mat_index=5)
-        _add_disc_prism(bm_arena, hx, hy, 1.0, 1.0, 21.6, 22.0, segments=8, mat_side=3, mat_top=3)
+        _add_box_prim(bm_arena, (hx, hy, 23.8), (5.2, 3.6, 2.4), yaw=yaw_t, mat_index=5)
+        _add_disc_prism(bm_arena, hx, hy, 1.0, 1.0, 25.0, 25.4, segments=8, mat_side=18, mat_top=2)
 
-    # 32 V-shaped perimeter structural columns + 32 standing-seam sculpted arch colonnade ribs
-    for i in range(0, n_az, 2):
-        ang = 2.0 * math.pi * i / n_az
-        ang_l, ang_r = ang - 0.045, ang + 0.045
-        p_top_col = t_pt(1.045, 1.045, ang, 10.6)
-        _add_strut(bm_arena, t_pt(1.01, 1.01, ang_l, 1.4), p_top_col, radius=0.22, segments=5, mat_index=3)
-        _add_strut(bm_arena, t_pt(1.01, 1.01, ang_r, 1.4), p_top_col, radius=0.22, segments=5, mat_index=3)
-        for ri in range(n_rings - 1):
-            u0, u1 = ri / n_rings, (ri + 1) / n_rings
-            p0 = t_pt(math.cos(u0 * math.pi * 0.5) * 1.05, math.cos(u0 * math.pi * 0.5) * 1.05, ang, 13.65 + 9.8 * math.sin(u0 * math.pi * 0.5))
-            p1 = t_pt(math.cos(u1 * math.pi * 0.5) * 1.05, math.cos(u1 * math.pi * 0.5) * 1.05, ang, 13.65 + 9.8 * math.sin(u1 * math.pi * 0.5))
-            _add_strut(bm_arena, p0, p1, radius=0.32, segments=5, mat_index=5)
-
-    # Terrace planters, timber benches, 16 multi-lobe organic concert plaza trees & 14 parked cars
-    for pi in range(8):
-        ang_p = yaw_t + math.pi * (0.65 + 0.24 * pi)
-        px_pl = ax + 58.0 * math.cos(ang_p)
-        py_pl = ay + 44.0 * math.sin(ang_p)
-        _add_box_prim(bm_arena, (px_pl, py_pl, 0.55), (5.5, 2.8, 0.55), yaw=ang_p, mat_index=2)
-        _add_box_prim(bm_arena, (px_pl + 2.8 * math.cos(ang_p), py_pl + 2.8 * math.sin(ang_p), 0.72), (0.8, 2.4, 0.45), yaw=ang_p, mat_index=12)
+    # 6) Perimeter Concrete Planters, Timber Benches, Multi-Branch Nordic Silver Birches (strictly flanking West/East/North — NEVER inside South forecourt/parking!) & 24 Lined Parked Cars (ref_d1_04/06!)
+    for pi in range(18):
+        ang_loc = 2.0 * math.pi * pi / 18.0
+        da_pl = abs(math.atan2(math.sin(ang_loc - portal_ang), math.cos(ang_loc - portal_ang)))
+        if da_pl < 0.85:
+            continue  # Keep entire South/SW entrance plaza & asphalt parking apron 100% clear!
+        px_pl, py_pl, _ = t_pt(1.24, 1.28, ang_loc, 0.56)
+        px_out, py_out, _ = t_pt(1.42, 1.46, ang_loc, 0.34)
+        ang_w = ang_loc + yaw_t
+        _add_box_prim(bm_arena, (px_pl, py_pl, 0.56), (5.4, 2.6, 0.52), yaw=ang_w, mat_index=6)
+        _add_box_prim(bm_arena, (px_pl + 2.4 * math.cos(ang_w), py_pl + 2.4 * math.sin(ang_w), 0.72), (0.75, 2.4, 0.44), yaw=ang_w, mat_index=12)
         _add_organic_foliage_cluster(bm_arena, px_pl, py_pl, 0.80, _det_hash(px_pl, py_pl, salt=220 + pi), mode="birch", mat_pine=9, mat_birch=10, mat_bark=11)
-        _add_organic_foliage_cluster(bm_arena, px_pl + 9.0 * math.cos(ang_p), py_pl + 9.0 * math.sin(ang_p), 0.32, _det_hash(px_pl, py_pl, salt=230 + pi), mode="pine" if pi % 2 else "birch", mat_pine=9, mat_birch=10, mat_bark=11)
-    for ci in range(14):
-        cx_v = ax + (-32.0 + ci * 5.8) * ct - (-38.0) * st
-        cy_v = ay + (-32.0 + ci * 5.8) * st + (-38.0) * ct
-        _add_parked_car(bm_arena, cx_v, cy_v, 0.36, yaw_t + math.pi * 0.5, mat_body=13 if ci % 2 == 0 else 14, mat_glass=1, mat_wheel=3, mat_lamp=8)
+        _add_organic_foliage_cluster(bm_arena, px_out, py_out, 0.34, _det_hash(px_out, py_out, salt=230 + pi), mode="pine" if pi % 3 == 0 else "birch", mat_pine=9, mat_birch=10, mat_bark=20 if pi % 3 == 0 else 11)
+        if pi % 2 == 0:
+            _add_organic_foliage_cluster(bm_arena, px_pl - 2.1 * math.sin(ang_w), py_pl + 2.1 * math.cos(ang_w), 0.80, _det_hash(px_pl, py_pl, salt=235 + pi), mode="shrub", mat_pine=9, mat_birch=10, mat_bark=20)
+    for ci in range(24):
+        cx_v = ax + (-52.0 + ci * 4.6) * ct - (-47.0) * st
+        cy_v = ay + (-52.0 + ci * 4.6) * st + (-47.0) * ct
+        _add_box_prim(bm_arena, (cx_v + 1.5 * ct, cy_v + 1.5 * st, 0.39), (0.12, 4.8, 0.03), yaw=yaw_t, mat_index=19)
+        _add_parked_car(bm_arena, cx_v, cy_v, 0.38, yaw_t + math.pi * 0.5, mat_body=13 if ci % 3 == 0 else (14 if ci % 3 == 1 else 2), mat_glass=1, mat_wheel=3, mat_lamp=8)
 
     obj_arena = _finalize_bmesh_obj(
         bm_arena,
         "Mesh_SPB_Waterfront_Tinkoff_Arena",
         "SPB_Waterfront_Tinkoff_Arena",
         parent_col,
-        [mat_silver_dome, mat_dark_glass, mat_travertine, mat_mullion, mat_warm_cove, mat_louver, mat_granite_pave, mat_asphalt, mat_lamp, mat_pine, mat_foliage, mat_bark, mat_wood, mat_car_silver, mat_car_cobalt, mat_umbrella],
+        [mat_tk_drum, mat_atlantic_blue, mat_tk_visor, mat_mullion, mat_warm_cove, mat_louver, mat_granite_pave, mat_asphalt,
+         mat_lamp, mat_pine, mat_foliage, mat_lp_birch_bark, mat_wood, mat_car_silver, mat_car_cobalt, mat_tk_marquee,
+         mat_ac_red, mat_bollard_yellow, mat_silver_roof, mat_ac_paint, mat_bark],
         stage=1,
     )
 
@@ -2151,89 +2305,219 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         _add_box_prim(bm_hero_e, (ac_cx, ac_cy, h_twr + 2.6), (rx_t * 0.95, ry_t * 0.85, 5.2), yaw=ac_yaw, mat_index=1)
         _add_box_prim(bm_hero_e, (ac_cx, ac_cy, h_twr + 5.4), (rx_t * 0.98, ry_t * 0.88, 0.36), yaw=ac_yaw, mat_index=14)
 
-    # 4B. Tri Vetra (way/863721004 contemporary granite terrace podium + 3x 13-story recessed-loggia towers)
-    tv_podium = bldg_by_id.get("way/863721004")
-    if tv_podium:
-        tp_pts = _clean_ring(tv_podium.get("outer_xy") or [])
-        if len(tp_pts) >= 3:
-            # Granite-paved terrace deck (ZERO flat green square carpet!) + glazed commercial lobby walls & mullions
-            _add_polygon_prism(bm_hero_e, tp_pts, -0.5, 7.2, wall_mat_idx=0, top_mat_idx=5)
-            _add_roof_parapet_ring(bm_hero_e, tp_pts, 3.6, height=0.38, thickness=0.65, mat_index=7)
-            _add_roof_parapet_ring(bm_hero_e, tp_pts, 7.2, height=0.95, thickness=0.58, mat_index=7)
-            ring_tp = _ensure_ccw(tp_pts)
-            for p0t, p1t in zip(ring_tp, ring_tp[1:] + ring_tp[:1]):
-                slt = math.hypot(p1t[0] - p0t[0], p1t[1] - p0t[1])
-                if slt >= 4.0:
-                    nmt = max(2, min(18, int(slt // 3.8)))
-                    for mi in range(nmt):
-                        tf = (mi + 0.5) / nmt
-                        _add_strut(bm_hero_e, (p0t[0] + (p1t[0] - p0t[0]) * tf, p0t[1] + (p1t[1] - p0t[1]) * tf, 0.0), (p0t[0] + (p1t[0] - p0t[0]) * tf, p0t[1] + (p1t[1] - p0t[1]) * tf, 7.2), radius=0.18, segments=4, mat_index=3)
-            # Curved organic raised granite courtyard planters + paved promenade walkways + trees + street-side cars
-            _add_extruded_strip(bm_hero_e, [(1956.0, -584.0), (2008.0, -592.0), (2058.0, -588.0), (2102.0, -596.0)], 3.8, z_top_fn=lambda x, y: 7.30, z_bot_fn=lambda x, y, zt: 7.15, mat_index=14)
-            for pl_i, (pl_x, pl_y) in enumerate(((1978.0, -576.0), (2022.0, -580.0), (2068.0, -578.0), (1992.0, -616.0), (2044.0, -618.0), (2092.0, -612.0))):
-                _add_disc_prism(bm_hero_e, pl_x, pl_y, 7.2, 6.8, 7.20, 7.68, segments=14, mat_side=15, mat_top=5)
-                _add_disc_prism(bm_hero_e, pl_x, pl_y, 6.2, 5.9, 7.62, 7.82, segments=14, mat_side=15, mat_top=6)
-                _add_organic_foliage_cluster(bm_hero_e, pl_x, pl_y, 7.80, _det_hash(pl_x, pl_y, salt=255 + pl_i), mode="birch", mat_pine=8, mat_birch=9, mat_bark=10)
-                _add_organic_foliage_cluster(bm_hero_e, pl_x + 2.8, pl_y - 1.8, 7.80, _det_hash(pl_x + 2.8, pl_y, salt=258 + pl_i), mode="shrub", mat_pine=8, mat_birch=9, mat_bark=10)
-            for ti_t in range(12):
-                tx_t = 1968.0 + (ti_t % 4) * 34.0
-                ty_t = -568.0 - (ti_t // 4) * 26.0
-                _add_organic_foliage_cluster(bm_hero_e, tx_t, ty_t, 7.24, _det_hash(tx_t, ty_t, salt=250 + ti_t), mode="birch" if ti_t % 3 else "pine", mat_pine=8, mat_birch=9, mat_bark=10)
-            for ci in range(14):
-                _add_parked_car(bm_hero_e, 1962.0 + ci * 10.5, -545.0, 0.25, 0.12, mat_body=11 if ci % 2 == 0 else 12, mat_glass=0, mat_wheel=3, mat_lamp=13)
-    for tv_id, tv_h in (("way/311520936", 42.5), ("way/863721015", 43.2), ("way/311520937", 42.8)):
-        tv_b = bldg_by_id.get(tv_id)
-        if not tv_b:
-            continue
-        obb_tv = _oriented_bbox(tv_b.get("outer_xy") or [])
-        if not obb_tv:
-            continue
-        tcx, tcy, tux, tuy, tvx, tvy, tlu, tlv = obb_tv
-        tyaw = math.atan2(tuy, tux)
-        tw_b = max(26.0, tlu * 0.88)
-        td_b = max(24.0, tlv * 0.88)
-        # Ground-floor double-height glazed lobby base (z=7.2..11.4m) + entrance canopy + anthracite mullions
-        _add_box_prim(bm_hero_e, (tcx, tcy, 9.3), (tw_b - 0.8, td_b - 0.8, 4.2), yaw=tyaw, mat_index=0)
-        _add_box_prim(bm_hero_e, (tcx, tcy, 11.4), (tw_b + 1.2, td_b + 1.2, 0.42), yaw=tyaw, mat_index=7)
-        _add_box_prim(bm_hero_e, (tcx + (td_b * 0.5 + 1.2) * tvx, tcy + (td_b * 0.5 + 1.2) * tvy, 11.1), (tw_b * 0.48, 2.8, 0.34), yaw=tyaw, mat_index=3)
-        # Recessed dark reflective curtain-wall core so corner loggias are genuinely recessed 1.2m!
-        _add_box_prim(bm_hero_e, (tcx, tcy, 11.4 + (tv_h - 11.4) * 0.5), (tw_b - 1.6, td_b - 1.6, tv_h - 11.4), yaw=tyaw, mat_index=0)
-        # Projecting crisp white/light-grey architectural wall piers framing recessed corner loggias
-        _add_box_prim(bm_hero_e, (tcx, tcy, 11.4 + (tv_h - 11.4) * 0.5), (tw_b * 0.46, td_b + 0.1, tv_h - 11.4), yaw=tyaw, mat_index=7)
-        _add_box_prim(bm_hero_e, (tcx, tcy, 11.4 + (tv_h - 11.4) * 0.5), (tw_b + 0.1, td_b * 0.46, tv_h - 11.4), yaw=tyaw, mat_index=7)
-        # Crisp white/light-grey architectural floor bands + recessed corner loggia glass balustrades & anthracite mullions
-        for z_fl in range(15, int(tv_h), 4):
-            _add_box_prim(bm_hero_e, (tcx, tcy, float(z_fl)), (tw_b + 0.9, td_b + 0.9, 0.34), yaw=tyaw, mat_index=7)
-            for side_b in (-1.0, 1.0):
-                for b_off in (-tw_b * 0.34, tw_b * 0.34):
-                    bx_b = tcx + b_off * tux + side_b * (td_b * 0.5 - 0.15) * tvx
-                    by_b = tcy + b_off * tuy + side_b * (td_b * 0.5 - 0.15) * tvy
-                    _add_box_prim(bm_hero_e, (bx_b, by_b, float(z_fl) + 0.14), (tw_b * 0.28, 1.45, 0.24), yaw=tyaw, mat_index=14)
-                    _add_box_prim(bm_hero_e, (bx_b + side_b * 0.62 * tvx, by_b + side_b * 0.62 * tvy, float(z_fl) + 0.68), (tw_b * 0.27, 0.08, 0.95), yaw=tyaw, mat_index=0)
-                    _add_box_prim(bm_hero_e, (bx_b + side_b * 0.62 * tvx, by_b + side_b * 0.62 * tvy, float(z_fl) + 1.18), (tw_b * 0.28, 0.14, 0.08), yaw=tyaw, mat_index=3)
-                for e_off in (-td_b * 0.34, td_b * 0.34):
-                    bx_e = tcx + side_b * (tw_b * 0.5 - 0.15) * tux + e_off * tvx
-                    by_e = tcy + side_b * (tw_b * 0.5 - 0.15) * tuy + e_off * tvy
-                    _add_box_prim(bm_hero_e, (bx_e, by_e, float(z_fl) + 0.14), (1.45, td_b * 0.28, 0.24), yaw=tyaw, mat_index=14)
-                    _add_box_prim(bm_hero_e, (bx_e + side_b * 0.62 * tux, by_e + side_b * 0.62 * tuy, float(z_fl) + 0.68), (0.08, td_b * 0.27, 0.95), yaw=tyaw, mat_index=0)
-                    _add_box_prim(bm_hero_e, (bx_e + side_b * 0.62 * tux, by_e + side_b * 0.62 * tuy, float(z_fl) + 1.18), (0.14, td_b * 0.28, 0.08), yaw=tyaw, mat_index=3)
-        # Vertical dark anthracite mullions framing corner loggias & center facade bays
-        for fn_i in (-4, -3, -1, 0, 1, 3, 4):
-            fo = fn_i * (tw_b * 0.115)
-            for side_b in (-1.0, 1.0):
-                _add_box_prim(bm_hero_e, (tcx + fo * tux + side_b * (td_b * 0.5 + 0.18) * tvx, tcy + fo * tuy + side_b * (td_b * 0.5 + 0.18) * tvy, 7.2 + (tv_h - 7.2) * 0.5), (0.26, 0.42, tv_h - 7.2), yaw=tyaw, mat_index=3)
-        for fn_j in (-3, -1, 1, 3):
-            fo_v = fn_j * (td_b * 0.125)
-            for side_b in (-1.0, 1.0):
-                _add_box_prim(bm_hero_e, (tcx + side_b * (tw_b * 0.5 + 0.18) * tux + fo_v * tvx, tcy + side_b * (tw_b * 0.5 + 0.18) * tuy + fo_v * tvy, 7.2 + (tv_h - 7.2) * 0.5), (0.42, 0.26, tv_h - 7.2), yaw=tyaw, mat_index=3)
-        # Stepped rooftop silver deck, glazed penthouse volume, louvered MEP screen & open architectural pergola
-        _add_box_prim(bm_hero_e, (tcx, tcy, tv_h + 0.25), (tw_b + 0.6, td_b + 0.6, 0.50), yaw=tyaw, mat_index=7)
-        _add_box_prim(bm_hero_e, (tcx, tcy, tv_h + 0.55), (tw_b - 0.8, td_b - 0.8, 0.18), yaw=tyaw, mat_index=14)
-        _add_box_prim(bm_hero_e, (tcx, tcy, tv_h + 2.15), (tw_b * 0.56, td_b * 0.52, 3.2), yaw=tyaw, mat_index=0)
-        _add_box_prim(bm_hero_e, (tcx, tcy, tv_h + 3.85), (tw_b * 0.58, td_b * 0.54, 0.28), yaw=tyaw, mat_index=14)
-        _add_box_prim(bm_hero_e, (tcx - tw_b * 0.18 * tux, tcy - tw_b * 0.18 * tuy, tv_h + 2.10), (tw_b * 0.24, td_b * 0.36, 2.8), yaw=tyaw, mat_index=1)
-        for pg_i in range(-3, 4):
-            _add_box_prim(bm_hero_e, (tcx + pg_i * 2.4 * tux, tcy + pg_i * 2.4 * tuy, tv_h + 4.45), (0.24, td_b * 0.58, 0.26), yaw=tyaw, mat_index=3)
+    # 4B. SPRINT 38 1-TO-1 PHOTO-GRADE ЖК «ТРИ ВЕТРА» (3 NESTED CRESCENTS «МИСТРАЛЬ» / «БРИЗ» / «НОРТЕ» + STRIPED GARAGE + GABION WATERFRONT, ref_d1_01..03b!)
+    # Additional mats appended on bm_hero_e: 24=tv_ivory, 25=tv_sage, 26=tv_greige, 27=tv_gabion, 28=lp_charcoal, 29=terracotta, 30=lp_birch_bark
+    tv_cx0, tv_cy0 = 2028.0, -582.0
+    # 1) Landscaped Waterfront Park Ground & Terracotta-Brick Park Pathways (`primorsky_terracotta_paver`, ref_d1_01/02!)
+    tv_park_poly = [
+        (1944.0, -640.0), (2126.0, -634.0), (2132.0, -522.0), (1944.0, -524.0),
+    ]
+    _add_polygon_prism(bm_hero_e, tv_park_poly, -0.8, 0.36, wall_mat_idx=15, top_mat_idx=6)
+    # Curved terracotta-brick pedestrian promenade paths winding across the waterfront lawn & courtyards (ref_d1_01/02!)
+    for path_tv, pw_tv in (
+        ([(1948.0, -622.0), (1985.0, -631.0), (2028.0, -633.0), (2072.0, -626.0), (2102.0, -616.0)], 3.8),
+        ([(1962.0, -618.0), (1992.0, -594.0), (2034.0, -591.0), (2074.0, -592.0)], 2.8),
+        ([(1966.0, -590.0), (2004.0, -560.0), (2054.0, -558.0), (2088.0, -562.0)], 2.6),
+    ):
+        _add_extruded_strip(bm_hero_e, _resample_polyline(path_tv, step=8.0), pw_tv, z_top_fn=lambda x, y: 0.42, z_bot_fn=lambda x, y, zt: 0.30, mat_index=29)
+
+    # 2) 2-Tier Waterfront Stone Gabion Retaining Terraces (`trivetra_gabion_stone`), Stepped Timber Benches, Ring Swings & Gull-Wing Streetlamps (ref_d1_01!)
+    gab_pts = _resample_polyline([(1950.0, -634.0), (1992.0, -638.0), (2038.0, -638.0), (2082.0, -632.0)], step=10.0)
+    _add_extruded_strip(bm_hero_e, gab_pts, 1.35, z_top_fn=lambda x, y: 1.05, z_bot_fn=lambda x, y, zt: 0.15, mat_index=27)
+    _add_extruded_strip(bm_hero_e, [(p[0], p[1] + 2.6) for p in gab_pts], 1.15, z_top_fn=lambda x, y: 0.78, z_bot_fn=lambda x, y, zt: 0.25, mat_index=27)
+    # Waterfront brushed-steel promenade railing + stepped timber seating benches (ref_d1_01 foreground!)
+    for gi in range(len(gab_pts) - 1):
+        p0g, p1g = gab_pts[gi], gab_pts[gi + 1]
+        _add_strut(bm_hero_e, (p0g[0], p0g[1] - 1.8, 0.38), (p0g[0], p0g[1] - 1.8, 1.44), radius=0.055, segments=4, mat_index=14)
+        _add_strut(bm_hero_e, (p0g[0], p0g[1] - 1.8, 1.42), (p1g[0], p1g[1] - 1.8, 1.42), radius=0.055, segments=4, mat_index=14)
+        _add_strut(bm_hero_e, (p0g[0], p0g[1] - 1.8, 0.92), (p1g[0], p1g[1] - 1.8, 0.92), radius=0.035, segments=4, mat_index=14)
+        if gi % 2 == 0:
+            _add_box_prim(bm_hero_e, (0.5 * (p0g[0] + p1g[0]), 0.5 * (p0g[1] + p1g[1]) + 1.2, 0.86), (3.6, 0.92, 0.42), yaw=0.0, mat_index=23)
+    # 2 Iconic Circular Metal Ring Swings (`ref_d1_01` bottom-right!)
+    for sw_x, sw_y in ((2046.0, -624.5), (2054.5, -623.0)):
+        _add_box_prim(bm_hero_e, (sw_x, sw_y, 0.44), (3.8, 2.4, 0.14), yaw=0.12, mat_index=23)
+        n_rg = 16
+        r_ring = 1.65
+        for rki in range(n_rg):
+            a0r = 2.0 * math.pi * rki / n_rg
+            a1r = 2.0 * math.pi * ((rki + 1) % n_rg) / n_rg
+            _add_strut(bm_hero_e, (sw_x + r_ring * math.cos(a0r), sw_y, 0.48 + r_ring + r_ring * math.sin(a0r)),
+                       (sw_x + r_ring * math.cos(a1r), sw_y, 0.48 + r_ring + r_ring * math.sin(a1r)), radius=0.075, segments=5, mat_index=14)
+        _add_box_prim(bm_hero_e, (sw_x, sw_y, 1.05), (1.15, 0.52, 0.10), yaw=0.0, mat_index=23)
+    # 8 Sculptural Gull-Wing Dark-Steel Streetlamps (`ref_d1_01`!)
+    for gx_l, gy_l in (
+        (1962.0, -627.0), (1988.0, -631.0), (2016.0, -632.0), (2042.0, -630.0),
+        (2068.0, -626.0), (2088.0, -619.0), (1998.0, -593.0), (2054.0, -592.0),
+    ):
+        _add_strut(bm_hero_e, (gx_l, gy_l, 0.36), (gx_l, gy_l, 5.45), radius=0.11, r_top=0.075, segments=6, mat_index=3)
+        # Sculptural twin cantilevered angled V-wing gull arms + tension rods (ref_d1_01!)
+        for sg_v in (-1.0, 1.0):
+            p_tip = (gx_l + sg_v * 2.35, gy_l + sg_v * 0.45, 6.25 if sg_v > 0 else 5.85)
+            _add_strut(bm_hero_e, (gx_l, gy_l, 5.15), p_tip, radius=0.065, r_top=0.045, segments=5, mat_index=3)
+            _add_strut(bm_hero_e, (gx_l, gy_l, 4.35), (gx_l + sg_v * 1.45, gy_l + sg_v * 0.28, 5.65), radius=0.032, segments=4, mat_index=3)
+            _add_box_prim(bm_hero_e, (p_tip[0], p_tip[1], p_tip[2] - 0.10), (0.58, 0.26, 0.10), yaw=0.18, mat_index=13)
+
+    # 3) Helper to Build Authentic 13-Story Nested Curved Crescent Buildings («Мистраль», «Бриз», «Норте», ref_d1_01..03b!)
+    def _build_trivetra_crescent(c_name, x0_c, x1_c, y_mid_c, sag_y, depth_c, h_c, n_bays, has_west_prow, style_mode):
+        """Builds a 13-story curved residential crescent w/ 3+5+3 ivory porcelain mega-grid, sage/greige/charcoal accents, recessed panoramic loggias & dark roof penthouses."""
+        n_seg_c = n_bays
+        z_plinth = 3.55
+        fl_h = (h_c - z_plinth) / 12.0  # 13 total stories (plinth + 12 upper)
+        # Spine polyline curving smoothly concave toward South waterfront (-Y)
+        spine = []
+        for si in range(n_seg_c + 1):
+            u = si / n_seg_c
+            xs = x0_c + (x1_c - x0_c) * u
+            ys = y_mid_c + sag_y * (4.0 * u * (1.0 - u))  # Concave curve bowing gently North in center (ref_d1_01/03!)
+            spine.append((xs, ys))
+
+        def _seg_frame(idx_s):
+            p0s = spine[max(0, idx_s - 1)]
+            p1s = spine[min(n_seg_c, idx_s + 1)]
+            tx, ty = p1s[0] - p0s[0], p1s[1] - p0s[1]
+            tl = max(1e-4, math.hypot(tx, ty))
+            nx, ny = -ty / tl, tx / tl  # +normal = North (inland), -normal = South (waterfront!)
+            return tx / tl, ty / tl, nx, ny, math.atan2(ty, tx)
+
+        # Recessed panoramic glass core along curved spine (inset 0.65m inside proud porcelain mega-grid!)
+        hw_glass = depth_c * 0.5 - 0.65
+        hw_outer = depth_c * 0.5
+        # Build smooth closed curved ground plinth (dark charcoal-grey, Z=-0.4..3.55m), recessed glass body & dark membrane roof!
+        poly_outer_s, poly_outer_n = [], []
+        poly_glass_s, poly_glass_n = [], []
+        for si in range(n_seg_c + 1):
+            tx, ty, nx, ny, _ = _seg_frame(si)
+            sx, sy = spine[si]
+            poly_outer_s.append((sx - nx * hw_outer, sy - ny * hw_outer))
+            poly_outer_n.append((sx + nx * hw_outer, sy + ny * hw_outer))
+            poly_glass_s.append((sx - nx * hw_glass, sy - ny * hw_glass))
+            poly_glass_n.append((sx + nx * hw_glass, sy + ny * hw_glass))
+        # Optional rounded semicircular Western Prow on «Мистраль» (`ref_d1_01/02` left!)
+        prow_pts_outer, prow_pts_glass = [], []
+        if has_west_prow:
+            tx0, ty0, nx0, ny0, _ = _seg_frame(0)
+            px0, py0 = spine[0]
+            for pk in range(1, 7):
+                ap = math.pi * (pk / 7.0)
+                dxp = -math.sin(ap) * tx0 + math.cos(ap) * nx0
+                dyp = -math.sin(ap) * ty0 + math.cos(ap) * ny0
+                prow_pts_outer.append((px0 + dxp * hw_outer, py0 + dyp * hw_outer))
+                prow_pts_glass.append((px0 + dxp * hw_glass, py0 + dyp * hw_glass))
+
+        ring_outer = poly_outer_s + list(reversed(poly_outer_n)) + prow_pts_outer
+        ring_glass = poly_glass_s + list(reversed(poly_glass_n)) + prow_pts_glass
+        # Ground dark plinth (Z=-0.4..3.55m) + recessed reflective panoramic glass shell (Z=3.5..h_c) + dark charcoal roof membrane (ref_d1_03!)
+        _add_polygon_prism(bm_hero_e, ring_outer, -0.4, z_plinth, wall_mat_idx=28, top_mat_idx=24)
+        _add_polygon_prism(bm_hero_e, ring_glass, z_plinth - 0.1, h_c, wall_mat_idx=0, top_mat_idx=28)
+        # Ivory parapet coping ring crowning dark charcoal flat roof (`ref_d1_03`!)
+        _add_roof_parapet_ring(bm_hero_e, ring_outer, h_c, height=0.95, thickness=0.72, mat_index=24)
+
+        # Iconic 3 + 5 + 3 Warm Cream-Ivory Porcelain Mega-Grid Super-Beams (`trivetra_ivory_porcelain`, ref_d1_01!)
+        # Bold mega-band levels: base (z_plinth), recessed belt under/over fl 4 (z_plinth + 3*fl_h & 4*fl_h), fl 9 (z_plinth + 9*fl_h), top (h_c - 0.55)
+        for z_mb, h_mb, th_mb in (
+            (z_plinth, 0.72, 0.85),
+            (z_plinth + 3.0 * fl_h, 0.88, 0.88),
+            (z_plinth + 4.0 * fl_h, 0.78, 0.85),
+            (z_plinth + 9.0 * fl_h, 0.92, 0.88),
+            (h_c - 0.85, 0.85, 0.88),
+        ):
+            _add_roof_parapet_ring(bm_hero_e, ring_outer, z_mb, height=h_mb, thickness=th_mb, mat_index=24)
+
+        # Vertical Structural Porcelain Mega-Piers + Sage-Green / Greige / Charcoal Accent Piers + Recessed Loggia Guardrails & Mullions!
+        for si in range(n_seg_c + 1):
+            tx, ty, nx, ny, syaw = _seg_frame(si)
+            sx, sy = spine[si]
+            # Alternating vertical pier materials matching real «Мистраль» (ivory + sage lower/prow) vs «Бриз»/«Норте» (greige + charcoal + ivory)!
+            for face_sgn in (-1.0, 1.0):
+                px_f = sx + face_sgn * (hw_outer - 0.22) * nx
+                py_f = sy + face_sgn * (hw_outer - 0.22) * ny
+                if style_mode == "mistral":
+                    # Iconic ivory mega-piers every 2nd bay + muted seafoam sage-green lower/prow accent piers (ref_d1_01/02!)
+                    if si % 2 == 0 or si in (0, n_seg_c):
+                        _add_box_prim(bm_hero_e, (px_f, py_f, z_plinth + (h_c - z_plinth) * 0.5), (1.28, 0.85, h_c - z_plinth), yaw=syaw, mat_index=24)
+                    else:
+                        # Lower 3-story sage-green accent piers + slender upper mullions
+                        _add_box_prim(bm_hero_e, (px_f, py_f, z_plinth + 1.5 * fl_h), (1.10, 0.78, 3.0 * fl_h), yaw=syaw, mat_index=25)
+                        _add_box_prim(bm_hero_e, (px_f, py_f, z_plinth + 6.5 * fl_h), (0.34, 0.65, 9.0 * fl_h), yaw=syaw, mat_index=3)
+                else:
+                    # «Бриз» & «Норте»: rich taupe-greige + charcoal-graphite end/core wings + crisp ivory grid piers (ref_d1_02/03!)
+                    is_dark_wing = (si <= 2 or si >= n_seg_c - 2 or si in (n_seg_c // 2 - 1, n_seg_c // 2))
+                    pier_m = 28 if is_dark_wing else (26 if si % 3 == 1 else 24)
+                    pier_w = 1.65 if is_dark_wing else 1.25
+                    _add_box_prim(bm_hero_e, (px_f, py_f, z_plinth + (h_c - z_plinth) * 0.5), (pier_w, 0.88, h_c - z_plinth), yaw=syaw, mat_index=pier_m)
+
+            # Horizontal floor slab edge, vertical dark-bronze loggia mullions & balcony guardrails + varied evening warm windows across each bay!
+            if si < n_seg_c:
+                mx_b = 0.5 * (spine[si][0] + spine[si + 1][0])
+                my_b = 0.5 * (spine[si][1] + spine[si + 1][1])
+                bay_l = math.hypot(spine[si + 1][0] - spine[si][0], spine[si + 1][1] - spine[si][1])
+                for face_sgn in (-1.0, 1.0):
+                    for m_off in (-0.24, 0.24):
+                        mx_m = mx_b + m_off * bay_l * tx + face_sgn * (hw_glass + 0.14) * nx
+                        my_m = my_b + m_off * bay_l * ty + face_sgn * (hw_glass + 0.14) * ny
+                        _add_strut(bm_hero_e, (mx_m, my_m, z_plinth), (mx_m, my_m, h_c), radius=0.075, segments=4, mat_index=3)
+                for fl_k in range(1, 12):
+                    z_fk = z_plinth + fl_k * fl_h
+                    for face_sgn in (-1.0, 1.0):
+                        bx_g = mx_b + face_sgn * (hw_glass + 0.16) * nx
+                        by_g = my_b + face_sgn * (hw_glass + 0.16) * ny
+                        _add_box_prim(bm_hero_e, (bx_g, by_g, z_fk + 0.12), (bay_l * 0.88, 0.24, 0.22), yaw=syaw, mat_index=3)
+                        _add_box_prim(bm_hero_e, (bx_g, by_g, z_fk + 1.05), (bay_l * 0.86, 0.10, 0.08), yaw=syaw, mat_index=3)
+                        # Varied warm evening apartment interior glow accents (f=1380!)
+                        if _det_hash(mx_b + fl_k * 3.1, my_b + face_sgn * 5.7, salt=291) > 0.74:
+                            _add_box_prim(bm_hero_e, (mx_b + face_sgn * (hw_glass - 0.10) * nx, my_b + face_sgn * (hw_glass - 0.10) * ny, z_fk + fl_h * 0.52),
+                                          (bay_l * 0.62, 0.14, fl_h * 0.58), yaw=syaw, mat_index=4)
+
+        # Rounded Western Prow Sage-Green Accent Piers on «Мистраль» (`ref_d1_01/02`!)
+        if has_west_prow:
+            for pi_w, (wx_p, wy_p) in enumerate(prow_pts_outer):
+                pm_w = 25 if pi_w % 2 == 1 else 24
+                _add_box_prim(bm_hero_e, (wx_p, wy_p, z_plinth + (h_c - z_plinth) * 0.5), (1.05, 0.95, h_c - z_plinth), yaw=0.4 * pi_w, mat_index=pm_w)
+
+        # White/Silver Rooftop Elevator Penthouses & HVAC Vent Hoods marching along dark roof (`ref_d1_03`!)
+        for ph_i in range(4):
+            idx_ph = max(1, min(n_seg_c - 1, int((0.15 + 0.23 * ph_i) * n_seg_c)))
+            _, _, _, _, pyaw_c = _seg_frame(idx_ph)
+            phx, phy = spine[idx_ph]
+            _add_box_prim(bm_hero_e, (phx, phy, h_c + 1.65), (7.8, 5.6, 3.3), yaw=pyaw_c, mat_index=24)
+            _add_box_prim(bm_hero_e, (phx, phy, h_c + 3.40), (8.2, 6.0, 0.24), yaw=pyaw_c, mat_index=14)
+            _add_disc_prism(bm_hero_e, phx + 5.2, phy, 0.85, 0.85, h_c + 0.2, h_c + 1.45, segments=8, mat_side=14, mat_top=3)
+
+    # Build all 3 iconic nested 13-story crescents («Мистраль», «Бриз», «Норте», ref_d1_01..03b!)
+    _build_trivetra_crescent("Mistral", 1974.0, 2076.0, -610.0, sag_y=7.5, depth_c=16.4, h_c=42.6, n_bays=14, has_west_prow=True, style_mode="mistral")
+    _build_trivetra_crescent("Briz",    1962.0, 2082.0, -576.0, sag_y=8.5, depth_c=16.8, h_c=43.2, n_bays=15, has_west_prow=False, style_mode="briz")
+    _build_trivetra_crescent("Norte",   1954.0, 2088.0, -542.0, sag_y=9.0, depth_c=16.8, h_c=43.6, n_bays=16, has_west_prow=False, style_mode="norte")
+
+    # 4) Striped Grey-and-Cream Curved Multi-Level Eastern Parking Garage (`ref_d1_02` right!)
+    pg_x, pg_y, pg_h = 2108.0, -590.0, 22.4
+    _add_box_prim(bm_hero_e, (pg_x, pg_y, pg_h * 0.5), (28.0, 44.0, pg_h), yaw=0.06, mat_index=24)
+    # 7 Crisp Alternating Charcoal-Grey Ventilated Louver Strips & Warm Cream Bands wrapping the entire parking garage (ref_d1_02!)
+    for lv_g in range(7):
+        z_lg = 2.0 + lv_g * 3.0
+        _add_box_prim(bm_hero_e, (pg_x, pg_y, z_lg), (28.5, 44.5, 1.55), yaw=0.06, mat_index=28)
+    _add_box_prim(bm_hero_e, (pg_x, pg_y, pg_h + 0.35), (28.4, 44.4, 0.70), yaw=0.06, mat_index=24)
+    _add_box_prim(bm_hero_e, (pg_x, pg_y, pg_h + 0.15), (26.6, 42.6, 0.18), yaw=0.06, mat_index=28)
+
+    # 5) 32 Multi-Branch White-Barked Nordic Silver Birches (`nordic_birch_bark` slot 30!) & Baltic Pines + Shrub Drifts + Parked Cars!
+    tv_tree_pts = [
+        (1956.0, -622.0), (1972.0, -631.0), (1996.0, -633.0), (2024.0, -633.0), (2064.0, -628.0), (2086.0, -622.0),
+        (1966.0, -592.0), (1988.0, -592.0), (2012.0, -592.0), (2044.0, -591.0), (2072.0, -592.0), (2088.0, -594.0),
+        (1964.0, -560.0), (1992.0, -558.0), (2022.0, -558.0), (2056.0, -558.0), (2084.0, -560.0),
+        (1952.0, -534.0), (1996.0, -526.0), (2042.0, -526.0), (2088.0, -528.0), (2120.0, -616.0),
+        (1962.0, -612.0), (1984.0, -624.0), (2008.0, -626.0), (2036.0, -624.0), (2076.0, -618.0),
+        (1950.0, -582.0), (1950.0, -552.0), (2094.0, -546.0), (2122.0, -562.0), (2122.0, -536.0),
+    ]
+    for ti_t, (tx_t, ty_t) in enumerate(tv_tree_pts):
+        is_p_tv = (ti_t % 4 == 0)
+        _add_organic_foliage_cluster(
+            bm_hero_e, tx_t, ty_t, 0.38, _det_hash(tx_t, ty_t, salt=250 + ti_t),
+            mode="pine" if is_p_tv else "birch",
+            mat_pine=8, mat_birch=9, mat_bark=10 if is_p_tv else 30,
+        )
+        if ti_t % 3 == 0:
+            _add_organic_foliage_cluster(bm_hero_e, tx_t + 3.2, ty_t - 1.8, 0.38, _det_hash(tx_t, ty_t, salt=265 + ti_t), mode="shrub", mat_pine=8, mat_birch=9, mat_bark=10)
+    for ci in range(14):
+        _add_parked_car(bm_hero_e, 1958.0 + ci * 10.2, -527.0, 0.38, 0.04, mat_body=11 if ci % 3 == 0 else (12 if ci % 3 == 1 else 28), mat_glass=0, mat_wheel=3, mat_lamp=13)
 
     obj_hero_e = _finalize_bmesh_obj(
         bm_hero_e,
@@ -2242,7 +2526,8 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         parent_col,
         [mat_atlantic_blue, mat_louver, mat_travertine, mat_mullion, mat_warm_cove, mat_granite_pave, mat_grass, mat_cream,
          mat_pine, mat_foliage, mat_bark, mat_car_silver, mat_car_cobalt, mat_lamp, mat_silver_roof, mat_granite_dark,
-         mat_ac_cream, mat_ac_crown, mat_ac_red, mat_ac_green, mat_ac_beacon, mat_asphalt, mat_ac_paint, mat_wood],
+         mat_ac_cream, mat_ac_crown, mat_ac_red, mat_ac_green, mat_ac_beacon, mat_asphalt, mat_ac_paint, mat_wood,
+         mat_tv_ivory, mat_tv_sage, mat_tv_greige, mat_tv_gabion, mat_lp_charcoal, mat_terracotta, mat_lp_birch_bark],
         stage=1,
     )
 
@@ -3467,6 +3752,144 @@ def _add_vintage_park_lantern(bm, x, y, z_base, yaw=0.0, pole_h=4.6, mat_pole=0,
     _add_disc_prism(bm, x, y, 0.24, 0.16, z_base + pole_h - 0.62, z_base + pole_h - 0.42, segments=8, mat_side=mat_pole, mat_top=mat_pole)
     _add_disc_prism(bm, x, y, 0.26, 0.32, z_base + pole_h - 0.42, z_base + pole_h + 0.18, segments=8, mat_side=mat_bulb, mat_top=mat_bulb)
     _add_disc_prism(bm, x, y, 0.38, 0.06, z_base + pole_h + 0.18, z_base + pole_h + 0.48, segments=8, mat_side=mat_pole, mat_top=mat_pole)
+
+
+def _add_spb_3globe_lamp(bm, x, y, z_base, yaw=0.0, pole_h=5.8, mat_iron=0, mat_globe=1):
+    """Sprint 39 Authentic St. Petersburg Fluted Cast-Iron 3-Globe Heritage Candelabra Lamppost (ref_d2_01/02/03)."""
+    # Stepped octagonal plinth + flared urn-profile fluted cast-iron base
+    _add_disc_prism(bm, x, y, 0.36, 0.30, z_base, z_base + 0.24, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    _add_disc_prism(bm, x, y, 0.30, 0.20, z_base + 0.24, z_base + 0.78, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    _add_disc_prism(bm, x, y, 0.24, 0.14, z_base + 0.78, z_base + 1.24, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    # Tapered fluted cast-iron shaft + decorative mid-ring collar
+    _add_strut(bm, (x, y, z_base + 1.20), (x, y, z_base + pole_h - 0.55), radius=0.115, segments=8, mat_index=mat_iron, r_top=0.068)
+    _add_disc_prism(bm, x, y, 0.15, 0.15, z_base + pole_h * 0.54, z_base + pole_h * 0.57, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    _add_disc_prism(bm, x, y, 0.17, 0.12, z_base + pole_h - 0.62, z_base + pole_h - 0.42, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    # Central top stalk + frosted milk-glass top globe
+    _add_strut(bm, (x, y, z_base + pole_h - 0.44), (x, y, z_base + pole_h + 0.08), radius=0.055, segments=6, mat_index=mat_iron, r_top=0.042)
+    _add_disc_prism(bm, x, y, 0.16, 0.10, z_base + pole_h - 0.04, z_base + pole_h + 0.08, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    _add_organic_blob(bm, x, y, z_base + pole_h + 0.26, 0.22, 0.22, 0.22, mat_index=mat_globe, u_seg=10, v_rings=5)
+    # Twin graceful curved scroll side arms w/ cupped ornamental bells & frosted globes
+    tx, ty = math.cos(yaw), math.sin(yaw)
+    for sgn in (-1.0, 1.0):
+        ax1, ay1 = x + sgn * 0.34 * tx, y + sgn * 0.34 * ty
+        ax2, ay2 = x + sgn * 0.64 * tx, y + sgn * 0.64 * ty
+        _add_strut(bm, (x, y, z_base + pole_h - 0.50), (ax1, ay1, z_base + pole_h - 0.08), radius=0.036, segments=5, mat_index=mat_iron)
+        _add_strut(bm, (ax1, ay1, z_base + pole_h - 0.08), (ax2, ay2, z_base + pole_h - 0.24), radius=0.032, segments=5, mat_index=mat_iron)
+        # Ornate cast-iron bell canopy cap over suspended side globe
+        _add_disc_prism(bm, ax2, ay2, 0.24, 0.06, z_base + pole_h - 0.32, z_base + pole_h - 0.14, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+        _add_organic_blob(bm, ax2, ay2, z_base + pole_h - 0.44, 0.20, 0.20, 0.20, mat_index=mat_globe, u_seg=10, v_rings=5)
+
+
+def _add_spb_hex_lantern_lamp(bm, x, y, z_base, pole_h=4.7, mat_iron=0, mat_globe=1):
+    """Sprint 39 Authentic St. Petersburg Cast-Iron Hexagonal Glass-Lantern Coastal Lamppost (ref_d2_08/09)."""
+    # Stepped octagonal flared cast-iron pedestal
+    _add_disc_prism(bm, x, y, 0.30, 0.24, z_base, z_base + 0.22, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    _add_disc_prism(bm, x, y, 0.24, 0.14, z_base + 0.22, z_base + 0.84, segments=8, mat_side=mat_iron, mat_top=mat_iron)
+    # Tapered fluted cast-iron column & scroll collar
+    _add_strut(bm, (x, y, z_base + 0.80), (x, y, z_base + pole_h - 0.68), radius=0.095, segments=8, mat_index=mat_iron, r_top=0.058)
+    _add_disc_prism(bm, x, y, 0.14, 0.10, z_base + pole_h - 0.72, z_base + pole_h - 0.56, segments=6, mat_side=mat_iron, mat_top=mat_iron)
+    # 6-sided tapered glazed lantern body (inner glowing frosted glass + 6 crisp black iron corner ribs)
+    zb_l = z_base + pole_h - 0.56
+    zt_l = z_base + pole_h + 0.04
+    _add_disc_prism(bm, x, y, 0.15, 0.24, zb_l, zt_l, segments=6, mat_side=mat_globe, mat_top=mat_globe)
+    for k in range(6):
+        a = 2.0 * math.pi * k / 6.0
+        _add_strut(
+            bm,
+            (x + 0.16 * math.cos(a), y + 0.16 * math.sin(a), zb_l - 0.02),
+            (x + 0.255 * math.cos(a), y + 0.255 * math.sin(a), zt_l + 0.02),
+            radius=0.018, segments=4, mat_index=mat_iron,
+        )
+    # Tiered 6-sided cast-iron pagoda canopy hood + spire finial
+    _add_disc_prism(bm, x, y, 0.31, 0.16, zt_l, zt_l + 0.16, segments=6, mat_side=mat_iron, mat_top=mat_iron)
+    _add_disc_prism(bm, x, y, 0.16, 0.03, zt_l + 0.16, zt_l + 0.34, segments=6, mat_side=mat_iron, mat_top=mat_iron)
+
+
+def _add_spb_park_bench(bm, x, y, z_base, yaw=0.0, mat_iron=0, mat_wood=1):
+    """Sprint 39 Classic St. Petersburg Cast-Iron Scroll-Leg & Slatted Timber Park Bench (ref_d2_02/03)."""
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def bp(lx, ly, lz):
+        return (x + lx * ca - ly * sa, y + lx * sa + ly * ca, z_base + lz)
+
+    # 3 ornate cast-iron side/center leg frames
+    for lx in (-0.98, 0.0, 0.98):
+        _add_box_prim(bm, bp(lx, 0.0, 0.22), (0.07, 0.62, 0.44), yaw=yaw, mat_index=mat_iron)
+        _add_box_prim(bm, bp(lx, -0.26, 0.64), (0.07, 0.08, 0.50), yaw=yaw, mat_index=mat_iron)
+        if abs(lx) > 0.5:
+            _add_box_prim(bm, bp(lx, 0.02, 0.60), (0.07, 0.56, 0.06), yaw=yaw, mat_index=mat_iron)
+    # 4 contoured timber seat slats & 3 timber backrest slats
+    for sy in (-0.18, -0.04, 0.10, 0.24):
+        _add_box_prim(bm, bp(0.0, sy, 0.45), (2.25, 0.10, 0.042), yaw=yaw, mat_index=mat_wood)
+    for sz in (0.62, 0.75, 0.88):
+        _add_box_prim(bm, bp(0.0, -0.24 - (sz - 0.62) * 0.22, sz), (2.25, 0.045, 0.10), yaw=yaw, mat_index=mat_wood)
+
+
+def _add_spb_linden_tree(bm, x, y, zg, seed, mat_leaf=0, mat_bark=1, tall=True):
+    """Sprint 39 Towering Mature St. Petersburg Boulevard Linden w/ clear straight trunk & dense feathered canopy (ref_d2_01; ZERO clay spheres!)."""
+    s2 = _det_hash(x * 0.67, y * 1.13, salt=411)
+    s3 = _det_hash(x * 1.29, y * 0.79, salt=412)
+    z_base = zg - 0.15
+    th = (13.6 + 3.2 * s2) if tall else (10.2 + 2.4 * s2)
+    rad = (4.6 + 1.1 * s3) if tall else (3.4 + 0.9 * s3)
+    lean_x = (s2 - 0.5) * 0.55
+    lean_y = (s3 - 0.5) * 0.55
+    # Tall clear dark-bark trunk rising to 3.6..4.4m pedestrian clearance before forking
+    p_fork = (x + lean_x * 0.35, y + lean_y * 0.35, z_base + th * 0.29)
+    p_upper = (x + lean_x * 0.75, y + lean_y * 0.75, z_base + th * 0.66)
+    _add_strut(bm, (x, y, z_base), p_fork, radius=0.31, segments=6, mat_index=mat_bark, r_top=0.22)
+    _add_strut(bm, p_fork, p_upper, radius=0.22, segments=5, mat_index=mat_bark, r_top=0.11)
+    # 7 upward-spreading primary limbs + 35 dense scalloped botanical leaf-spray bough clusters
+    for li in range(7):
+        ang = seed * 6.28 + 2.0 * math.pi * li / 7.0 + (_det_hash(x + li, y, salt=415) - 0.5) * 0.30
+        r_l = rad * (0.68 + 0.28 * _det_hash(x, y + li, salt=416))
+        z_l = z_base + th * (0.50 + 0.28 * _det_hash(x + li, y + li, salt=417))
+        lx = p_fork[0] + r_l * math.cos(ang)
+        ly = p_fork[1] + r_l * math.sin(ang)
+        _add_strut(bm, p_fork, (lx, ly, z_l), radius=0.13, segments=5, mat_index=mat_bark, r_top=0.045)
+        for ti in range(5):
+            f_t = 0.42 + 0.16 * ti
+            ang_t = ang + (ti - 2.0) * 0.38
+            sx = p_fork[0] + (lx - p_fork[0]) * f_t + 0.85 * math.cos(ang_t)
+            sy = p_fork[1] + (ly - p_fork[1]) * f_t + 0.85 * math.sin(ang_t)
+            sz = z_l + (ti - 1.8) * 1.15
+            sp = rad * (0.56 + 0.16 * _det_hash(sx, sy, salt=420 + ti))
+            _add_leaf_bough_spray(bm, sx, sy, sz, span=sp, depth_r=sp * 0.92, height_r=sp * 0.72, yaw=ang_t, tilt=0.10 - 0.16 * (ti == 0), mat_index=mat_leaf, seed=seed + li * 0.3 + ti * 0.17)
+    # Full sunlit cathedral crown dome top (6 lush apex leaf clusters)
+    for ai in range(6):
+        aa = seed * 6.28 + ai * (math.pi / 3.0)
+        ar = rad * (0.14 if ai == 0 else 0.48)
+        _add_leaf_bough_spray(
+            bm, x + lean_x + ar * math.cos(aa), y + lean_y + ar * math.sin(aa), z_base + th * (0.90 + 0.06 * (ai == 0)),
+            span=rad * 0.66, depth_r=rad * 0.60, height_r=rad * 0.50, yaw=aa, tilt=0.22, mat_index=mat_leaf, seed=seed + 1.9 + ai * 0.25,
+        )
+
+
+def _add_blue_spruce_tree(bm, x, y, zg, seed, mat_spruce=0, mat_bark=1):
+    """Sprint 39 Tall Pyramidal St. Petersburg Victory Park Blue Spruce w/ 9 lush overlapping needle whorls (ref_d2_03; ZERO clay spheres!)."""
+    s2 = _det_hash(x * 0.81, y * 1.27, salt=431)
+    s3 = _det_hash(x * 1.17, y * 0.71, salt=432)
+    z_base = zg - 0.15
+    th = 12.2 + 4.4 * s2
+    r_base = 3.4 + 1.05 * s3
+    _add_strut(bm, (x, y, z_base), (x, y, z_base + th * 0.94), radius=0.24, segments=6, mat_index=mat_bark, r_top=0.04)
+    whorls = (
+        (0.14, 1.04, 7), (0.24, 0.96, 7), (0.35, 0.86, 6), (0.46, 0.74, 6),
+        (0.56, 0.62, 6), (0.66, 0.50, 5), (0.76, 0.38, 5), (0.85, 0.26, 4), (0.92, 0.16, 4),
+    )
+    for wi, (hf, rf, n_a) in enumerate(whorls):
+        wz = z_base + th * hf
+        for ai in range(n_a):
+            ang = seed * 6.28 + wi * 0.68 + 2.0 * math.pi * ai / n_a
+            r_arm = r_base * rf * (0.86 + 0.24 * _det_hash(x + wi, y + ai, salt=435))
+            bx, by = x + r_arm * math.cos(ang), y + r_arm * math.sin(ang)
+            _add_strut(bm, (x, y, wz + 0.20), (bx, by, wz - 0.22), radius=0.055 * rf + 0.015, segments=4, mat_index=mat_bark, r_top=0.015)
+            sp = r_base * rf * 0.82
+            _add_leaf_bough_spray(
+                bm, bx * 0.68 + x * 0.32, by * 0.68 + y * 0.32, wz,
+                span=sp * 1.25, depth_r=sp * 0.96, height_r=sp * 0.58, yaw=ang, tilt=-0.16, mat_index=mat_spruce, seed=seed + wi * 0.4 + ai * 0.19,
+            )
+    _add_leaf_bough_spray(bm, x, y, z_base + th * 0.96, span=1.10, depth_r=0.88, height_r=1.35, yaw=seed * 6.28, tilt=0.65, mat_index=mat_spruce, seed=seed + 3.1)
 
 
 def _add_leaf_bough_spray(bm, cx, cy, cz, span, depth_r, height_r, yaw, tilt, mat_index=0, seed=0.0):
@@ -7293,6 +7716,57 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
         mats, ("gazprom_kirov_granite", "lakhta_waterfront_granite", "granite_dark"),
         "Krestovsky_Fallback_KirovGranite", base_color=(0.14, 0.145, 0.155, 1.0), metallic=0.04, roughness=0.22,
     )
+    # Sprint 39 (Block D2) Victory Park & Krestovsky Coastal Seawall PBR Materials (0 TEX_IMAGE, ENV_01-clean fallbacks!)
+    mat_fnt_gran = _resolve_mat(
+        mats, ("victory_fountain_granite", "park300_rapakivi_granite", "station_granite_red"),
+        "Krestovsky_Fallback_FntGranite", base_color=(0.28, 0.16, 0.14, 1.0), roughness=0.32,
+    )
+    mat_pond_w = _resolve_mat(
+        mats, ("victory_pond_water", "park300_fountain_water", "gulf_water"),
+        "Krestovsky_Fallback_PondWater", base_color=(0.04, 0.07, 0.06, 1.0), roughness=0.03,
+    )
+    mat_larsen = _resolve_mat(
+        mats, ("krestovsky_larsen_oxide", "bronze_dark"),
+        "Krestovsky_Fallback_LarsenOxide", base_color=(0.26, 0.07, 0.05, 1.0), metallic=0.55, roughness=0.56,
+    )
+    mat_sw_conc = _resolve_mat(
+        mats, ("krestovsky_seawall_concrete", "concrete_slab", "concrete_light"),
+        "Krestovsky_Fallback_SeawallConc", base_color=(0.36, 0.37, 0.34, 1.0), roughness=0.68,
+    )
+    mat_h_iron = _resolve_mat(
+        mats, ("krestovsky_heritage_iron", "metal_dark", "mullion_dark"),
+        "Krestovsky_Fallback_HeritageIron", base_color=(0.03, 0.035, 0.042, 1.0), metallic=0.82, roughness=0.34,
+    )
+    mat_l_globe = _resolve_mat(
+        mats, ("krestovsky_lamp_globe", "street_lamp_warm"),
+        "Krestovsky_Fallback_LampGlobe", base_color=(0.88, 0.84, 0.72, 1.0), roughness=0.22,
+        emission_color=(1.0, 0.80, 0.45, 1.0), emission_strength=0.60,
+    )
+    mat_spray = _resolve_mat(
+        mats, ("park300_fountain_spray",),
+        "Krestovsky_Fallback_FntSpray", base_color=(0.86, 0.94, 0.99, 1.0), roughness=0.14,
+        emission_color=(0.80, 0.92, 1.0, 1.0), emission_strength=0.45,
+    )
+    mat_pale_asph = _resolve_mat(
+        mats, ("road_asphalt", "krestovsky_seawall_concrete", "concrete_slab"),
+        "Krestovsky_Fallback_PaleAsph", base_color=(0.24, 0.25, 0.27, 1.0), roughness=0.78,
+    )
+    mat_wood = _resolve_mat(
+        mats, ("visitor_wood_slat", "cottage_wall_wood"),
+        "Krestovsky_Fallback_Timber", base_color=(0.32, 0.20, 0.10, 1.0), roughness=0.68,
+    )
+    mat_sign_blue = _resolve_mat(
+        mats, ("metro_spb_logo_blue", "gazprom_sign_blue"),
+        "Krestovsky_Fallback_SignBlue", base_color=(0.04, 0.22, 0.62, 1.0), roughness=0.30,
+    )
+    mat_steel = _resolve_mat(
+        mats, ("stainless_steel", "lakhta_plaza_light_grey_porcelain"),
+        "Krestovsky_Fallback_NozzleSteel", base_color=(0.62, 0.64, 0.67, 1.0), metallic=0.82, roughness=0.26,
+    )
+    mat_white_stone = _resolve_mat(
+        mats, ("victory_rotunda_plaster", "concrete_light"),
+        "Krestovsky_Fallback_WhiteStone", base_color=(0.68, 0.67, 0.63, 1.0), roughness=0.52,
+    )
 
     M_GL = 0
     M_GD = 1
@@ -7309,6 +7783,18 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
     M_BARK = 12
     M_KBRONZE = 13
     M_KGRAN = 14
+    M_FNT_GRAN = 15
+    M_POND_W = 16
+    M_LARSEN = 17
+    M_SW_CONC = 18
+    M_H_IRON = 19
+    M_L_GLOBE = 20
+    M_SPRAY = 21
+    M_PALE_ASPH = 22
+    M_WOOD = 23
+    M_SIGN_BLUE = 24
+    M_STEEL = 25
+    M_WHITE_STONE = 26
 
     bm = bmesh.new()
 
@@ -7425,36 +7911,257 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
     _add_strut(bm, _km_p(0.05, 0.0, 10.82), _km_p(0.08, 0.0, 11.18), radius=0.28, r_top=0.22, segments=10, mat_index=M_KBRONZE, smooth=True)
     _add_strut(bm, _km_p(0.09, 0.0, 11.15), _km_p(0.11, 0.0, 11.62), radius=0.26, r_top=0.32, segments=12, mat_index=M_KBRONZE, smooth=True)
     _add_strut(bm, _km_p(0.11, 0.0, 11.62), _km_p(0.10, 0.0, 12.04), radius=0.32, r_top=0.16, segments=12, mat_index=M_KBRONZE, smooth=True)
+    # Sprint 39 Authentic St. Petersburg 3-Globe Heritage Candelabra Lamps, Park Benches & Stone Planters around Kirov Plaza (ref_d2_02!)
     for li in range(8):
         ang_l = yaw_e + 2.0 * math.pi * li / 8.0 + math.pi / 8.0
         lx = km_x + 17.5 * math.cos(ang_l)
         ly = km_y + 17.5 * math.sin(ang_l)
-        _add_lamp_unit(bm, lx, ly, z_surf + 0.18, pole_h=6.2, bulb_r=0.34, mat_pole=M_IRON, mat_bulb=M_LAMP)
+        _add_spb_3globe_lamp(bm, lx, ly, z_surf + 0.18, yaw=ang_l + math.pi * 0.5, pole_h=6.0, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
+        if li % 2 == 0:
+            bx_k = km_x + 15.8 * math.cos(ang_l)
+            by_k = km_y + 15.8 * math.sin(ang_l)
+            _add_spb_park_bench(bm, bx_k, by_k, z_surf + 0.18, yaw=ang_l + math.pi * 0.5, mat_iron=M_H_IRON, mat_wood=M_WOOD)
+            _add_box_prim(bm, (km_x + 16.4 * math.cos(ang_l + 0.22), km_y + 16.4 * math.sin(ang_l + 0.22), z_surf + 0.44), (0.85, 0.85, 0.52), yaw=ang_l, mat_index=M_WHITE_STONE)
 
-    # Flanking Victory Park Boulevard Lamps along Central Alley (v = +-15.5m & +-67.5m)
-    for u_lp in range(236, 444, 28):
+    # Outer Kirov Square Heritage 3-Globe Lamps (v = +-67.5m, u = 236..436m)
+    for u_lp in range(236, 440, 32):
         if 268 <= u_lp <= 304:
             continue
-        for v_lp in (-67.5, -15.5, 15.5, 67.5):
+        for v_lp in (-67.5, 67.5):
             lx, ly, _ = to_world(float(u_lp), v_lp, z_surf)
-            _add_lamp_unit(bm, lx, ly, z_surf + 0.08, pole_h=5.8, bulb_r=0.30, mat_pole=M_IRON, mat_bulb=M_LAMP)
+            _add_spb_3globe_lamp(bm, lx, ly, z_surf + 0.08, yaw=yaw_e, pole_h=5.8, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
 
-    # Flanking Victory Park Woodland Tree Borders (strictly v in [+-86..+-162m], u in [+248..+448m], 0 trees on plaza/pavilions!)
-    for u_tr in range(252, 448, 16):
+    # ==========================================================================
+    # 1B. SPRINT 39 (BLOCK D2) БАТАРЕЙНАЯ ДОРОГА / ЦЕНТРАЛЬНАЯ АЛЛЕЯ &
+    #     ФОНТАННАЯ ПЛОЩАДЬ (ref_d2_01, ref_d2_02, ref_d2_03; strictly |v| <= 75m!)
+    # ==========================================================================
+    # Full manicured Victory Park turf bed extending smoothly east from Kirov Square (u=+444..+660m, |v|<=72m)
+    _add_box_prim(bm, to_world(552.0, 0.0, z_surf - 0.78), (218.0, 144.0, 1.62), yaw=yaw_e, mat_index=M_LAWN)
+
+    # 1) Sun-Faded Pale-Grey Asphalt Promenade (`Батарейная дорога`, |v| <= 12.2m) w/ Crisp White Bike-Lane Stripe (ref_d2_01!)
+    #    West segment (u=+308..+520m) meets Fountain Plaza R=42m cleanly; East segment continues (u=+600..+658m)
+    for u0_a, u1_a in ((308.0, 520.0), (600.0, 658.0)):
+        uc_a = 0.5 * (u0_a + u1_a)
+        ul_a = u1_a - u0_a
+        # Pale sun-faded weathered asphalt carriageway cleanly proud of Kirov granite & park turf (z_top = z_surf + 0.12m)
+        _add_box_prim(bm, to_world(uc_a, 0.0, z_surf - 0.16), (ul_a, 24.4, 0.56), yaw=yaw_e, mat_index=M_PALE_ASPH)
+        # Raised light-granite promenade curbs flanking both sides (|v| = 12.55m)
         for vsgn in (-1.0, 1.0):
-            for v_off in (90.0, 108.0, 126.0, 146.0):
-                seed = _det_hash(u_tr, vsgn * v_off, salt=301)
-                if seed < 0.18:
-                    continue
-                ju = float(u_tr) + (_det_hash(u_tr, v_off, salt=302) - 0.5) * 9.0
-                jv = vsgn * (v_off + (_det_hash(u_tr, v_off, salt=303) - 0.5) * 8.0)
-                tx, ty, _ = to_world(ju, jv, z_surf)
-                zb_t = max(z_surf, _ground_z_at(tx, ty, z_sampler))
-                _add_organic_foliage_cluster(
-                    bm, tx, ty, zb_t, seed,
-                    mode="pine" if seed > 0.45 else "birch",
-                    mat_pine=M_PINE, mat_birch=M_BIRCH, mat_bark=M_BARK,
-                )
+            _add_box_prim(bm, to_world(uc_a, vsgn * 12.55, z_surf + 0.12), (ul_a, 0.70, 0.24), yaw=yaw_e, mat_index=M_GL)
+            # Clipped dark-green Victory Park boxwood hedges bordering the promenade (|v| = 14.3m, ref_d2_01!)
+            _add_box_prim(bm, to_world(uc_a, vsgn * 14.35, z_surf + 0.56), (ul_a - 2.0, 1.25, 0.96), yaw=yaw_e, mat_index=M_HEDGE)
+        # Crisp white painted bike-lane stripe along right/north side (v = +7.4m solid + v = +9.8m dashed ticks, ref_d2_01!)
+        _add_box_prim(bm, to_world(uc_a, 7.4, z_surf + 0.132), (ul_a - 1.5, 0.20, 0.025), yaw=yaw_e, mat_index=M_LINE)
+        u_dk = u0_a + 3.0
+        while u_dk < u1_a - 3.0:
+            _add_box_prim(bm, to_world(u_dk, 9.8, z_surf + 0.132), (2.4, 0.14, 0.025), yaw=yaw_e, mat_index=M_LINE)
+            u_dk += 6.0
+
+    # Ornate Fluted Cast-Iron 3-Globe Heritage Lampposts & Timber-Slatted Park Benches lining Batareynaya Alley (ref_d2_01/02!)
+    alley_lamp_us = list(range(314, 514, 24)) + [608, 632, 652]
+    for u_lp in alley_lamp_us:
+        for vsgn in (-1.0, 1.0):
+            lx, ly, _ = to_world(float(u_lp), vsgn * 13.35, z_surf)
+            _add_spb_3globe_lamp(bm, lx, ly, z_surf + 0.12, yaw=yaw_e + math.pi * 0.5, pole_h=5.8, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
+            # Park bench tucked between lampposts facing inward toward the promenade
+            if u_lp < 502 or (608 <= u_lp <= 632):
+                bx_a, by_a, _ = to_world(float(u_lp) + 12.0, vsgn * 12.95, z_surf)
+                _add_spb_park_bench(bm, bx_a, by_a, z_surf + 0.12, yaw=yaw_e + (math.pi if vsgn > 0 else 0.0), mat_iron=M_H_IRON, mat_wood=M_WOOD)
+
+    # Towering Twin Double Rows of Mature Branching St. Petersburg Lindens forming the Iconic Green Cathedral Tunnel (ref_d2_01!)
+    # Strictly inside |v| <= 70m (ZERO clay spheres, ZERO encroachment on |v| >= 85m Victory Park ponds!)
+    for u0_t, u1_t in ((314.0, 512.0), (608.0, 654.0)):
+        u_cur = u0_t
+        idx_lt = 0
+        while u_cur <= u1_t:
+            for vsgn in (-1.0, 1.0):
+                # Row 1 (Inner Cathedral Tunnel Row, |v| = 17.6m)
+                tx1, ty1, _ = to_world(u_cur, vsgn * 17.6, z_surf)
+                _add_spb_linden_tree(bm, tx1, ty1, z_surf + 0.08, _det_hash(u_cur, vsgn * 17.6, salt=451 + idx_lt), mat_leaf=M_BIRCH, mat_bark=M_BARK, tall=True)
+                # Row 2 (Outer Staggered Canopy Row, |v| = 27.6m)
+                u_r2 = u_cur + (6.8 if (idx_lt % 2 == 0) else 2.2)
+                if u_r2 <= u1_t:
+                    tx2, ty2, _ = to_world(u_r2, vsgn * 27.6, z_surf)
+                    _add_spb_linden_tree(bm, tx2, ty2, z_surf + 0.08, _det_hash(u_r2, vsgn * 27.6, salt=461 + idx_lt), mat_leaf=M_BIRCH, mat_bark=M_BARK, tall=True)
+                # Victory Park woodland backing belt (|v| in [42..68m], strictly <= 70m!)
+                if idx_lt % 2 == 0 and u_cur >= 446.0:
+                    for v_bk in (45.0, 62.0):
+                        tx3, ty3, _ = to_world(u_cur + (v_bk - 50.0) * 0.25, vsgn * v_bk, z_surf)
+                        sd3 = _det_hash(u_cur, vsgn * v_bk, salt=471)
+                        if sd3 > 0.55:
+                            _add_blue_spruce_tree(bm, tx3, ty3, z_surf + 0.06, sd3, mat_spruce=M_PINE, mat_bark=M_BARK)
+                        else:
+                            _add_spb_linden_tree(bm, tx3, ty3, z_surf + 0.06, sd3, mat_leaf=M_BIRCH, mat_bark=M_BARK, tall=False)
+            u_cur += 14.0
+            idx_lt += 1
+
+    # 2) ФОНТАННАЯ ПЛОЩАДЬ — Central Circular Fountain Plaza (u = +560.0m, v = 0.0m, R = 42m, ref_d2_03!)
+    fc_x, fc_y, _ = to_world(560.0, 0.0, z_surf)
+    # Broad circular sun-faded paved plaza (R = 42.0m) w/ inlaid concentric granite paving rings
+    _add_disc_prism(bm, fc_x, fc_y, 42.0, 42.0, z_surf - 0.30, z_surf + 0.13, segments=48, mat_side=M_GL, mat_top=M_PALE_ASPH)
+    for r_ring, rw_ring, m_ring in ((23.0, 0.75, M_GL), (34.8, 0.90, M_GD), (41.2, 0.85, M_GL)):
+        for si_r in range(48):
+            a0_r = 2.0 * math.pi * si_r / 48.0
+            a1_r = 2.0 * math.pi * (si_r + 1) / 48.0
+            am_r = 0.5 * (a0_r + a1_r)
+            seg_r = 2.0 * r_ring * math.sin(math.pi / 48.0) + 0.06
+            _add_box_prim(bm, (fc_x + r_ring * math.cos(am_r), fc_y + r_ring * math.sin(am_r), z_surf + 0.136), (seg_r, rw_ring, 0.024), yaw=am_r + math.pi * 0.5, mat_index=m_ring)
+    # Raised granite perimeter plaza curb (R = 42.2..43.0m) w/ clean open approach portals at W/E/N/S
+    for si_c in range(48):
+        a_loc = 2.0 * math.pi * (si_c + 0.5) / 48.0
+        # Leave clean open portals along Batareynaya Alley (0 & pi) and transverse Victory Park paths (+-pi/2)
+        if any(abs(math.atan2(math.sin(a_loc - pa), math.cos(a_loc - pa))) < 0.28 for pa in (0.0, math.pi, 0.5 * math.pi, -0.5 * math.pi)):
+            continue
+        aw_c = yaw_e + a_loc
+        seg_c = 2.0 * 42.5 * math.sin(math.pi / 48.0) + 0.08
+        _add_box_prim(bm, (fc_x + 42.5 * math.cos(aw_c), fc_y + 42.5 * math.sin(aw_c), z_surf + 0.18), (seg_c, 0.85, 0.24), yaw=aw_c + math.pi * 0.5, mat_index=M_GL)
+    # Short North/South transverse radial asphalt walkways leaving Fountain Plaza cleanly toward Victory Park ponds (|v|<=70m)
+    for vsgn in (-1.0, 1.0):
+        _add_box_prim(bm, to_world(560.0, vsgn * 56.0, z_surf - 0.16), (11.5, 29.0, 0.56), yaw=yaw_e, mat_index=M_PALE_ASPH)
+
+    # 28m-Diameter Warm Red-Brown Karelian Granite Circular Fountain Basin (`victory_fountain_granite`, R = 14.0m, ref_d2_03!)
+    _add_disc_prism(bm, fc_x, fc_y, 14.75, 14.65, z_surf + 0.06, z_surf + 0.34, segments=48, mat_side=M_FNT_GRAN, mat_top=M_FNT_GRAN)
+    # Hollow honed Karelian granite basin wall (R_in=13.15m .. R_out=13.98m, Z=z_surf+0.34..+1.16m) + rounded coping lip
+    n_fnt = 48
+    for i_f in range(n_fnt):
+        a0_f = 2.0 * math.pi * i_f / n_fnt
+        a1_f = 2.0 * math.pi * (i_f + 1) / n_fnt
+        am_f = 0.5 * (a0_f + a1_f)
+        seg_f = 2.0 * 13.65 * math.sin(math.pi / n_fnt) + 0.08
+        _add_box_prim(bm, (fc_x + 13.56 * math.cos(am_f), fc_y + 13.56 * math.sin(am_f), z_surf + 0.75), (seg_f, 0.84, 0.84), yaw=am_f + math.pi * 0.5, mat_index=M_FNT_GRAN)
+        _add_box_prim(bm, (fc_x + 13.62 * math.cos(am_f), fc_y + 13.62 * math.sin(am_f), z_surf + 1.22), (seg_f + 0.04, 1.08, 0.18), yaw=am_f + math.pi * 0.5, mat_index=M_FNT_GRAN)
+    # Calm mirror-reflective fountain basin pool (`victory_pond_water`, Z = z_surf + 0.96m)
+    _add_disc_prism(bm, fc_x, fc_y, 13.24, 13.24, z_surf + 0.36, z_surf + 0.96, segments=48, mat_side=M_POND_W, mat_top=M_POND_W)
+
+    # Radial Stainless-Steel Finned Central Nozzle Drum (`ref_d2_03`)
+    _add_disc_prism(bm, fc_x, fc_y, 2.25, 1.85, z_surf + 0.82, z_surf + 1.98, segments=16, mat_side=M_STEEL, mat_top=M_STEEL)
+    for fi_n in range(24):
+        an_f = 2.0 * math.pi * fi_n / 24.0
+        _add_box_prim(
+            bm,
+            (fc_x + 2.45 * math.cos(an_f), fc_y + 2.45 * math.sin(an_f), z_surf + 1.48),
+            (2.10, 0.14, 1.18), yaw=an_f, mat_index=M_STEEL,
+        )
+
+    # Airy Translucent Droplet Central Plume + Arched Perimeter Water Spray Rings (`park300_fountain_spray`, ZERO solid opaque white cones!)
+    # a) Soaring central multi-filament plume (16 staggered slim water filaments + 52 feathery translucent mist-droplet wisps reaching h=15.8m!)
+    for ji in range(16):
+        aj = 2.0 * math.pi * ji / 16.0
+        rj = 0.22 if ji < 4 else (0.72 if ji < 10 else 1.28)
+        hj = (15.6 - 0.5 * (ji % 3)) if ji < 4 else ((13.4 - 0.9 * (ji % 3)) if ji < 10 else (10.2 - 0.8 * (ji % 3)))
+        jx0, jy0 = fc_x + rj * math.cos(aj), fc_y + rj * math.sin(aj)
+        # 4-stage widening slender translucent filament jet
+        for st_j in range(4):
+            f0, f1 = st_j / 4.0, (st_j + 1) / 4.0
+            r_lo = 0.045 + 0.075 * f0
+            r_hi = 0.045 + 0.085 * f1
+            _add_strut(
+                bm,
+                (jx0 + 0.12 * f0 * math.cos(aj), jy0 + 0.12 * f0 * math.sin(aj), z_surf + 1.95 + hj * f0),
+                (jx0 + 0.18 * f1 * math.cos(aj), jy0 + 0.18 * f1 * math.sin(aj), z_surf + 1.95 + hj * f1),
+                radius=r_lo, r_top=r_hi, segments=5, mat_index=M_SPRAY,
+            )
+    # Feathery wispy sunlit mist-droplet plumes around central column (tapering into crisp airy spire tip like ref_d2_03!)
+    for mi in range(52):
+        frac_m = mi / 51.0
+        z_m = z_surf + 2.4 + frac_m * 13.6
+        r_env = 1.65 * (1.0 - 0.72 * (frac_m ** 1.25))
+        a_m = mi * 2.399963  # golden angle for organic airy spiral distribution
+        rm_pos = r_env * (0.25 + 0.70 * _det_hash(mi, 1.7, salt=481))
+        sp_m = 0.72 + 0.78 * (1.0 - 0.65 * frac_m)
+        _add_leaf_bough_spray(
+            bm, fc_x + rm_pos * math.cos(a_m), fc_y + rm_pos * math.sin(a_m), z_m,
+            span=sp_m, depth_r=sp_m * 0.75, height_r=sp_m * 1.45,
+            yaw=a_m, tilt=0.68, mat_index=M_SPRAY, seed=mi * 0.37,
+        )
+    # b) 32 Graceful Parabolic Arched Outward Spray Jets + 32 Peripheral Vertical Crown Jets + Splash Mist Ring (ref_d2_03!)
+    for ki in range(32):
+        ak = 2.0 * math.pi * ki / 32.0
+        ca_k, sa_k = math.cos(ak), math.sin(ak)
+        r_start = 3.15
+        r_end = 9.4 + 1.45 * (ki % 3) * 0.5
+        h_peak = 3.6 + 1.25 * ((ki + 1) % 3) * 0.5
+        n_arc = 7
+        for si_a in range(n_arc):
+            t0, t1 = si_a / n_arc, (si_a + 1) / n_arc
+            rr0 = r_start + (r_end - r_start) * t0
+            rr1 = r_start + (r_end - r_start) * t1
+            zz0 = z_surf + 1.02 + 4.0 * h_peak * t0 * (1.0 - t0) + 0.85 * (1.0 - t0)
+            zz1 = z_surf + 1.02 + 4.0 * h_peak * t1 * (1.0 - t1) + 0.85 * (1.0 - t1)
+            _add_strut(
+                bm,
+                (fc_x + rr0 * ca_k, fc_y + rr0 * sa_k, zz0),
+                (fc_x + rr1 * ca_k, fc_y + rr1 * sa_k, zz1),
+                radius=0.042 + 0.028 * t0, r_top=0.042 + 0.032 * t1, segments=4, mat_index=M_SPRAY,
+            )
+        # Peripheral vertical crown jet + airy mist crest at outer ring (R = 10.9m)
+        ak2 = ak + math.pi / 32.0
+        r_cr = 10.85
+        h_cr = 2.6 + 2.3 * ((ki * 5) % 4) / 3.0
+        cx_k, cy_k = fc_x + r_cr * math.cos(ak2), fc_y + r_cr * math.sin(ak2)
+        _add_strut(bm, (cx_k, cy_k, z_surf + 0.96), (cx_k, cy_k, z_surf + 0.96 + h_cr), radius=0.045, r_top=0.082, segments=4, mat_index=M_SPRAY)
+        if ki % 2 == 0:
+            _add_leaf_bough_spray(bm, cx_k, cy_k, z_surf + 0.96 + h_cr * 0.86, span=0.68, depth_r=0.58, height_r=0.95, yaw=ak2, tilt=0.55, mat_index=M_SPRAY, seed=ki * 0.41)
+            _add_leaf_bough_spray(bm, fc_x + r_end * ca_k, fc_y + r_end * sa_k, z_surf + 1.15, span=0.72, depth_r=0.65, height_r=0.38, yaw=ak, tilt=0.15, mat_index=M_SPRAY, seed=ki * 0.53)
+
+    # Blue Circular Russian Bike-Lane Signpost (4.4.1, ref_d2_03 left!) + 12 Heritage 3-Globe Lamps & 12 Park Benches around Fountain Plaza
+    sg_x, sg_y, _ = to_world(523.5, 11.2, z_surf)
+    _add_strut(bm, (sg_x, sg_y, z_surf + 0.12), (sg_x, sg_y, z_surf + 2.95), radius=0.042, segments=6, mat_index=M_STEEL)
+    # True 16-segment circular blue bike-lane disc facing West down Batareynaya Alley (ref_d2_03!)
+    r_sg_out, r_sg_in = 0.40, 0.35
+    v_f_w = [bm.verts.new((sg_x - 0.03 * ce - r_sg_out * math.cos(2.0 * math.pi * k / 16.0) * se, sg_y - 0.03 * se + r_sg_out * math.cos(2.0 * math.pi * k / 16.0) * ce, z_surf + 2.72 + r_sg_out * math.sin(2.0 * math.pi * k / 16.0))) for k in range(16)]
+    v_b_w = [bm.verts.new((sg_x + 0.03 * ce - r_sg_out * math.cos(2.0 * math.pi * k / 16.0) * se, sg_y + 0.03 * se + r_sg_out * math.cos(2.0 * math.pi * k / 16.0) * ce, z_surf + 2.72 + r_sg_out * math.sin(2.0 * math.pi * k / 16.0))) for k in range(16)]
+    v_f_b = [bm.verts.new((sg_x - 0.042 * ce - r_sg_in * math.cos(2.0 * math.pi * k / 16.0) * se, sg_y - 0.042 * se + r_sg_in * math.cos(2.0 * math.pi * k / 16.0) * ce, z_surf + 2.72 + r_sg_in * math.sin(2.0 * math.pi * k / 16.0))) for k in range(16)]
+    try:
+        bm.faces.new(v_f_w).material_index = M_LINE
+        bm.faces.new(list(reversed(v_b_w))).material_index = M_STEEL
+        bm.faces.new(v_f_b).material_index = M_SIGN_BLUE
+    except ValueError:
+        pass
+    for k in range(16):
+        kn = (k + 1) % 16
+        try:
+            bm.faces.new((v_f_w[k], v_f_w[kn], v_b_w[kn], v_b_w[k])).material_index = M_LINE
+        except ValueError:
+            pass
+    # Crisp white bicycle silhouette on the blue 4.4.1 sign face
+    _add_box_prim(bm, (sg_x - 0.052 * ce, sg_y - 0.052 * se, z_surf + 2.73), (0.015, 0.36, 0.05), yaw=yaw_e, mat_index=M_LINE)
+    for w_off in (-0.14, 0.14):
+        _add_box_prim(bm, (sg_x - 0.052 * ce - w_off * se, sg_y - 0.052 * se + w_off * ce, z_surf + 2.63), (0.015, 0.14, 0.14), yaw=yaw_e, mat_index=M_LINE)
+    for fi_l in range(16):
+        a_loc = 2.0 * math.pi * fi_l / 16.0 + math.pi / 16.0
+        if any(abs(math.atan2(math.sin(a_loc - pa), math.cos(a_loc - pa))) < 0.24 for pa in (0.0, math.pi, 0.5 * math.pi, -0.5 * math.pi)):
+            continue
+        aw_l = yaw_e + a_loc
+        _add_spb_3globe_lamp(bm, fc_x + 37.2 * math.cos(aw_l), fc_y + 37.2 * math.sin(aw_l), z_surf + 0.13, yaw=aw_l + math.pi * 0.5, pole_h=5.8, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
+        _add_spb_park_bench(bm, fc_x + 34.4 * math.cos(aw_l), fc_y + 34.4 * math.sin(aw_l), z_surf + 0.13, yaw=aw_l + math.pi * 0.5, mat_iron=M_H_IRON, mat_wood=M_WOOD)
+
+    # Lush Evergreen Blue Spruces & Mature Lindens Ringing Fountain Plaza (strictly R=47..67m & |v|<=70m, ref_d2_03!)
+    for ti_f in range(36):
+        a_loc = 2.0 * math.pi * ti_f / 36.0
+        if any(abs(math.atan2(math.sin(a_loc - pa), math.cos(a_loc - pa))) < 0.22 for pa in (0.0, math.pi, 0.5 * math.pi, -0.5 * math.pi)):
+            continue
+        r_tf = 47.5 + 16.5 * _det_hash(ti_f, 3.1, salt=491)
+        du_tf, dv_tf = r_tf * math.cos(a_loc), r_tf * math.sin(a_loc)
+        if abs(dv_tf) > 69.5:
+            continue  # Strictly stay inside our |v| <= 75m corridor!
+        tx_f, ty_f, _ = to_world(560.0 + du_tf, dv_tf, z_surf)
+        sd_f = _det_hash(tx_f, ty_f, salt=492)
+        if ti_f % 2 == 0:
+            _add_blue_spruce_tree(bm, tx_f, ty_f, z_surf + 0.06, sd_f, mat_spruce=M_PINE, mat_bark=M_BARK)
+        else:
+            _add_spb_linden_tree(bm, tx_f, ty_f, z_surf + 0.06, sd_f, mat_leaf=M_BIRCH, mat_bark=M_BARK, tall=True)
+
+    # Kirov Square Flanking Woodland Border strictly inside our |v| <= 74m corridor (u in [+252..+432m], ZERO overlap w/ ponds!)
+    for u_tr in range(252, 434, 18):
+        for vsgn in (-1.0, 1.0):
+            tx, ty, _ = to_world(float(u_tr), vsgn * 72.5, z_surf)
+            zb_t = max(z_surf, _ground_z_at(tx, ty, z_sampler))
+            sd_k = _det_hash(u_tr, vsgn * 72.5, salt=301)
+            if sd_k > 0.50:
+                _add_blue_spruce_tree(bm, tx, ty, zb_t, sd_k, mat_spruce=M_PINE, mat_bark=M_BARK)
+            else:
+                _add_spb_linden_tree(bm, tx, ty, zb_t, sd_k, mat_leaf=M_BIRCH, mat_bark=M_BARK, tall=False)
 
     # ==========================================================================
     # 2. CONCENTRIC RING DARK SMA ASPHALT BOULEVARDS (`Футбольная аллея` &
@@ -7600,13 +8307,40 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
     if len(shore_pts) < 6:
         shore_pts = [
             (1965.0, -1935.0), (1895.0, -1845.0), (1835.0, -1720.0), (1792.0, -1580.0),
-            (1796.0, -1440.0), (1838.0, -1310.0), (1908.0, -1208.0), (2005.0, -1148.0),
-            (2118.0, -1145.0), (2245.0, -1168.0), (2385.0, -1185.0), (2535.0, -1210.0),
+            (1796.0, -1440.0), (1838.0, -1310.0), (1908.0, -1228.0), (2005.0, -1220.0),
+            (2118.0, -1220.0), (2245.0, -1220.0), (2385.0, -1220.0), (2535.0, -1222.0),
             (2675.0, -1235.0),
         ]
 
-    shore_pts = _resample_polyline(shore_pts, step=18.0)
+    # Sprint 39 (Block D2) 1-to-1 Western & Northern Krestovsky Coastal Seawall Embankment (ref_d2_08, ref_d2_09!):
+    #   - Ribbed red-oxide Larsen steel sheet-piling (`krestovsky_larsen_oxide`, Z=-1.80..+0.62m) w/ vertical corrugated flutes
+    #   - 1.05m weathered precast concrete seawall parapet (`krestovsky_seawall_concrete`, Z=+0.58..+2.05m above Z=+1.00m path)
+    #     w/ beveled coping & vertical expansion-joint reveals (NO inaccurate metal pipe railing!)
+    #   - Seamless curved dark-grey asphalt coastal jogging/bike promenade (5.6m wide, Z=+1.00m) + inboard curb + green coastal lawn
+    #   - Classic St. Petersburg black cast-iron hexagonal glass-lantern coastal lampposts (`krestovsky_heritage_iron` + `krestovsky_lamp_globe`)
+    #   - Young coastal Scots pine belt (`ref_d2_08`) framing the curved western/NW embankment toward Yakhtenny Bridge & Piterland!
+    shore_pts = _resample_polyline(shore_pts, step=14.0)
     n_sh = len(shore_pts)
+    # Build smooth inward-offset polylines for seamless continuous asphalt path, concrete curb & coastal turf ribbons
+    path_pts, curb_pts, lawn_pts = [], [], []
+    for i in range(n_sh):
+        p_cur = shore_pts[i]
+        p_prev = shore_pts[max(0, i - 1)]
+        p_next = shore_pts[min(n_sh - 1, i + 1)]
+        tx_v, ty_v = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
+        tl_v = max(1e-4, math.hypot(tx_v, ty_v))
+        nx_v, ny_v = -ty_v / tl_v, tx_v / tl_v
+        if (gx - p_cur[0]) * nx_v + (gy - p_cur[1]) * ny_v < 0.0:
+            nx_v, ny_v = -nx_v, -ny_v
+        path_pts.append((p_cur[0] + nx_v * 3.50, p_cur[1] + ny_v * 3.50))
+        curb_pts.append((p_cur[0] + nx_v * 6.46, p_cur[1] + ny_v * 6.46))
+        lawn_pts.append((p_cur[0] + nx_v * 12.92, p_cur[1] + ny_v * 12.92))
+
+    # Continuous curved dark-grey coastal jogging/bike promenade (5.6m wide, half_w=2.80, Z_top=+1.00m) + inboard curb + coastal lawn strip
+    _add_extruded_strip(bm, path_pts, 2.80, z_top_fn=lambda x, y: 1.00, z_bot_fn=lambda x, y, zt: -1.10, mat_index=M_ASPH, cap_ends=True)
+    _add_extruded_strip(bm, curb_pts, 0.16, z_top_fn=lambda x, y: 1.10, z_bot_fn=lambda x, y, zt: 0.60, mat_index=M_SW_CONC, cap_ends=True)
+    _add_extruded_strip(bm, lawn_pts, 6.30, z_top_fn=lambda x, y: 1.03, z_bot_fn=lambda x, y, zt: -1.05, mat_index=M_LAWN, cap_ends=True)
+
     for i in range(n_sh - 1):
         p0, p1 = shore_pts[i], shore_pts[i + 1]
         tx, ty = p1[0] - p0[0], p1[1] - p0[1]
@@ -7614,39 +8348,48 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
         if seg_l < 1.0:
             continue
         yaw_s = math.atan2(ty, tx)
-        # Inward normal pointing toward Arena center (gx, gy)
         nx, ny = -ty / seg_l, tx / seg_l
         mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
         if (gx - mx) * nx + (gy - my) * ny < 0.0:
             nx, ny = -nx, -ny
 
-        # 1) Armored dark-granite boulder riprap skirting along waterline toe (Z=-1.5..+0.45m)
-        _add_box_prim(bm, (mx - nx * 2.4, my - ny * 2.4, -0.52), (seg_l + 0.8, 3.8, 1.95), yaw=yaw_s, mat_index=M_GD)
-        # 2) Continuous vertical concrete/sheet-pile seawall quay wall (Z=-1.8..+1.85m, ref_02b!)
-        _add_box_prim(bm, (mx, my, 0.02), (seg_l + 0.6, 2.2, 3.66), yaw=yaw_s, mat_index=M_CONC)
-        # Rhythmic vertical sheet-pile buttress ribs every 4.5m along outer water face (signature ref_02b detail!)
-        n_ribs = max(2, int(round(seg_l / 4.5)))
-        for ri in range(n_ribs):
-            tf = (ri + 0.5) / n_ribs
-            rx = p0[0] + tx * tf - nx * 1.18
-            ry = p0[1] + ty * tf - ny * 1.18
-            _add_box_prim(bm, (rx, ry, 0.02), (0.58, 0.46, 3.60), yaw=yaw_s, mat_index=M_GD)
-        # 3) Light-granite seawall coping cap slab (Z=1.85..2.06m)
-        _add_box_prim(bm, (mx + nx * 0.25, my + ny * 0.25, 1.95), (seg_l + 0.6, 2.75, 0.22), yaw=yaw_s, mat_index=M_GL)
-        # 4) Wide 14m granite waterfront embankment walkway cleanly meeting inland ground
-        _add_box_prim(bm, (mx + nx * 7.8, my + ny * 7.8, 0.92), (seg_l + 1.0, 14.0, 1.72), yaw=yaw_s, mat_index=M_GL)
-        # 5) Continuous waterfront safety railing along outer coping edge (Z=2.06..3.18m)
-        _add_strut(bm, (p0[0] - nx * 0.55, p0[1] - ny * 0.55, 3.16), (p1[0] - nx * 0.55, p1[1] - ny * 0.55, 3.16),
-                   radius=0.06, segments=5, mat_index=M_IRON)
-        _add_strut(bm, (p0[0] - nx * 0.55, p0[1] - ny * 0.55, 2.62), (p1[0] - nx * 0.55, p1[1] - ny * 0.55, 2.62),
-                   radius=0.04, segments=4, mat_index=M_IRON)
-        for pi_r in (0.0, 0.5):
-            px_r = p0[0] + tx * pi_r - nx * 0.55
-            py_r = p0[1] + ty * pi_r - ny * 0.55
-            _add_strut(bm, (px_r, py_r, 2.04), (px_r, py_r, 3.18), radius=0.055, segments=4, mat_index=M_IRON)
-        # Waterfront embankment lamp posts every ~36m
+        # 1) Ribbed Red-Oxide Larsen Steel Sheet-Piling along the waterline (`krestovsky_larsen_oxide`, Z=-1.80..+0.64m, ref_d2_08!)
+        _add_box_prim(bm, (mx - nx * 0.48, my - ny * 0.48, -0.58), (seg_l + 0.55, 1.45, 2.44), yaw=yaw_s, mat_index=M_LARSEN)
+        n_flutes = max(6, int(round(seg_l / 1.15)))
+        for fi_l in range(n_flutes):
+            tf = (fi_l + 0.5) / n_flutes
+            fx = p0[0] + tx * tf - nx * 1.24
+            fy = p0[1] + ty * tf - ny * 1.24
+            _add_box_prim(bm, (fx, fy, -0.58), (0.48, 0.24, 2.40), yaw=yaw_s, mat_index=M_LARSEN)
+
+        # 2) 1.05m Weathered Precast Concrete Seawall Parapet (`krestovsky_seawall_concrete`, Z=+0.58..+2.05m above Z=+1.00m path, ref_d2_08/09!)
+        _add_box_prim(bm, (mx + nx * 0.14, my + ny * 0.14, 1.31), (seg_l + 0.45, 1.12, 1.48), yaw=yaw_s, mat_index=M_SW_CONC)
+        # Beveled precast coping cap (Z=2.02..2.10m) & rhythmic dark precast expansion-joint notches every ~3.6m
+        _add_box_prim(bm, (mx + nx * 0.14, my + ny * 0.14, 2.06), (seg_l + 0.45, 1.02, 0.09), yaw=yaw_s, mat_index=M_SW_CONC)
+        n_jts = max(2, int(round(seg_l / 3.6)))
+        for ji_s in range(n_jts):
+            tf_j = (ji_s + 0.5) / n_jts
+            jx_s = p0[0] + tx * tf_j
+            jy_s = p0[1] + ty * tf_j
+            _add_box_prim(bm, (jx_s + nx * 0.14, jy_s + ny * 0.14, 1.34), (0.06, 1.16, 1.44), yaw=yaw_s, mat_index=M_GD)
+
+        # 3) Classic St. Petersburg Cast-Iron Hexagonal Glass-Lantern Coastal Lampposts (`ref_d2_09`!) every ~22m on coastal lawn edge
         if i % 2 == 0:
-            _add_lamp_unit(bm, mx + nx * 2.2, my + ny * 2.2, 1.78, pole_h=5.2, bulb_r=0.28, mat_pole=M_IRON, mat_bulb=M_LAMP)
+            _add_spb_hex_lantern_lamp(bm, mx + nx * 7.6, my + ny * 7.6, 1.02, pole_h=4.6, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
+
+        # 4) Young Coastal Scots Pine Belt (`ref_d2_08`) framing western & NW seawall (keeping NE Yakhtenny Bridge sightline open like ref_d2_09!)
+        if mx < 2115.0:
+            sd_p = _det_hash(mx, my, salt=511 + i)
+            _add_organic_foliage_cluster(
+                bm, mx + nx * (11.2 + 2.4 * sd_p), my + ny * (11.2 + 2.4 * sd_p), 1.02,
+                sd_p, mode="pine", mat_pine=M_PINE, mat_birch=M_BIRCH, mat_bark=M_BARK,
+            )
+            if i % 2 == 1:
+                sd_p2 = _det_hash(mx + 3.1, my - 2.7, salt=521 + i)
+                _add_organic_foliage_cluster(
+                    bm, mx + nx * (15.0 + 2.2 * sd_p2), my + ny * (15.0 + 2.2 * sd_p2), 1.00,
+                    sd_p2, mode="pine", mat_pine=M_PINE, mat_birch=M_BIRCH, mat_bark=M_BARK,
+                )
 
     obj = _finalize_bmesh_obj(
         bm, "Mesh_SPB_Krestovsky_Ground_Surfacing", "SPB_Krestovsky_Ground_Surfacing",
@@ -7655,6 +8398,9 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
             mat_gran_lt, mat_gran_dk, mat_asphalt, mat_lawn, mat_hedge,
             mat_concrete, mat_line, mat_iron, mat_lamp, mat_bronze,
             mat_pine, mat_birch, mat_bark, mat_kirov_bronze, mat_kirov_granite,
+            mat_fnt_gran, mat_pond_w, mat_larsen, mat_sw_conc, mat_h_iron,
+            mat_l_globe, mat_spray, mat_pale_asph, mat_wood, mat_sign_blue,
+            mat_steel, mat_white_stone,
         ],
         stage=1,
     )

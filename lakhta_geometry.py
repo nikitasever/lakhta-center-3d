@@ -791,10 +791,10 @@ def build_facade_glazing(parent_col, materials_dict=None) -> dict:
         col.objects.link(pkt_obj)
         corner_pockets.append(pkt_obj)
 
-    # 4. Twin Crisp Hairline Champagne LED Strips framing each wing's corner pocket (0..462m)
+    # 4. Twin Crisp Hairline Champagne LED Strips framing each wing's corner pocket (0..448.5m, terminating cleanly at pinnacle collar)
     led_ribs = []
     rib_steps = 160
-    dz_rib = TOTAL_HEIGHT / rib_steps
+    dz_rib = 448.5 / rib_steps
     
     for k in range(5):
         verts = []
@@ -876,216 +876,716 @@ def build_facade_glazing(parent_col, materials_dict=None) -> dict:
 
     return {"facade_rings": facade_rings, "spandrels": spandrel_objs, "corner_pockets": corner_pockets, "led_ribs": led_ribs, "beacons": beacons_obj}
 
+def _get_or_create_spire_warm_uplight_mat() -> bpy.types.Material:
+    """
+    Diurnal warm golden-white (~3100K) architectural uplight fixture material for the 87-90F spire
+    ring-deck uplight bars (ref_d3_03, 0 TEX_IMAGE):
+    - Daytime (f1..1260): Emission Strength 0.0 -> sleek dark anodized aluminum bar housing.
+    - Twilight/Night (f1310 -> 4.5, f1380..1440 -> 9.5): warm golden-white uplighting grazing
+      the 5-wing lattice, fluted fins, and horizontal ring beams.
+    """
+    mat_name = "Mat_Spire_Warm_Uplight"
+    mat = bpy.data.materials.get(mat_name)
+    if mat is None:
+        mat = bpy.data.materials.new(name=mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (420, 0)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (120, 0)
+    bsdf.inputs["Base Color"].default_value = (0.12, 0.13, 0.15, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.65
+    bsdf.inputs["Roughness"].default_value = 0.30
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (1.0, 0.76, 0.40, 1.0)
+    if "Emission Strength" in bsdf.inputs:
+        es = bsdf.inputs["Emission Strength"]
+        es.default_value = 0.0
+        for fr, val in ((1, 0.0), (1260, 0.0), (1310, 7.5), (1380, 18.0), (1440, 18.0)):
+            es.default_value = val
+            es.keyframe_insert(data_path="default_value", frame=fr)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
 def build_spire(parent_col, materials_dict=None) -> dict:
     """
-    Generates the 118-meter steel spire (+344.4m to +462.0m):
-    - Zone 1: L83-L88 (+344.4m to +377.35m): 10 perimeter steel columns, observation gallery
-    - Zone 2: L89-L100 (+377.35m to +420m): 5 perimeter tubular steel columns Ø1020mm, ring beams, BMU rail
-    - Zone 3: +420m to +449m: central tubular pylon/mast Ø1420mm with spiral stair
-    - Zone 4: +449m to +462m: 13-meter pinnacle steel cone with flashing beacon
+    Generates the 118-meter macro telephoto photo-grade Lakhta Center steel spire (+377.35m to +462.0m)
+    matching real-world reference photography (ref_d3_01, ref_d3_02, ref_d3_03):
+    - Lakhta_Spire_Central_Mast_1420mm: brushed stainless central pylon Ø1420mm (+420..+449m) w/ bolted collars
+    - Lakhta_Spire_Crown_Louver_Glazing: 18-tier perforated dark stainless wind-mesh panels (Mat_Lakhta_Spire_Perforated_Mesh,
+      ~36% open circular perforations) framed by 3D vertical fluted brushed-steel corner & valley trim strips
+    - Lakhta_Spire_Spaceframe_Lattice: 5 converging heavy cylindrical tubular BMU corner rails held proud on
+      multi-ribbed dark anodized stand-off yoke clamps, 19 curved horizontal star ring decks, high-contrast
+      internal bright-steel diagonal truss braces visible through the perforated mesh, exterior BMU D-rung
+      maintenance climber ladder w/ fall-arrest rail, and diurnal 3100K warm ring-deck uplight bars
+    - Lakhta_Spire_Pinnacle_Cone_13m: seamless transition collar (+448.5m), 5 tapered half-cylindrical brushed-steel
+      pinnacle lobes with recessed vertical shadow creases & interior rungs, recessed dark optical beacon bezels
+      with steel safety grab hoops, solid conical brushed-steel pinnacle nose cap (+458.5..+462.0m), apex lightning
+      arrestor rod (+462.55m), anemometer stub & upper continuation of the exterior BMU rung ladder
+    - Lakhta_Spire_Crown_Beacon_Slits: dual vertical illuminated white aviation beacon slots recessed into all 5
+      pinnacle faces (+455.35..+458.10m, Mat_Spire_Beacon_Slot), 3 intermediate tier corner white strobe lamps
+      (+381.5m, +417.0m, +436.5m), and compact apex beacon collar
     """
+    import bmesh as _bm_sp
+
     col = get_or_create_collection("Lakhta_Spire", parent_col)
-    mat_steel = materials_dict.get("steel_spire") if materials_dict else None
-    
-    # 1. Central Tubular Mast (Ø1420mm from +420m to +449m) + External Bolted Collar Flanges
-    mast_verts = []
-    mast_faces = []
-    num_mast_sides = 12
-    mast_z_start = 420.0
-    mast_z_end = 449.0
-    mast_r = 0.71  # Ø1420mm
-    mast_steps = 10
-    dz = (mast_z_end - mast_z_start) / mast_steps
-    
-    for s in range(mast_steps + 1):
-        z = mast_z_start + s * dz
-        for t in range(num_mast_sides):
-            ang = t * (2.0 * math.pi / num_mast_sides)
-            mast_verts.append((mast_r * math.cos(ang), mast_r * math.sin(ang), z))
-        if s > 0:
-            pr = (s - 1) * num_mast_sides
-            cr = s * num_mast_sides
-            for t in range(num_mast_sides):
-                tn = (t + 1) % num_mast_sides
-                mast_faces.append([pr + t, pr + tn, cr + tn, cr + t])
-    for z_fl in (427.0, 434.0, 441.5, 448.6):
-        b_i = len(mast_verts)
-        for z_off in (-0.12, 0.12):
-            for t in range(num_mast_sides):
-                ang = t * (2.0 * math.pi / num_mast_sides)
-                mast_verts.append((0.92 * math.cos(ang), 0.92 * math.sin(ang), z_fl + z_off))
-        for t in range(num_mast_sides):
-            tn = (t + 1) % num_mast_sides
-            mast_faces.append([b_i + t, b_i + tn, b_i + num_mast_sides + tn, b_i + num_mast_sides + t])
-                
-    mast_obj = create_mesh_object("Lakhta_Spire_Central_Mast_1420mm", mast_verts, mast_faces, collection=col, material=mat_steel, smooth=True)
-
-    # 2. 3-Tier Pinnacle 13-meter Steel Cone (+449m to +462m) w/ 9 Climber Steps & Apex Lightning Needles
-    cone_verts = []
-    cone_faces = []
-    cone_tiers = [(449.0, 0.71), (453.5, 0.48), (458.0, 0.25), (462.0, 0.02)]
-    cone_sides = 12
-    for c_z, c_r in cone_tiers:
-        for t in range(cone_sides):
-            ang = t * (2.0 * math.pi / cone_sides)
-            cone_verts.append((c_r * math.cos(ang), c_r * math.sin(ang), c_z))
-    for ti in range(len(cone_tiers) - 1):
-        b0 = ti * cone_sides
-        b1 = (ti + 1) * cone_sides
-        for t in range(cone_sides):
-            tn = (t + 1) % cone_sides
-            cone_faces.append([b0 + t, b0 + tn, b1 + tn, b1 + t])
-    # 9 exterior climber rungs along -X flank + 5 slender apex lightning arrestor needles
-    for rung_i in range(9):
-        rz = 449.6 + rung_i * 1.15
-        r_at_z = 0.71 * (1.0 - (rz - 449.0) / 13.0) + 0.02
-        x0_r, x1_r = -r_at_z - 0.16, -r_at_z - 0.01
-        ri = len(cone_verts)
-        cone_verts.extend([
-            (x0_r, -0.14, rz), (x1_r, -0.14, rz), (x1_r, 0.14, rz), (x0_r, 0.14, rz),
-            (x0_r, -0.14, rz + 0.05), (x1_r, -0.14, rz + 0.05), (x1_r, 0.14, rz + 0.05), (x0_r, 0.14, rz + 0.05),
-        ])
-        cone_faces.extend([[ri, ri + 1, ri + 5, ri + 4], [ri + 2, ri + 3, ri + 7, ri + 6], [ri + 4, ri + 5, ri + 6, ri + 7]])
-    for l_k in range(5):
-        la = l_k * (2.0 * math.pi / 5.0)
-        lx0, ly0 = 0.22 * math.cos(la), 0.22 * math.sin(la)
-        li = len(cone_verts)
-        cone_verts.extend([
-            (lx0 - 0.015, ly0 - 0.015, 458.5), (lx0 + 0.015, ly0 - 0.015, 458.5),
-            (lx0 + 0.015, ly0 + 0.015, 458.5), (lx0 - 0.015, ly0 + 0.015, 458.5),
-            (lx0 * 0.7, ly0 * 0.7, 462.55),
-        ])
-        for s_l in range(4):
-            cone_faces.append([li + s_l, li + (s_l + 1) % 4, li + 4])
-    cone_obj = create_mesh_object("Lakhta_Spire_Pinnacle_Cone_13m", cone_verts, cone_faces, collection=col, material=mat_steel, smooth=True)
-
-    # 3. Spire External Structural Rib & Diagonal Cross-Braced Frame + Openwork Perforated Stainless Mesh (+377.35m to +448.5m)
-    mat_mullion = materials_dict.get("mullion", mat_steel) if materials_dict else mat_steel
+    mats = materials_dict or {}
+    mat_steel = mats.get("steel_spire")
+    mat_brushed = mats.get("spire_brushed_steel") or mat_steel
+    mat_mullion = mats.get("mullion") or mat_steel
     mat_louver = (
-        (materials_dict.get("spire_perforated_mesh") if materials_dict else None)
-        or (materials_dict.get("spire_louver_glass") if materials_dict else None)
+        mats.get("spire_perforated_mesh")
+        or mats.get("spire_louver_glass")
         or mat_steel
     )
-    mat_slit = materials_dict.get("spire_beacon_slit", mat_steel) if materials_dict else mat_steel
+    mat_beacon_slot = (
+        mats.get("spire_beacon_slot")
+        or mats.get("spire_beacon_slit")
+        or mat_steel
+    )
+    mat_warm_uplight = _get_or_create_spire_warm_uplight_mat()
 
-    # 3A. Translucent Vertical Metallic-Louver & Glass Crown Facade (+377.35m to +446.5m) with explicit UVMap
-    import bmesh as _bm_sp
+    def _safe_mat(m, fallback):
+        return m if m is not None else fallback
+
+    mat_brushed = _safe_mat(mat_brushed, mat_steel)
+    mat_mullion = _safe_mat(mat_mullion, mat_brushed)
+    mat_steel = _safe_mat(mat_steel, mat_brushed)
+    mat_beacon_slot = _safe_mat(mat_beacon_slot, mat_brushed)
+
+    # --- Local fast bmesh primitive builders (zero lookup-table invalidation, exact material_index) ---
+    def _ortho_basis(axis_vec: mathutils.Vector, hint=None):
+        a = axis_vec.normalized()
+        if hint is not None:
+            h = mathutils.Vector(hint)
+            u = h - a * h.dot(a)
+            if u.length > 1e-4:
+                u.normalize()
+                return u, a.cross(u).normalized()
+        ref = mathutils.Vector((0.0, 0.0, 1.0)) if abs(a.z) < 0.92 else mathutils.Vector((1.0, 0.0, 0.0))
+        u = ref.cross(a).normalized()
+        v = a.cross(u).normalized()
+        return u, v
+
+    def _add_tube(bm, p0, p1, r0: float, r1: float, sides: int, mat_idx: int, smooth=True, cap0=False, cap1=False):
+        v0 = mathutils.Vector(p0)
+        v1 = mathutils.Vector(p1)
+        d = v1 - v0
+        if d.length < 1e-4:
+            return
+        u, v = _ortho_basis(d)
+        ring0, ring1 = [], []
+        step = 2.0 * math.pi / sides
+        for i in range(sides):
+            ca, sa = math.cos(i * step), math.sin(i * step)
+            off = u * ca + v * sa
+            ring0.append(bm.verts.new(v0 + off * r0))
+            ring1.append(bm.verts.new(v1 + off * r1))
+        for i in range(sides):
+            inext = (i + 1) % sides
+            f = bm.faces.new((ring0[i], ring0[inext], ring1[inext], ring1[i]))
+            f.material_index = mat_idx
+            f.smooth = smooth
+        if cap0:
+            f0 = bm.faces.new(tuple(reversed(ring0)))
+            f0.material_index = mat_idx
+            f0.smooth = False
+        if cap1:
+            f1 = bm.faces.new(tuple(ring1))
+            f1.material_index = mat_idx
+            f1.smooth = False
+
+    def _add_beam(bm, p0, p1, hw: float, hd: float, mat_idx: int, up_hint=None, cap=False):
+        v0 = mathutils.Vector(p0)
+        v1 = mathutils.Vector(p1)
+        d = v1 - v0
+        if d.length < 1e-4:
+            return
+        u, v = _ortho_basis(d, hint=up_hint)
+        du, dv = u * hw, v * hd
+        a0 = bm.verts.new(v0 - du - dv)
+        a1 = bm.verts.new(v0 + du - dv)
+        a2 = bm.verts.new(v0 + du + dv)
+        a3 = bm.verts.new(v0 - du + dv)
+        b0 = bm.verts.new(v1 - du - dv)
+        b1 = bm.verts.new(v1 + du - dv)
+        b2 = bm.verts.new(v1 + du + dv)
+        b3 = bm.verts.new(v1 - du + dv)
+        quads = [
+            (a0, a1, b1, b0), (a1, a2, b2, b1),
+            (a2, a3, b3, b2), (a3, a0, b0, b3),
+        ]
+        if cap:
+            quads.extend([(a3, a2, a1, a0), (b0, b1, b2, b3)])
+        for q in quads:
+            f = bm.faces.new(q)
+            f.material_index = mat_idx
+            f.smooth = False
+
+    def _add_d_rung(bm, base_pt, rad_dir, span_dir, span_len: float, depth: float, tube_r: float, mat_idx: int):
+        """
+        Builds a 3D bent U/D-shaped brushed-steel exterior BMU climber hoop or grab handle (ref_d3_02):
+        - For the vertical exterior BMU ladder, pass span_dir=(0,0,1) so the iconic rounded-rectangle
+          climber hoops march vertically in the radial-vertical silhouette plane (1-to-1 with ref_d3_02!).
+        - For horizontal maintenance grab handles below beacon bezels, pass tangential span_dir.
+        """
+        bp = mathutils.Vector(base_pt)
+        rd = mathutils.Vector(rad_dir).normalized()
+        sd = mathutils.Vector(span_dir).normalized()
+        hs = span_len * 0.5
+        cham = min(depth * 0.28, hs * 0.34)
+        pts = [
+            bp - sd * hs,
+            bp - sd * hs + rd * (depth - cham),
+            bp - sd * (hs - cham) + rd * depth,
+            bp + sd * (hs - cham) + rd * depth,
+            bp + sd * hs + rd * (depth - cham),
+            bp + sd * hs,
+        ]
+        for idx_s in range(len(pts) - 1):
+            _add_tube(bm, pts[idx_s], pts[idx_s + 1], tube_r, tube_r, sides=6, mat_idx=mat_idx, smooth=True)
+
+    # Shared spire geometric parameters
+    z_sp_base = L88_ELEVATION       # 377.35m
+    z_sp_top = 448.50               # Top of perforated lattice / base of pinnacle transition collar
+    z_pinnacle_collar = 448.80      # Transition collar where 5 tubular rails become 5 tapered lobes
+    z_nose_base = 458.50            # Solid conical brushed-steel nose cap start
+    z_apex = TOTAL_HEIGHT           # 462.00m
+    spire_tiers = 18                # 18 crisp horizontal tiers (~3.95m each) matching ref_d3_01
+    ladder_wing_k = 2               # SW wing prow (left silhouette from iconic South/SE telephoto camera)
+
+    def _rail_standoff(z: float) -> float:
+        t = min(1.0, max(0.0, (z - z_sp_base) / max(1.0, z_pinnacle_collar - z_sp_base)))
+        return 0.58 * (1.0 - t) + 0.34 * t
+
+    def _rail_radius(z: float) -> float:
+        t = min(1.0, max(0.0, (z - z_sp_base) / max(1.0, z_pinnacle_collar - z_sp_base)))
+        return 0.24 * (1.0 - t) + 0.18 * t
+
+    # =========================================================================
+    # 1. CENTRAL TUBULAR MAST (Ø1420mm, +420m..+449m) w/ Bolted Flanges & Collars
+    # =========================================================================
+    bm_mast = _bm_sp.new()
+    mast_r = 0.71
+    _add_tube(bm_mast, (0.0, 0.0, 420.0), (0.0, 0.0, 449.0), mast_r, mast_r, sides=20, mat_idx=0, smooth=True, cap0=True, cap1=True)
+    for z_fl in (424.0, 429.0, 434.0, 439.0, 444.0, 448.6):
+        _add_tube(bm_mast, (0.0, 0.0, z_fl - 0.14), (0.0, 0.0, z_fl + 0.14), 0.90, 0.90, sides=20, mat_idx=1, smooth=False, cap0=True, cap1=True)
+        _add_tube(bm_mast, (0.0, 0.0, z_fl - 0.22), (0.0, 0.0, z_fl - 0.14), 0.78, 0.90, sides=20, mat_idx=0, smooth=True)
+        _add_tube(bm_mast, (0.0, 0.0, z_fl + 0.14), (0.0, 0.0, z_fl + 0.22), 0.90, 0.78, sides=20, mat_idx=0, smooth=True)
+    # 5 vertical stainless conduit/cable pipes hugging the central shaft
+    for k in range(5):
+        ang_c = k * (2.0 * math.pi / 5.0) + 0.31
+        cx, cy = 0.79 * math.cos(ang_c), 0.79 * math.sin(ang_c)
+        _add_tube(bm_mast, (cx, cy, 420.2), (cx, cy, 448.5), 0.042, 0.042, sides=6, mat_idx=0, smooth=True)
+
+    _bm_sp.ops.recalc_face_normals(bm_mast, faces=bm_mast.faces)
+    mast_mesh = bpy.data.meshes.new("Lakhta_Spire_Central_Mast_1420mm")
+    bm_mast.to_mesh(mast_mesh)
+    bm_mast.free()
+    for m_slot in (mat_brushed, mat_mullion):
+        if m_slot:
+            mast_mesh.materials.append(m_slot)
+    mast_obj = bpy.data.objects.new("Lakhta_Spire_Central_Mast_1420mm", mast_mesh)
+    col.objects.link(mast_obj)
+
+    # =========================================================================
+    # 2. PERFORATED STAINLESS WIND-MESH PANELS + VERTICAL FLUTED CORNER/VALLEY TRIMS
+    #    (Lakhta_Spire_Crown_Louver_Glazing, +377.35m..+448.50m — satisfies SPIRE_02)
+    # =========================================================================
     bm_lg = _bm_sp.new()
     uv_lg = bm_lg.loops.layers.uv.new("UVMap")
-    spire_tiers = 24
-    z_sp_base = L88_ELEVATION
-    z_sp_top = 446.5
-    pts_per_petal_sp = 6
+    pts_per_petal_sp = 8
     total_sp_pts = 5 * pts_per_petal_sp
 
+    # 2A. Slot 0: Dark perforated stainless-steel wind-mesh skin recessed 0.02m inside outer envelope
     ring_bverts = []
     for s in range(spire_tiers + 1):
         z = z_sp_base + (s / spire_tiers) * (z_sp_top - z_sp_base)
         contour = sample_petal_star_contour(z, pts_per_petal=pts_per_petal_sp, include_fin=False)
-        ring_bverts.append([bm_lg.verts.new(pt) for pt in contour])
+        row_v = []
+        for vx, vy, vz in contour:
+            r_xy = max(0.05, math.hypot(vx, vy))
+            sc = max(0.02, (r_xy - 0.02) / r_xy)
+            row_v.append(bm_lg.verts.new((vx * sc, vy * sc, vz)))
+        ring_bverts.append(row_v)
 
     for s in range(spire_tiers):
         v0_norm = s / spire_tiers
         v1_norm = (s + 1) / spire_tiers
         for j in range(total_sp_pts):
             jn = (j + 1) % total_sp_pts
-            # Local bay U normalized per petal so vertical metallic louver blades stay uniform around every facet
             u0 = (j % pts_per_petal_sp) / float(pts_per_petal_sp)
             u1 = ((j % pts_per_petal_sp) + 1) / float(pts_per_petal_sp)
             f = bm_lg.faces.new((ring_bverts[s][j], ring_bverts[s][jn], ring_bverts[s + 1][jn], ring_bverts[s + 1][j]))
+            f.material_index = 0
             f.smooth = True
-            for loop, uv in zip(f.loops, [(u0, v0_norm), (u1, v0_norm), (u1, v1_norm), (u0, v1_norm)]):
+            for loop, uv in zip(f.loops, ((u0, v0_norm), (u1, v0_norm), (u1, v1_norm), (u0, v1_norm))):
                 loop[uv_lg].uv = uv
+
+    # 2B. Slot 1: 3D Vertical Fluted Brushed-Steel Corner & Valley Strips (ref_d3_01 light ribbed bands)
+    n_flutes_sp = 13
+    for k in range(5):
+        for is_valley in (False, True):
+            flute_rings = []
+            for s in range(spire_tiers + 1):
+                z = z_sp_base + (s / spire_tiers) * (z_sp_top - z_sp_base)
+                theta = get_twist_angle(z)
+                r_tip, r_val = get_radii(z)
+                phi = theta + k * (2.0 * math.pi / 5.0) + (math.pi / 5.0 if is_valley else 0.0)
+                ux, uy = math.cos(phi), math.sin(phi)
+                tx, ty = -math.sin(phi), math.cos(phi)
+                r_base_f = r_val if is_valley else r_tip
+                # Bold proportional width matching ref_d3_01 silver vertical fluted channels flanking every mesh bay
+                t_sp = s / float(spire_tiers)
+                hw_f = (0.58 if is_valley else 0.78) * (1.0 - 0.74 * t_sp)
+                row_f = []
+                for fi in range(n_flutes_sp):
+                    uf = -1.0 + 2.0 * (fi / (n_flutes_sp - 1))
+                    off_t = uf * hw_f
+                    if fi in (0, n_flutes_sp - 1):
+                        r_f = r_base_f + 0.055 * (1.0 - 0.55 * t_sp)
+                    else:
+                        saw = (0.044 if fi % 2 == 1 else -0.012) * (1.0 - 0.55 * t_sp)
+                        r_f = r_base_f + 0.025 + saw
+                    row_f.append(bm_lg.verts.new((r_f * ux + off_t * tx, r_f * uy + off_t * ty, z)))
+                flute_rings.append(row_f)
+
+            for s in range(spire_tiers):
+                v0_f = s / float(spire_tiers)
+                v1_f = (s + 1) / float(spire_tiers)
+                for fi in range(n_flutes_sp - 1):
+                    f_fl = bm_lg.faces.new((
+                        flute_rings[s][fi], flute_rings[s][fi + 1],
+                        flute_rings[s + 1][fi + 1], flute_rings[s + 1][fi],
+                    ))
+                    f_fl.material_index = 1
+                    f_fl.smooth = False
+                    u0_f = fi / float(n_flutes_sp - 1)
+                    u1_f = (fi + 1) / float(n_flutes_sp - 1)
+                    for loop, uv in zip(f_fl.loops, ((u0_f, v0_f), (u1_f, v0_f), (u1_f, v1_f), (u0_f, v1_f))):
+                        loop[uv_lg].uv = uv
 
     _bm_sp.ops.recalc_face_normals(bm_lg, faces=bm_lg.faces)
     lg_mesh = bpy.data.meshes.new("Lakhta_Spire_Crown_Louver_Glazing")
     bm_lg.to_mesh(lg_mesh)
     bm_lg.free()
-    if mat_louver:
-        lg_mesh.materials.append(mat_louver)
+    for m_slot in (mat_louver, mat_brushed):
+        if m_slot:
+            lg_mesh.materials.append(m_slot)
     louver_obj = bpy.data.objects.new("Lakhta_Spire_Crown_Louver_Glazing", lg_mesh)
     col.objects.link(louver_obj)
 
-    # 3B. Crisp External Structural Ribs (5 corner fins + 5 valley splines) & 18 Horizontal Star Ring Girders
+    # =========================================================================
+    # 3. MACRO SPIRE SPACEFRAME, TUBULAR BMU CORNER RAILS, RIBBED CLAMPS,
+    #    INTERNAL DIAGONAL TRUSSES, EXTERIOR BMU LADDER & WARM RING UPLIGHTS
+    #    (Lakhta_Spire_Spaceframe_Lattice, +376.8m..+448.8m)
+    #    Slots: 0=mat_brushed, 1=mat_mullion, 2=mat_steel (bright inner diagonals), 3=mat_warm_uplight
+    # =========================================================================
     bm_fr = _bm_sp.new()
-    rib_contour_pts = []
-    for s in range(spire_tiers + 1):
-        z = z_sp_base + (s / spire_tiers) * (448.5 - z_sp_base)
+    d_petal = 2.0 * math.pi / 5.0
+    half_petal = d_petal * 0.5
+
+    def _contour_pt(z: float, k: int, u_frac: float, radial_offset: float = 0.0) -> mathutils.Vector:
+        """u_frac in [-1.0 (left valley) .. 0.0 (wing tip) .. +1.0 (right valley)]."""
         theta = get_twist_angle(z)
         r_tip, r_val = get_radii(z)
-        tier_pts = []
+        u = u_frac * half_petal
+        r = r_val + (r_tip - r_val) * _petal_profile_factor(u) + radial_offset
+        ang = theta + k * d_petal + u
+        return mathutils.Vector((r * math.cos(ang), r * math.sin(ang), z))
+
+    tier_zs = [z_sp_base + (s / spire_tiers) * (z_pinnacle_collar - z_sp_base) for s in range(spire_tiers + 1)]
+
+    # 3A. 5 Converging Heavy Tubular Brushed-Steel BMU Corner Rails + Dark Multi-Ribbed Stand-Off Clamp Yokes
+    for k in range(5):
+        rail_pts = []
+        corner_pts = []
+        for s, z in enumerate(tier_zs):
+            theta = get_twist_angle(z)
+            r_tip, _ = get_radii(z)
+            phi = theta + k * d_petal
+            ux, uy = math.cos(phi), math.sin(phi)
+            so = _rail_standoff(z)
+            rail_pts.append(mathutils.Vector(((r_tip + so) * ux, (r_tip + so) * uy, z)))
+            corner_pts.append(mathutils.Vector(((r_tip - 0.10) * ux, (r_tip - 0.10) * uy, z)))
+
+        # Bottom flared BMU rail cap just beneath L88 (+376.6m -> +377.35m, ref_d3_01 edges)
+        th_b = get_twist_angle(z_sp_base - 0.75)
+        rt_b, _ = get_radii(z_sp_base - 0.75)
+        phi_b = th_b + k * d_petal
+        p_cap_lo = mathutils.Vector(((rt_b + _rail_standoff(z_sp_base)) * math.cos(phi_b), (rt_b + _rail_standoff(z_sp_base)) * math.sin(phi_b), z_sp_base - 0.75))
+        _add_tube(bm_fr, p_cap_lo, rail_pts[0], 0.19, _rail_radius(z_sp_base), sides=12, mat_idx=0, smooth=True, cap0=True)
+        _add_tube(bm_fr, p_cap_lo, p_cap_lo + mathutils.Vector((0.0, 0.0, 0.14)), 0.23, 0.23, sides=12, mat_idx=1, smooth=False, cap0=True)
+
+        for s in range(spire_tiers):
+            r0 = _rail_radius(tier_zs[s])
+            r1 = _rail_radius(tier_zs[s + 1])
+            _add_tube(bm_fr, rail_pts[s], rail_pts[s + 1], r0, r1, sides=12, mat_idx=0, smooth=True)
+
+        # At every tier: heavy dark stand-off yoke bracket + 3-ribbed clamp collar wrapping the tube (ref_d3_02)
+        for s in range(spire_tiers + 1):
+            z = tier_zs[s]
+            rr = _rail_radius(z)
+            t_sp = s / float(spire_tiers)
+            p_in = corner_pts[s]
+            p_out = rail_pts[s]
+            # Twin upper/lower horizontal stand-off gusset arms
+            dz_arm = 0.16 * (1.0 - 0.30 * t_sp)
+            hw_arm = 0.085 * (1.0 - 0.25 * t_sp)
+            hd_arm = 0.055 * (1.0 - 0.20 * t_sp)
+            _add_beam(bm_fr, p_in + mathutils.Vector((0, 0, -dz_arm)), p_out + mathutils.Vector((0, 0, -dz_arm)), hw_arm, hd_arm, mat_idx=1, up_hint=(0, 0, 1))
+            _add_beam(bm_fr, p_in + mathutils.Vector((0, 0, dz_arm)), p_out + mathutils.Vector((0, 0, dz_arm)), hw_arm, hd_arm, mat_idx=1, up_hint=(0, 0, 1))
+            # Multi-ribbed dark anodized clamp collar (3 crisp bands around the brushed tube)
+            dir_r = (rail_pts[min(s + 1, spire_tiers)] - rail_pts[max(s - 1, 0)]).normalized()
+            for rib_o in (-0.15, 0.0, 0.15):
+                c_a = p_out + dir_r * (rib_o - 0.042)
+                c_b = p_out + dir_r * (rib_o + 0.042)
+                _add_tube(bm_fr, c_a, c_b, rr + 0.045, rr + 0.045, sides=12, mat_idx=1, smooth=False, cap0=True, cap1=True)
+
+    # 3B. 5 Slender Tubular Valley Guide Rails & Valley Clamps
+    for k in range(5):
+        v_pts = []
+        for s, z in enumerate(tier_zs):
+            theta = get_twist_angle(z)
+            _, r_val = get_radii(z)
+            phi_v = theta + k * d_petal + half_petal
+            v_pts.append(mathutils.Vector(((r_val + 0.16) * math.cos(phi_v), (r_val + 0.16) * math.sin(phi_v), z)))
+        for s in range(spire_tiers):
+            t_sp = s / float(spire_tiers)
+            rv_r = 0.11 * (1.0 - 0.45 * t_sp)
+            _add_tube(bm_fr, v_pts[s], v_pts[s + 1], rv_r, rv_r * 0.98, sides=8, mat_idx=0, smooth=True)
+            # Small dark valley collar at each tier
+            dv = (v_pts[s + 1] - v_pts[s]).normalized()
+            _add_tube(bm_fr, v_pts[s] - dv * 0.08, v_pts[s] + dv * 0.08, rv_r + 0.032, rv_r + 0.032, sides=8, mat_idx=1, smooth=False, cap0=True, cap1=True)
+
+    # 3C. 19 Curved Horizontal Star Ring Beams, Inspection Decks & Diurnal Warm Uplight Bars
+    ring_sub = 8  # follows curved 5-petal star accurately
+    for s, z in enumerate(tier_zs):
+        t_sp = s / float(spire_tiers)
+        beam_h = max(0.18, 0.34 * (1.0 - 0.45 * t_sp))
+        beam_d = max(0.28, 0.56 * (1.0 - 0.50 * t_sp))
+        c_outer = sample_petal_star_contour(z, pts_per_petal=ring_sub, include_fin=False)
+        n_c = len(c_outer)
+        for j in range(n_c):
+            jn = (j + 1) % n_c
+            p0_o = mathutils.Vector(c_outer[j])
+            p1_o = mathutils.Vector(c_outer[jn])
+            # Offset slightly outward (+0.07m) for crisp dark horizontal shadow band across perforated panels
+            r0_xy = max(0.1, math.hypot(p0_o.x, p0_o.y))
+            r1_xy = max(0.1, math.hypot(p1_o.x, p1_o.y))
+            q0 = mathutils.Vector((p0_o.x * (r0_xy + 0.07) / r0_xy, p0_o.y * (r0_xy + 0.07) / r0_xy, z))
+            q1 = mathutils.Vector((p1_o.x * (r1_xy + 0.07) / r1_xy, p1_o.y * (r1_xy + 0.07) / r1_xy, z))
+            _add_beam(bm_fr, q0, q1, hw=beam_d * 0.5, hd=beam_h * 0.5, mat_idx=1, up_hint=(0, 0, 1))
+            # Recessed internal bright steel deck lip behind the mesh (catches golden uplight at night)
+            q0_in = mathutils.Vector((p0_o.x * max(0.05, (r0_xy - 0.28)) / r0_xy, p0_o.y * max(0.05, (r0_xy - 0.28)) / r0_xy, z + beam_h * 0.35))
+            q1_in = mathutils.Vector((p1_o.x * max(0.05, (r1_xy - 0.28)) / r1_xy, p1_o.y * max(0.05, (r1_xy - 0.28)) / r1_xy, z + beam_h * 0.35))
+            _add_beam(bm_fr, q0_in, q1_in, hw=0.14 * (1.0 - 0.4 * t_sp), hd=0.06, mat_idx=0, up_hint=(0, 0, 1))
+
+            # Continuous Diurnal 3100K Warm Golden-White Uplight Bars along every tier ring (ref_d3_03)
+            if s < spire_tiers:
+                # Upper recessed uplight bar grazing the inner diagonal trusses & perforated mesh from within
+                u0_l = mathutils.Vector((p0_o.x * max(0.05, (r0_xy - 0.14)) / r0_xy, p0_o.y * max(0.05, (r0_xy - 0.14)) / r0_xy, z + beam_h * 0.58))
+                u1_l = mathutils.Vector((p1_o.x * max(0.05, (r1_xy - 0.14)) / r1_xy, p1_o.y * max(0.05, (r1_xy - 0.14)) / r1_xy, z + beam_h * 0.58))
+                _add_beam(bm_fr, u0_l, u1_l, hw=0.075 * (1.0 - 0.35 * t_sp), hd=0.052, mat_idx=3, up_hint=(0, 0, 1))
+                # Outer lip grazing bar illuminating horizontal ring beams & fluted fins warmly at twilight/night
+                u0_g = mathutils.Vector((p0_o.x * (r0_xy + 0.02) / r0_xy, p0_o.y * (r0_xy + 0.02) / r0_xy, z + beam_h * 0.54))
+                u1_g = mathutils.Vector((p1_o.x * (r1_xy + 0.02) / r1_xy, p1_o.y * (r1_xy + 0.02) / r1_xy, z + beam_h * 0.54))
+                _add_beam(bm_fr, u0_g, u1_g, hw=0.042 * (1.0 - 0.35 * t_sp), hd=0.036, mat_idx=3, up_hint=(0, 0, 1))
+
+    # 3D. High-Contrast Internal Diagonal Steel Truss Braces Visible THROUGH Perforated Mesh (ref_d3_01!)
+    # Placed recessed -0.22m behind the outer perforated mesh so bright brushed steel diagonals read cleanly
+    # through the ~36% open circular perforations on every single bay of all 5 wings!
+    for s in range(spire_tiers):
+        z0, z1 = tier_zs[s], tier_zs[s + 1]
+        t_sp = s / float(spire_tiers)
+        n_diags = 3 if z0 < 410.0 else (2 if z0 < 436.0 else 1)
+        truss_r = max(0.055, 0.105 * (1.0 - 0.45 * t_sp))
+        in_off = -0.22 * (1.0 - 0.35 * t_sp)
         for k in range(5):
-            phi_k = theta + k * (2.0 * math.pi / 5.0)
-            phi_v = phi_k + math.pi / 5.0
-            rt = r_tip + 0.14
-            rv = r_val + 0.08
-            tier_pts.append(mathutils.Vector((rt * math.cos(phi_k), rt * math.sin(phi_k), z)))
-            tier_pts.append(mathutils.Vector((rv * math.cos(phi_v), rv * math.sin(phi_v), z)))
-        rib_contour_pts.append(tier_pts)
+            # Left flank (u_frac: -0.88 .. -0.14) and Right flank (+0.14 .. +0.88)
+            for side_sign in (-1.0, 1.0):
+                u_start = 0.14 * side_sign
+                u_end = 0.88 * side_sign
+                for di in range(n_diags):
+                    f0 = di / float(n_diags)
+                    f1 = (di + 1) / float(n_diags)
+                    # Parallel upward-sloping chevron diagonals matching ref_d3_01 (/ / / on left, \ \ \ on right)
+                    ua = u_end + (u_start - u_end) * f0
+                    ub = u_end + (u_start - u_end) * f1
+                    pa = _contour_pt(z0 + 0.12, k, ua, radial_offset=in_off)
+                    pb = _contour_pt(z1 - 0.12, k, ub, radial_offset=in_off)
+                    _add_tube(bm_fr, pa, pb, truss_r, truss_r, sides=6, mat_idx=2, smooth=True)
+                    # Secondary light counter-brace every 2nd tier for authentic spaceframe depth
+                    if s % 2 == 0 and di == 0:
+                        pc = _contour_pt(z0 + 0.12, k, ub, radial_offset=in_off - 0.18)
+                        pd = _contour_pt(z1 - 0.12, k, ua, radial_offset=in_off - 0.18)
+                        _add_tube(bm_fr, pc, pd, truss_r * 0.65, truss_r * 0.65, sides=6, mat_idx=0, smooth=True)
 
-    def _add_strut(bm_ref, p0, p1, half_w=0.14):
-        d = p1 - p0
-        if d.length < 1e-4:
-            return
-        d_xy = mathutils.Vector((d.x, d.y, 0.0))
-        if d_xy.length < 1e-4:
-            perp = mathutils.Vector((half_w, 0.0, 0.0))
-        else:
-            perp = mathutils.Vector((-d_xy.y, d_xy.x, 0.0)).normalized() * half_w
-        up = mathutils.Vector((0.0, 0.0, half_w * 0.75))
-        a0 = bm_ref.verts.new(p0 - perp - up); a1 = bm_ref.verts.new(p0 + perp - up)
-        a2 = bm_ref.verts.new(p0 + perp + up); a3 = bm_ref.verts.new(p0 - perp + up)
-        b0 = bm_ref.verts.new(p1 - perp - up); b1 = bm_ref.verts.new(p1 + perp - up)
-        b2 = bm_ref.verts.new(p1 + perp + up); b3 = bm_ref.verts.new(p1 - perp + up)
-        bm_ref.faces.new((a0, a1, b1, b0))
-        bm_ref.faces.new((a1, a2, b2, b1))
-        bm_ref.faces.new((a2, a3, b3, b2))
-        bm_ref.faces.new((a3, a0, b0, b3))
+            # Vertical thin tension cables / guide rods in upper open spire bays (+420m..+448.8m, ref_d3_02 lower half)
+            if z0 >= 418.0:
+                for u_cab in (-0.62, -0.36, 0.36, 0.62):
+                    pc0 = _contour_pt(z0, k, u_cab, radial_offset=-0.12)
+                    pc1 = _contour_pt(z1, k, u_cab, radial_offset=-0.12)
+                    _add_tube(bm_fr, pc0, pc1, 0.024, 0.024, sides=5, mat_idx=0, smooth=True)
 
-    for s in range(spire_tiers + 1):
-        row = rib_contour_pts[s]
-        hw_ring = max(0.05, 0.16 * (1.0 - 0.65 * (s / spire_tiers)))
-        # Horizontal star ring girder (every tier ~3.55m-4.2m)
-        for j in range(10):
-            _add_strut(bm_fr, row[j], row[(j + 1) % 10], half_w=hw_ring)
-        # Vertical/helical corner & valley structural ribs + 8.4m diagonal X-cross-bracing every 2 tiers
-        if s > 0:
-            prev = rib_contour_pts[s - 1]
-            hw_rib = max(0.06, 0.22 * (1.0 - 0.65 * (s / spire_tiers)))
-            for j in range(10):
-                _add_strut(bm_fr, prev[j], row[j], half_w=hw_rib * (1.0 if j % 2 == 0 else 0.55))
-        if s >= 2 and s % 2 == 0 and s <= 21:
-            prev2 = rib_contour_pts[s - 2]
-            hw_diag = max(0.045, 0.11 * (1.0 - 0.55 * (s / spire_tiers)))
-            for j in range(10):
-                jn = (j + 1) % 10
-                _add_strut(bm_fr, prev2[j], row[jn], half_w=hw_diag)
-                _add_strut(bm_fr, prev2[jn], row[j], half_w=hw_diag)
+        # Internal radial spokes tying the 5 corners to the central mast (+420..+448.8m)
+        if z0 >= 420.0:
+            for k in range(5):
+                p_c = _contour_pt(z0, k, 0.0, radial_offset=-0.25)
+                ang_m = get_twist_angle(z0) + k * d_petal
+                p_m = mathutils.Vector((0.72 * math.cos(ang_m), 0.72 * math.sin(ang_m), z0))
+                _add_tube(bm_fr, p_m, p_c, 0.075, 0.075, sides=6, mat_idx=1, smooth=False)
+
+    # 3E. Exterior Brushed-Steel BMU Maintenance Rung Ladder climbing Wing `ladder_wing_k` (+406m..+448.8m, ref_d3_02)
+    z_lad_start = 406.0
+    z_lad_mid_end = z_pinnacle_collar
+    rung_step_lo = 0.46
+    n_rungs_lo = int((z_lad_mid_end - z_lad_start) / rung_step_lo)
+    rail_spine_pts = []
+    up_v = mathutils.Vector((0.0, 0.0, 1.0))
+    for ri in range(n_rungs_lo + 1):
+        zl = z_lad_start + ri * rung_step_lo
+        th_l = get_twist_angle(zl)
+        rt_l, _ = get_radii(zl)
+        phi_l = th_l + ladder_wing_k * d_petal
+        rad_v = mathutils.Vector((math.cos(phi_l), math.sin(phi_l), 0.0))
+        r_outer_tube = rt_l + _rail_standoff(zl) + _rail_radius(zl) * 0.85
+        # Mount vertical-plane D/U climber hoops cleanly along outer silhouette of the tubular rail (ref_d3_02!)
+        base_pt = rad_v * r_outer_tube + mathutils.Vector((0.0, 0.0, zl))
+        _add_d_rung(bm_fr, base_pt, rad_v, up_v, span_len=0.32, depth=0.36, tube_r=0.026, mat_idx=0)
+        rail_spine_pts.append(base_pt + rad_v * 0.06)
+    # Continuous slender stainless fall-arrest safety rail along the ladder centerline
+    for ri in range(len(rail_spine_pts) - 1):
+        _add_tube(bm_fr, rail_spine_pts[ri], rail_spine_pts[ri + 1], 0.022, 0.022, sides=6, mat_idx=0, smooth=True)
 
     _bm_sp.ops.recalc_face_normals(bm_fr, faces=bm_fr.faces)
     skin_mesh = bpy.data.meshes.new("Lakhta_Spire_Spaceframe_Lattice")
     bm_fr.to_mesh(skin_mesh)
     bm_fr.free()
-    if mat_steel:
-        skin_mesh.materials.append(mat_steel)
-    elif mat_mullion:
-        skin_mesh.materials.append(mat_mullion)
+    for m_slot in (mat_brushed, mat_mullion, mat_steel, mat_warm_uplight):
+        if m_slot:
+            skin_mesh.materials.append(m_slot)
     skin_obj = bpy.data.objects.new("Lakhta_Spire_Spaceframe_Lattice", skin_mesh)
     col.objects.link(skin_obj)
 
-    # 3C. Razor-thin Glowing Crown Beacon Window Slits just beneath apex cone (+442.5m..+448.2m)
-    sl_verts, sl_faces = [], []
+    # =========================================================================
+    # 4. MACRO PINNACLE CONE (+448.5m..+462.55m) — 1-to-1 with ref_d3_02!
+    #    5 Converging Tapered Brushed-Steel Conical Lobes, Dark Crease Core,
+    #    Recessed Optical Beacon Bezels, Maintenance Grab Hoops, Solid Nose Cap,
+    #    Upper Exterior BMU Rung Ladder & Apex Lightning Arrestor Rod
+    #    Slots: 0=mat_brushed, 1=mat_mullion
+    # =========================================================================
+    bm_cone = _bm_sp.new()
+    lobe_z_steps = 14
+    lobe_arc_pts = 9
+
+    def _pinnacle_outer_r(z: float) -> float:
+        """Smooth C1 outer envelope bridging tubular rail outer radius at 448.8m to nose cap 0.62m at 458.5m."""
+        t = min(1.0, max(0.0, (z - z_pinnacle_collar) / (z_nose_base - z_pinnacle_collar)))
+        r_tip_z, _ = get_radii(z)
+        return r_tip_z + 0.34 * (1.0 - t) + 0.03 * t
+
+    # 4A. Dark central tapered inner core (creates crisp dark vertical shadow grooves between the 5 lobes)
+    core_p_steps = 10
+    for si in range(core_p_steps):
+        z0_c = z_sp_top + (si / core_p_steps) * (z_nose_base - z_sp_top)
+        z1_c = z_sp_top + ((si + 1) / core_p_steps) * (z_nose_base - z_sp_top)
+        r0_c = _pinnacle_outer_r(z0_c) * 0.72
+        r1_c = _pinnacle_outer_r(z1_c) * 0.72
+        _add_tube(bm_cone, (0.0, 0.0, z0_c), (0.0, 0.0, z1_c), r0_c, r1_c, sides=20, mat_idx=1, smooth=True, cap0=(si == 0))
+
+    # 4B. 5 Tapered Half-Cylindrical Brushed-Steel Pinnacle Lobes (+448.8m..+458.5m) + Dark Base Collar Seams
     for k in range(5):
-        ang = get_twist_angle(445.0) + k * (2.0 * math.pi / 5.0) + 0.15
-        nx, ny = -math.sin(ang) * 0.05, math.cos(ang) * 0.05
-        rx, ry = 0.74 * math.cos(ang), 0.74 * math.sin(ang)
-        i0 = len(sl_verts)
-        sl_verts.extend([
-            (rx - nx, ry - ny, 442.5), (rx + nx, ry + ny, 442.5),
-            (rx + nx * 0.7, ry + ny * 0.7, 448.2), (rx - nx * 0.7, ry - ny * 0.7, 448.2),
-        ])
-        sl_faces.append([i0, i0 + 1, i0 + 2, i0 + 3])
-    slit_obj = create_mesh_object("Lakhta_Spire_Crown_Beacon_Slits", sl_verts, sl_faces, collection=col, material=mat_slit, smooth=False)
+        lobe_rings = []
+        for si in range(lobe_z_steps + 1):
+            t_l = si / float(lobe_z_steps)
+            z = z_pinnacle_collar + t_l * (z_nose_base - z_pinnacle_collar)
+            th = get_twist_angle(z)
+            phi_k = th + k * d_petal
+            r_out = _pinnacle_outer_r(z)
+            r_in = r_out * 0.74
+            # Slight angular gap on each side creates crisp dark vertical shadow groove down each valley (ref_d3_02)
+            # Widens gently near beacon window zone (+455.2..+458.2m) so the flat recessed beacon bezel reads cleanly
+            half_ang = half_petal * (0.76 if z < 454.8 else 0.72)
+            row_l = []
+            for ai in range(lobe_arc_pts):
+                ua = -1.0 + 2.0 * (ai / (lobe_arc_pts - 1))
+                ang = phi_k + ua * half_ang
+                # Half-cylindrical convex lobe bulge
+                bulge = math.cos(ua * math.pi * 0.5) ** 0.75
+                r_pt = r_in + (r_out - r_in) * bulge + 0.14 * (1.0 - 0.70 * t_l) * bulge
+                row_l.append(bm_cone.verts.new((r_pt * math.cos(ang), r_pt * math.sin(ang), z)))
+            lobe_rings.append(row_l)
+
+        for si in range(lobe_z_steps):
+            for ai in range(lobe_arc_pts - 1):
+                fl = bm_cone.faces.new((
+                    lobe_rings[si][ai], lobe_rings[si][ai + 1],
+                    lobe_rings[si + 1][ai + 1], lobe_rings[si + 1][ai],
+                ))
+                fl.material_index = 0
+                fl.smooth = True
+
+        # Crisp dark horizontal collar seam at base of each lobe (+448.65..+448.95m, ref_d3_02!)
+        th_c0 = get_twist_angle(z_pinnacle_collar)
+        phi_c0 = th_c0 + k * d_petal
+        rc0 = _pinnacle_outer_r(z_pinnacle_collar)
+        p_col0 = mathutils.Vector((rc0 * math.cos(phi_c0), rc0 * math.sin(phi_c0), z_pinnacle_collar - 0.14))
+        p_col1 = mathutils.Vector((rc0 * 0.985 * math.cos(phi_c0), rc0 * 0.985 * math.sin(phi_c0), z_pinnacle_collar + 0.16))
+        _add_tube(bm_cone, p_col0, p_col1, 0.25, 0.29, sides=12, mat_idx=1, smooth=False, cap0=True, cap1=True)
+
+        # Tiny recessed silver ladder-step rungs inside the dark central vertical groove (ref_d3_02 center seam!)
+        for r_step_i in range(11):
+            z_gr = 450.0 + r_step_i * 0.44
+            th_g = get_twist_angle(z_gr)
+            phi_v = th_g + k * d_petal + half_petal
+            rg_in = _pinnacle_outer_r(z_gr) * 0.74
+            ux_g, uy_g = math.cos(phi_v), math.sin(phi_v)
+            tx_g, ty_g = -uy_g, ux_g
+            hw_g = 0.085 * (1.0 - 0.35 * (r_step_i / 11.0))
+            pg0 = (rg_in * ux_g - hw_g * tx_g, rg_in * uy_g - hw_g * ty_g, z_gr)
+            pg1 = (rg_in * ux_g + hw_g * tx_g, rg_in * uy_g + hw_g * ty_g, z_gr)
+            _add_tube(bm_cone, pg0, pg1, 0.022, 0.022, sides=5, mat_idx=0, smooth=True)
+
+        # 4C. Recessed Dark Optical Beacon Housing Bezel & Curved Steel Maintenance Grab Hoop (all 5 valley faces!)
+        z_bz_lo, z_bz_hi = 455.20, 458.22
+        th_b0, th_b1 = get_twist_angle(z_bz_lo), get_twist_angle(z_bz_hi)
+        phi_v0 = th_b0 + k * d_petal + half_petal
+        phi_v1 = th_b1 + k * d_petal + half_petal
+        r_bz0 = _pinnacle_outer_r(z_bz_lo) * 0.85
+        r_bz1 = _pinnacle_outer_r(z_bz_hi) * 0.85
+        p_b0 = mathutils.Vector((r_bz0 * math.cos(phi_v0), r_bz0 * math.sin(phi_v0), z_bz_lo))
+        p_b1 = mathutils.Vector((r_bz1 * math.cos(phi_v1), r_bz1 * math.sin(phi_v1), z_bz_hi))
+        # Dark housing frame backing the dual white beacon slots
+        _add_beam(bm_cone, p_b0, p_b1, hw=0.17, hd=0.06, mat_idx=1, up_hint=(-math.sin(phi_v0), math.cos(phi_v0), 0.0), cap=True)
+        # Central horizontal dark transom dividing lower & upper vertical beacon slots (proud of lens face!)
+        z_mid_bz = 0.5 * (z_bz_lo + z_bz_hi)
+        th_bm = get_twist_angle(z_mid_bz)
+        phi_vm = th_bm + k * d_petal + half_petal
+        r_bzm = _pinnacle_outer_r(z_mid_bz) * 0.925
+        tx_m, ty_m = -math.sin(phi_vm), math.cos(phi_vm)
+        pm_l = (r_bzm * math.cos(phi_vm) - 0.175 * tx_m, r_bzm * math.sin(phi_vm) - 0.175 * ty_m, z_mid_bz)
+        pm_r = (r_bzm * math.cos(phi_vm) + 0.175 * tx_m, r_bzm * math.sin(phi_vm) + 0.175 * ty_m, z_mid_bz)
+        _add_beam(bm_cone, pm_l, pm_r, hw=0.145, hd=0.085, mat_idx=1, up_hint=(0, 0, 1), cap=True)
+
+        # Curved tubular steel maintenance grab-handle hoop right below the beacon bezel (+454.80m, ref_d3_02!)
+        z_grb = 454.80
+        th_gb = get_twist_angle(z_grb)
+        phi_gb = th_gb + k * d_petal + half_petal
+        r_gb = _pinnacle_outer_r(z_grb) * 0.87
+        rad_gb = mathutils.Vector((math.cos(phi_gb), math.sin(phi_gb), 0.0))
+        tan_gb = mathutils.Vector((-math.sin(phi_gb), math.cos(phi_gb), 0.0))
+        _add_d_rung(bm_cone, rad_gb * r_gb + mathutils.Vector((0.0, 0.0, z_grb)), rad_gb, tan_gb, span_len=0.26, depth=0.18, tube_r=0.018, mat_idx=0)
+
+    # 4D. Solid Smooth Conical Brushed-Steel Pinnacle Nose Cap (+458.50m..+462.00m) + Collar + Lightning Rod
+    r_nose_start = _pinnacle_outer_r(z_nose_base) * 0.94
+    # Machined dark collar ring at nose cap seam (+458.42..+458.56m)
+    _add_tube(bm_cone, (0.0, 0.0, z_nose_base - 0.08), (0.0, 0.0, z_nose_base + 0.06), r_nose_start + 0.025, r_nose_start + 0.015, sides=24, mat_idx=1, smooth=False, cap0=True)
+    # 4-segment smooth conical brushed-steel cap tapering cleanly to apex at +462.00m
+    nose_tiers = [
+        (458.50, r_nose_start),
+        (459.70, r_nose_start * 0.67),
+        (460.90, r_nose_start * 0.34),
+        (462.00, 0.026),
+    ]
+    for ni in range(len(nose_tiers) - 1):
+        zn0, rn0 = nose_tiers[ni]
+        zn1, rn1 = nose_tiers[ni + 1]
+        _add_tube(bm_cone, (0.0, 0.0, zn0), (0.0, 0.0, zn1), rn0, rn1, sides=24, mat_idx=0, smooth=True, cap1=(ni == len(nose_tiers) - 2))
+    # Slender vertical stainless apex lightning arrestor rod (+461.90..+462.55m)
+    _add_tube(bm_cone, (0.0, 0.0, 461.90), (0.0, 0.0, 462.55), 0.024, 0.008, sides=10, mat_idx=0, smooth=True, cap1=True)
+
+    # 4E. Upper Continuation of Exterior BMU Maintenance Rung Ladder (+449.0m..+460.5m) + Anemometer Stub (ref_d3_02!)
+    rung_step_hi = 0.42
+    z_hi_start = 449.10
+    z_hi_end = 460.45
+    n_rungs_hi = int((z_hi_end - z_hi_start) / rung_step_hi)
+    hi_spine_pts = []
+    for ri in range(n_rungs_hi + 1):
+        zl = z_hi_start + ri * rung_step_hi
+        t_h = (zl - z_hi_start) / max(1.0, z_hi_end - z_hi_start)
+        th_l = get_twist_angle(zl)
+        phi_l = th_l + ladder_wing_k * d_petal
+        rad_v = mathutils.Vector((math.cos(phi_l), math.sin(phi_l), 0.0))
+        tan_v = mathutils.Vector((-math.sin(phi_l), math.cos(phi_l), 0.0))
+        if zl <= z_nose_base:
+            r_surf = _pinnacle_outer_r(zl) + 0.12 * (1.0 - 0.70 * ((zl - z_pinnacle_collar) / (z_nose_base - z_pinnacle_collar)))
+        else:
+            t_nc = (zl - z_nose_base) / (z_apex - z_nose_base)
+            r_surf = r_nose_start * (1.0 - t_nc) + 0.026 * t_nc
+        w_rung = 0.30 * (1.0 - 0.34 * t_h)
+        d_rung = 0.34 * (1.0 - 0.32 * t_h)
+        base_pt = rad_v * max(0.05, r_surf - 0.03) + mathutils.Vector((0.0, 0.0, zl))
+        _add_d_rung(bm_cone, base_pt, rad_v, up_v, span_len=w_rung, depth=d_rung, tube_r=0.022, mat_idx=0)
+        hi_spine_pts.append(base_pt + rad_v * 0.05)
+    for ri in range(len(hi_spine_pts) - 1):
+        _add_tube(bm_cone, hi_spine_pts[ri], hi_spine_pts[ri + 1], 0.020, 0.020, sides=6, mat_idx=0, smooth=True)
+    # Small horizontal meteorological/anemometer stub just below conical tip (+460.65m, ref_d3_02 top-left!)
+    th_an = get_twist_angle(460.65)
+    phi_an = th_an + ladder_wing_k * d_petal
+    r_an_s = r_nose_start * (1.0 - (460.65 - z_nose_base) / (z_apex - z_nose_base))
+    p_an0 = (r_an_s * math.cos(phi_an), r_an_s * math.sin(phi_an), 460.65)
+    p_an1 = ((r_an_s + 0.28) * math.cos(phi_an), (r_an_s + 0.28) * math.sin(phi_an), 460.65)
+    _add_tube(bm_cone, p_an0, p_an1, 0.028, 0.024, sides=8, mat_idx=0, smooth=True, cap1=True)
+
+    _bm_sp.ops.recalc_face_normals(bm_cone, faces=bm_cone.faces)
+    cone_mesh = bpy.data.meshes.new("Lakhta_Spire_Pinnacle_Cone_13m")
+    bm_cone.to_mesh(cone_mesh)
+    bm_cone.free()
+    for m_slot in (mat_brushed, mat_mullion):
+        if m_slot:
+            cone_mesh.materials.append(m_slot)
+    cone_obj = bpy.data.objects.new("Lakhta_Spire_Pinnacle_Cone_13m", cone_mesh)
+    col.objects.link(cone_obj)
+
+    # =========================================================================
+    # 5. DUAL VERTICAL ILLUMINATED AVIATION BEACON SLOTS (ALL 5 PINNACLE FACES)
+    #    + 3 INTERMEDIATE TIER WHITE STROBES + APEX BEACON COLLAR (ref_d3_02, ref_d3_03)
+    #    Object: Lakhta_Spire_Crown_Beacon_Slits (Mat_Spire_Beacon_Slot, diurnal f1120=4.5 -> f1380=18.0)
+    # =========================================================================
+    bm_sl = _bm_sp.new()
+
+    # 5A. Dual stacked vertical illuminated aviation beacon slots on ALL 5 pinnacle valley faces
+    slot_bands = ((455.40, 456.44, 0.115), (456.98, 458.02, 0.100))
+    for k in range(5):
+        for zb_s, zt_s, hw_s in slot_bands:
+            th0_s, th1_s = get_twist_angle(zb_s), get_twist_angle(zt_s)
+            pv0 = th0_s + k * d_petal + half_petal
+            pv1 = th1_s + k * d_petal + half_petal
+            # Sit 0.04m proud of dark optical bezel backing so lenses gleam crisply from outside
+            rb_s = _pinnacle_outer_r(zb_s) * 0.905
+            rt_s = _pinnacle_outer_r(zt_s) * 0.905
+            p0_s = mathutils.Vector((rb_s * math.cos(pv0), rb_s * math.sin(pv0), zb_s))
+            p1_s = mathutils.Vector((rt_s * math.cos(pv1), rt_s * math.sin(pv1), zt_s))
+            _add_beam(bm_sl, p0_s, p1_s, hw=hw_s, hd=0.032, mat_idx=0, up_hint=(-math.sin(pv0), math.cos(pv0), 0.0), cap=True)
+
+    # 5B. Intermediate Tier High-Intensity White Corner Aviation Strobe Lamps (+381.5m, +417.0m, +436.5m, ref_d3_03!)
+    for z_str in (381.5, 417.0, 436.5):
+        th_st = get_twist_angle(z_str)
+        rt_st, _ = get_radii(z_str)
+        r_st = rt_st + _rail_standoff(z_str) + _rail_radius(z_str) + 0.07
+        for k in range(5):
+            phi_st = th_st + k * d_petal
+            ux_s, uy_s = math.cos(phi_st), math.sin(phi_st)
+            tx_s, ty_s = -uy_s, ux_s
+            p_s0 = (r_st * ux_s - 0.13 * tx_s, r_st * uy_s - 0.13 * ty_s, z_str)
+            p_s1 = (r_st * ux_s + 0.13 * tx_s, r_st * uy_s + 0.13 * ty_s, z_str)
+            _add_beam(bm_sl, p_s0, p_s1, hw=0.085, hd=0.075, mat_idx=0, up_hint=(0, 0, 1), cap=True)
+
+    # 5C. Compact High-Intensity White Apex Beacon Collar at Pinnacle Tip (+461.82..+462.18m, ref_d3_03!)
+    _add_tube(bm_sl, (0.0, 0.0, 461.82), (0.0, 0.0, 462.18), 0.11, 0.07, sides=12, mat_idx=0, smooth=True, cap0=True, cap1=True)
+
+    _bm_sp.ops.recalc_face_normals(bm_sl, faces=bm_sl.faces)
+    slit_mesh = bpy.data.meshes.new("Lakhta_Spire_Crown_Beacon_Slits")
+    bm_sl.to_mesh(slit_mesh)
+    bm_sl.free()
+    if mat_beacon_slot:
+        slit_mesh.materials.append(mat_beacon_slot)
+    slit_obj = bpy.data.objects.new("Lakhta_Spire_Crown_Beacon_Slits", slit_mesh)
+    col.objects.link(slit_obj)
 
     return {"mast": mast_obj, "skin": skin_obj, "louver_glazing": louver_obj, "beacon_slits": slit_obj, "cone": cone_obj}
 

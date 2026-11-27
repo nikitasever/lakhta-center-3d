@@ -4206,6 +4206,278 @@ def _build_animated_pedestrians(col, mats, total_frames: int, z_sampler, roads_b
             gname, (wx, wy, wz), gyaw, gh, proto_pool[gidx % len(proto_pool)], col, total_frames,
         ))
 
+    # --- L. SPRINT 38 (#881): 24 BLOCK D.1 PEDESTRIANS (Tri Vetra, Tinkoff Arena & Primorsky/Savushkina Streetscape) ---
+    # Strictly reuses existing packed `assets_3d/pedestrians/` templates (`0` new textures, `ACT_01` compliant -> 381 total peds!).
+    # Imports verified walkable spots directly from `lakhta_city_landmarks` & `lakhta_living_details`!
+    try:
+        from lakhta_city_landmarks import TRI_VETRA_SPOTS as _TV_SPOTS
+    except Exception:
+        _TV_SPOTS = [
+            (1972.0, -626.0, 0.62), (1992.0, -629.0, 0.62), (2014.0, -631.0, 0.62), (2038.0, -630.0, 0.62),
+            (2060.0, -627.0, 0.62), (2078.0, -622.0, 0.62), (1996.0, -592.0, 0.42), (2030.0, -590.0, 0.42),
+            (2062.0, -590.0, 0.42), (2028.0, -558.0, 0.42),
+        ]
+    try:
+        from lakhta_city_landmarks import TINKOFF_ARENA_SPOTS as _TA_SPOTS
+    except Exception:
+        _TA_SPOTS = [
+            (548.0, 184.0, 0.34), (556.0, 180.0, 0.34), (566.0, 177.0, 0.34), (575.0, 176.0, 0.34),
+            (584.0, 177.0, 0.34), (594.0, 180.0, 0.34), (603.0, 184.0, 0.34), (562.0, 171.0, 0.34),
+            (578.0, 170.0, 0.34), (592.0, 172.0, 0.34),
+        ]
+    try:
+        from lakhta_living_details import PRIMORSKY_STREETSCAPE_SPOTS as _PS_SPOTS
+    except Exception:
+        _PS_SPOTS = [
+            (1562.5, -340.5, 0.36), (1556.0, -338.8, 0.36), (1534.5, -335.2, 0.36), (1557.5, -363.2, 0.36),
+            (1564.5, -365.0, 0.36), (1348.0, -285.5, 0.36), (1757.0, -415.0, 0.36), (1576.8, 140.0, 0.38),
+            (1579.2, 149.3, 0.38), (1577.3, 118.0, 0.39),
+        ]
+
+    blockd1_mesh_names = (
+        "SPB_Hero_Atlantic_And_TriVetra",
+        "SPB_Waterfront_Tinkoff_Arena",
+        "SPB_Living_Primorsky_Streetscape",
+    )
+    for dname in blockd1_mesh_names:
+        if dname in corr_bvhs:
+            continue
+        do = bpy.data.objects.get(dname)
+        if do is not None and do.type == "MESH" and do.data is not None:
+            dmw = do.matrix_world
+            dm = do.data
+            dm.calc_loop_triangles()
+            dverts = [dmw @ v.co for v in dm.vertices]
+            dtris = [(t.vertices[0], t.vertices[1], t.vertices[2]) for t in dm.loop_triangles]
+            if dtris:
+                corr_bvhs[dname] = _BVHTreeCorr.FromPolygons(dverts, dtris)
+
+    # 1) 8 Residents & Strollers (BlockD1_01..08) at ЖК «Три ветра» waterfront gabion promenade & birch courtyards
+    tv_specs = [
+        ("SPB_Activity_Ped_BlockD1_01", _TV_SPOTS[0], -0.12, 1.78, "walk",  0),
+        ("SPB_Activity_Ped_BlockD1_02", _TV_SPOTS[1], -1.65, 1.69, "stand", 3),
+        ("SPB_Activity_Ped_BlockD1_03", _TV_SPOTS[2],  3.05, 1.80, "walk",  2),
+        ("SPB_Activity_Ped_BlockD1_04", _TV_SPOTS[3],  0.08, 1.72, "walk",  5),
+        ("SPB_Activity_Ped_BlockD1_05", _TV_SPOTS[4], -1.45, 1.76, "stand", 4),
+        ("SPB_Activity_Ped_BlockD1_06", _TV_SPOTS[5], -2.95, 1.70, "walk",  1),
+        ("SPB_Activity_Ped_BlockD1_07", _TV_SPOTS[6],  0.55, 1.79, "walk",  4),
+        ("SPB_Activity_Ped_BlockD1_08", _TV_SPOTS[8], -2.10, 1.71, "stand", 2),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in tv_specs:
+        wz = _corr_ray_z(("SPB_Hero_Atlantic_And_TriVetra",), wx, wy, fbz + 0.50, fbz - 0.50, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # 2) 8 Concert Visitors (BlockD1_09..16) on «Тинькофф Арена / Лахта Холл» forecourt plaza
+    ta_specs = [
+        ("SPB_Activity_Ped_BlockD1_09", _TA_SPOTS[0], 0.95, 1.77, "walk",  0),
+        ("SPB_Activity_Ped_BlockD1_10", _TA_SPOTS[1], 1.25, 1.69, "walk",  3),
+        ("SPB_Activity_Ped_BlockD1_11", _TA_SPOTS[2], 1.55, 1.81, "stand", 1),
+        ("SPB_Activity_Ped_BlockD1_12", _TA_SPOTS[3], 1.60, 1.73, "walk",  2),
+        ("SPB_Activity_Ped_BlockD1_13", _TA_SPOTS[4], 2.05, 1.70, "stand", 5),
+        ("SPB_Activity_Ped_BlockD1_14", _TA_SPOTS[5], 1.95, 1.78, "walk",  4),
+        ("SPB_Activity_Ped_BlockD1_15", _TA_SPOTS[7], 1.42, 1.75, "walk",  1),
+        ("SPB_Activity_Ped_BlockD1_16", _TA_SPOTS[8], 1.72, 1.68, "stand", 0),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in ta_specs:
+        wz = _corr_ray_z(("SPB_Waterfront_Tinkoff_Arena",), wx, wy, fbz + 0.50, fbz - 0.50, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # 3) 8 Commuters & Pedestrians (BlockD1_17..24) along Приморский проспект & ул. Савушкина
+    #    Strictly clear of ALL vehicle lanes, Savushkina Vityaz-M tram envelope, X-railings & shelter walls!
+    ps_specs = [
+        ("SPB_Activity_Ped_BlockD1_17", _PS_SPOTS[0], -1.80, 1.78, "stand", 0),
+        ("SPB_Activity_Ped_BlockD1_18", _PS_SPOTS[1], -0.25, 1.69, "walk",  3),
+        ("SPB_Activity_Ped_BlockD1_19", (_PS_SPOTS[2][0] + 3.2, _PS_SPOTS[2][1] - 0.8, _PS_SPOTS[2][2]), -1.75, 1.80, "stand", 4),
+        ("SPB_Activity_Ped_BlockD1_20", _PS_SPOTS[3],  1.35, 1.72, "stand", 2),
+        ("SPB_Activity_Ped_BlockD1_21", _PS_SPOTS[4],  2.88, 1.76, "walk",  5),
+        ("SPB_Activity_Ped_BlockD1_22", _PS_SPOTS[7],  1.55, 1.79, "stand", 1),
+        ("SPB_Activity_Ped_BlockD1_23", (_PS_SPOTS[8][0] + 2.6, _PS_SPOTS[8][1], _PS_SPOTS[8][2]), -1.55, 1.70, "stand", 5),
+        ("SPB_Activity_Ped_BlockD1_24", _PS_SPOTS[9],  0.15, 1.74, "walk",  2),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in ps_specs:
+        wz = _corr_ray_z(("SPB_Living_Primorsky_Streetscape",), wx, wy, fbz + 0.45, fbz - 0.45, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # --- M. SPRINT 39 (#895): 24 BLOCK D.2 PEDESTRIANS (Victory Park, Batareynaya Alley, Fountain Plaza & Martynova) ---
+    # Strictly reuses existing packed `assets_3d/pedestrians/` templates (`0` new textures, `ACT_01` compliant -> 405 total peds!).
+    # Imports verified walkable spots directly from `lakhta_city_landmarks` & `lakhta_living_details`!
+    try:
+        from lakhta_city_landmarks import KRESTOVSKY_ALLEY_SPOTS as _KA_SPOTS
+    except Exception:
+        _KA_SPOTS = [
+            (2710.4, -1593.5, 0.84), (2764.4, -1606.7, 0.84), (2824.8, -1605.0, 0.84), (2868.9, -1616.3, 0.84),
+            (2943.6, -1604.4, 0.84), (2911.1, -1601.3, 0.84), (2914.2, -1633.7, 0.84), (2946.7, -1636.8, 0.84),
+            (2991.0, -1621.5, 0.84), (1816.8, -1649.0, 1.00), (1820.3, -1376.1, 1.00), (2265.0, -1223.5, 1.00),
+        ]
+    try:
+        from lakhta_living_details import VICTORY_PARK_PONDS_SPOTS as _VP_SPOTS
+    except Exception:
+        _VP_SPOTS = [
+            (3070.6, -1483.0, 1.26), (3124.9, -1482.2, 1.26), (3154.1, -1419.7, 1.26), (3116.1, -1397.0, 1.26),
+            (3026.9, -1415.5, 1.26), (2916.3, -1833.8, 1.28), (2916.3, -1917.2, 1.26), (2995.1, -1870.6, 1.26),
+            (2835.9, -1280.6, 1.38), (2895.7, -1286.3, 1.38), (2955.4, -1292.1, 1.38), (3074.8, -1303.6, 1.38),
+        ]
+
+    blockd2_mesh_names = (
+        "SPB_Krestovsky_Ground_Surfacing",
+        "SPB_Living_Victory_Park_Ponds_And_Martynova",
+    )
+    for dname in blockd2_mesh_names:
+        if dname in corr_bvhs:
+            continue
+        do = bpy.data.objects.get(dname)
+        if do is not None and do.type == "MESH" and do.data is not None:
+            dmw = do.matrix_world
+            dm = do.data
+            dm.calc_loop_triangles()
+            dverts = [dmw @ v.co for v in dm.vertices]
+            dtris = [(t.vertices[0], t.vertices[1], t.vertices[2]) for t in dm.loop_triangles]
+            if dtris:
+                corr_bvhs[dname] = _BVHTreeCorr.FromPolygons(dverts, dtris)
+
+    # 1) 12 Park & Seawall Visitors (BlockD2_01..12) along Batareynaya Alley, Fountain Plaza & Krestovsky Seawall
+    ka_specs = [
+        ("SPB_Activity_Ped_BlockD2_01", _KA_SPOTS[0],   3.05, 1.78, "walk",  0),
+        ("SPB_Activity_Ped_BlockD2_02", _KA_SPOTS[1],  -0.10, 1.70, "walk",  3),
+        ("SPB_Activity_Ped_BlockD2_03", _KA_SPOTS[2],   3.04, 1.81, "walk",  1),
+        ("SPB_Activity_Ped_BlockD2_04", _KA_SPOTS[3],  -0.08, 1.72, "walk",  4),
+        ("SPB_Activity_Ped_BlockD2_05", _KA_SPOTS[4],  -2.45, 1.76, "stand", 0),
+        ("SPB_Activity_Ped_BlockD2_06", _KA_SPOTS[5],  -0.78, 1.69, "stand", 3),
+        ("SPB_Activity_Ped_BlockD2_07", _KA_SPOTS[6],   0.45, 1.79, "walk",  2),
+        ("SPB_Activity_Ped_BlockD2_08", _KA_SPOTS[7],   2.35, 1.71, "stand", 5),
+        ("SPB_Activity_Ped_BlockD2_09", _KA_SPOTS[8],   3.02, 1.75, "walk",  5),
+        ("SPB_Activity_Ped_BlockD2_10", _KA_SPOTS[9],   1.55, 1.80, "walk",  0),
+        ("SPB_Activity_Ped_BlockD2_11", _KA_SPOTS[10],  2.95, 1.68, "stand", 2),
+        ("SPB_Activity_Ped_BlockD2_12", _KA_SPOTS[11],  3.08, 1.77, "walk",  1),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in ka_specs:
+        wz = _corr_ray_z(("SPB_Krestovsky_Ground_Surfacing",), wx, wy, fbz + 0.45, fbz - 0.45, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # 2) 12 Lakeside & Embankment Visitors (BlockD2_13..24) at Lebyazhy Pond, South Pond & Martynova Embankment
+    #    Strictly dry lakeside granite promenades / timber viewing deck / sandy towpath (zero feet in pond water!)
+    vp_specs = [
+        ("SPB_Activity_Ped_BlockD2_13", _VP_SPOTS[0],                0.35, 1.78, "walk",  0),
+        ("SPB_Activity_Ped_BlockD2_14", (3108.3, -1487.7, 1.26),     1.65, 1.69, "stand", 3),
+        ("SPB_Activity_Ped_BlockD2_15", (3170.2, -1429.3, 1.26),     1.85, 1.80, "walk",  2),
+        ("SPB_Activity_Ped_BlockD2_16", (3100.1, -1385.4, 1.26),    -1.45, 1.72, "stand", 4),
+        ("SPB_Activity_Ped_BlockD2_17", (3003.6, -1427.4, 1.26),    -1.30, 1.76, "walk",  5),
+        ("SPB_Activity_Ped_BlockD2_18", _VP_SPOTS[5],               -1.55, 1.70, "stand", 1),
+        ("SPB_Activity_Ped_BlockD2_19", _VP_SPOTS[6],                0.15, 1.79, "walk",  4),
+        ("SPB_Activity_Ped_BlockD2_20", (3017.2, -1870.7, 1.26),     3.02, 1.71, "walk",  1),
+        ("SPB_Activity_Ped_BlockD2_21", _VP_SPOTS[8],               -0.10, 1.77, "walk",  3),
+        ("SPB_Activity_Ped_BlockD2_22", _VP_SPOTS[9],                1.48, 1.68, "stand", 5),
+        ("SPB_Activity_Ped_BlockD2_23", _VP_SPOTS[10],               3.04, 1.81, "walk",  0),
+        ("SPB_Activity_Ped_BlockD2_24", _VP_SPOTS[11],               1.55, 1.73, "stand", 2),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in vp_specs:
+        wz = _corr_ray_z(("SPB_Living_Victory_Park_Ponds_And_Martynova",), wx, wy, fbz + 0.45, fbz - 0.45, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # --- N. SPRINT 40 (#910): 24 BLOCK D.3 PEDESTRIANS (Passage PA PA POWER COFFEE & Panoramic Tower Offices F20/F42/F68) ---
+    # Strictly reuses existing packed `assets_3d/pedestrians/` templates (`0` new textures, `ACT_01` compliant -> 429 total peds!).
+    # Imports verified walkable spots directly from `lakhta_visitor_zones` & `lakhta_interior`!
+    try:
+        from lakhta_visitor_zones import TOWER_PASSAGE_CAFE_SPOTS as _CAFE_SPOTS
+    except Exception:
+        _CAFE_SPOTS = [
+            (74.4, -3.55, 0.446), (79.8, 0.65, 0.446), (77.0, -2.75, 0.446),
+            (71.6, -2.45, 0.446), (66.2, -1.65, 0.446), (64.8, 1.25, 0.446),
+            (63.5, -2.85, 4.650), (69.5, -3.15, 4.650), (76.2, -3.55, 4.650), (82.5, -3.25, 4.650),
+        ]
+    try:
+        from lakhta_interior import TOWER_OFFICE_SPOTS as _OFFICE_SPOTS
+    except Exception:
+        _OFFICE_SPOTS = [
+            (15.98, 0.72, 84.015), (13.38, 9.09, 84.015), (26.47, 7.80, 84.015),
+            (4.78, 15.48, 84.015), (0.88, 27.59, 84.015),
+            (15.27, 5.42, 176.415), (10.30, 12.76, 176.415), (21.30, 13.09, 176.415),
+            (0.05, 16.20, 176.415), (-8.90, 19.90, 176.415),
+            (10.89, 9.42, 285.615), (5.56, 14.15, 285.615), (-3.83, 13.88, 285.615), (-14.70, 5.21, 285.615),
+        ]
+
+    blockd3_mesh_names = (
+        "Lakhta_Visitor_Entrance13_And_WC",
+        "Lakhta_Tower_Office_F20_OpenPlan",
+        "Lakhta_Tower_Office_F42_Boardroom_Lounge",
+        "Lakhta_Tower_Office_F68_SkyOffice",
+    )
+    for dname in blockd3_mesh_names:
+        if dname in corr_bvhs:
+            continue
+        do = bpy.data.objects.get(dname)
+        if do is not None and do.type == "MESH" and do.data is not None:
+            dmw = do.matrix_world
+            dm = do.data
+            dm.calc_loop_triangles()
+            dverts = [dmw @ v.co for v in dm.vertices]
+            dtris = [(t.vertices[0], t.vertices[1], t.vertices[2]) for t in dm.loop_triangles]
+            if dtris:
+                corr_bvhs[dname] = _BVHTreeCorr.FromPolygons(dverts, dtris)
+
+    # 1) 10 Café Guests & 2F Gallery Visitors (BlockD3_01..10) in 2-Story Entrance 13 Passage & «PA PA POWER COFFEE» Lounge
+    cafe_specs = [
+        ("SPB_Activity_Ped_BlockD3_01", _CAFE_SPOTS[0],  1.15, 1.78, "walk",  0),
+        ("SPB_Activity_Ped_BlockD3_02", _CAFE_SPOTS[1],  2.65, 1.70, "stand", 3),
+        ("SPB_Activity_Ped_BlockD3_03", _CAFE_SPOTS[2],  1.45, 1.76, "stand", 4),
+        ("SPB_Activity_Ped_BlockD3_04", _CAFE_SPOTS[3],  0.35, 1.80, "walk",  2),
+        ("SPB_Activity_Ped_BlockD3_05", _CAFE_SPOTS[4], -0.85, 1.69, "stand", 5),
+        ("SPB_Activity_Ped_BlockD3_06", _CAFE_SPOTS[5], -0.15, 1.74, "walk",  1),
+        ("SPB_Activity_Ped_BlockD3_07", _CAFE_SPOTS[6],  0.10, 1.77, "walk",  4),
+        ("SPB_Activity_Ped_BlockD3_08", _CAFE_SPOTS[7],  1.35, 1.71, "stand", 2),
+        ("SPB_Activity_Ped_BlockD3_09", _CAFE_SPOTS[8],  1.55, 1.79, "stand", 0),
+        ("SPB_Activity_Ped_BlockD3_10", _CAFE_SPOTS[9],  2.95, 1.68, "walk",  3),
+    ]
+    for dname, (wx, wy, fbz), dyaw, dh, dpose, didx in cafe_specs:
+        wz = _corr_ray_z(("Lakhta_Visitor_Entrance13_And_WC",), wx, wy, fbz + 0.25, fbz - 0.25, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
+    # 2) 14 Office Professionals (BlockD3_11..24) across F20 Open-Plan HQ, F42 Executive Lounge/Boardroom & F68 Sky-Office
+    #    Strictly clear of FM core partitions, Ficus planters, desks, chairs & curved glass facade!
+    office_meta = [
+        # (name, spot_override_or_idx, yaw_off_from_radial_out, height, pose, proto_idx, floor_mesh)
+        ("SPB_Activity_Ped_BlockD3_11",  0,                      0.35, 1.79, "walk",  0, "Lakhta_Tower_Office_F20_OpenPlan"),
+        ("SPB_Activity_Ped_BlockD3_12",  1,                     -2.59, 1.70, "walk",  3, "Lakhta_Tower_Office_F20_OpenPlan"),
+        ("SPB_Activity_Ped_BlockD3_13",  2,                      0.00, 1.81, "stand", 1, "Lakhta_Tower_Office_F20_OpenPlan"),
+        ("SPB_Activity_Ped_BlockD3_14", (-2.20, 25.80, 84.015), -0.45, 1.72, "walk",  5, "Lakhta_Tower_Office_F20_OpenPlan"),
+        ("SPB_Activity_Ped_BlockD3_15",  4,                      1.25, 1.76, "walk",  2, "Lakhta_Tower_Office_F20_OpenPlan"),
+        ("SPB_Activity_Ped_BlockD3_16",  5,                      0.40, 1.78, "walk",  4, "Lakhta_Tower_Office_F42_Boardroom_Lounge"),
+        ("SPB_Activity_Ped_BlockD3_17", (21.40, 10.60, 176.415), 0.15, 1.69, "stand", 3, "Lakhta_Tower_Office_F42_Boardroom_Lounge"),
+        ("SPB_Activity_Ped_BlockD3_18",  7,                      0.00, 1.80, "stand", 0, "Lakhta_Tower_Office_F42_Boardroom_Lounge"),
+        ("SPB_Activity_Ped_BlockD3_19",  8,                      0.30, 1.74, "walk",  1, "Lakhta_Tower_Office_F42_Boardroom_Lounge"),
+        ("SPB_Activity_Ped_BlockD3_20",  9,                     -2.69, 1.71, "stand", 5, "Lakhta_Tower_Office_F42_Boardroom_Lounge"),
+        ("SPB_Activity_Ped_BlockD3_21", 10,                      0.00, 1.77, "stand", 4, "Lakhta_Tower_Office_F68_SkyOffice"),
+        ("SPB_Activity_Ped_BlockD3_22", (12.80, 11.40, 285.615),-1.35, 1.68, "walk",  2, "Lakhta_Tower_Office_F68_SkyOffice"),
+        ("SPB_Activity_Ped_BlockD3_23", 12,                      0.50, 1.80, "walk",  0, "Lakhta_Tower_Office_F68_SkyOffice"),
+        ("SPB_Activity_Ped_BlockD3_24", 13,                      0.00, 1.73, "stand", 2, "Lakhta_Tower_Office_F68_SkyOffice"),
+    ]
+    for dname, s_spec, y_off, dh, dpose, didx, fmesh in office_meta:
+        wx, wy, fbz = _OFFICE_SPOTS[s_spec] if isinstance(s_spec, int) else s_spec
+        dyaw = math.atan2(wy, wx) + y_off
+        wz = _corr_ray_z((fmesh,), wx, wy, fbz + 0.25, fbz - 0.25, fbz)
+        proto_pool = walking_protos if dpose == "walk" else standing_protos
+        created.append(_build_standing_pedestrian(
+            dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
+        ))
+
     return created
 
 

@@ -596,6 +596,9 @@ def ensure_interior_materials(materials_dict: dict | None = None) -> dict:
         "atrium_ivy_mound": ("Mat_Atrium_Ivy_Mound_Fallback", _build_principled((0.07, 0.24, 0.06, 1.0), 0.0, 0.44)),
         "atrium_pebble_gravel": ("Mat_Atrium_Pebble_Gravel_Fallback", _build_principled((0.50, 0.46, 0.39, 1.0), 0.0, 0.68)),
         "atrium_smoked_glass": ("Mat_Atrium_Smoked_Glass_Fallback", _build_principled((0.08, 0.11, 0.14, 1.0), 0.0, 0.05, transmission=0.72, ior=1.52)),
+        "office_acoustic_felt": ("Mat_Office_Acoustic_Felt_Fallback", _build_principled((0.48, 0.51, 0.54, 1.0), 0.0, 0.90)),
+        "office_gazprom_coffer_blue": ("Mat_Office_Gazprom_Coffer_Blue_Fallback", _build_principled((0.07, 0.28, 0.48, 1.0), 0.04, 0.68)),
+        "office_baffle_led_3500k": ("Mat_Office_Baffle_LED_3500K_Fallback", _build_principled((1.0, 0.95, 0.86, 1.0), 0.0, 0.24, emission=(1.0, 0.92, 0.78, 1.0), em_strength=3.2)),
     }
     for key, (mat_name, fn) in realism_specs.items():
         if key not in mats or mats[key] is None:
@@ -637,6 +640,39 @@ MFB_ATRIUM_SPOTS = [
     _mfb_atr_world(-10.2, -2.5, 16.00),  # Lower swooping cantilevered bridge (sky1 center span)
     _mfb_atr_world(-9.0, -3.5, 20.60),   # Upper swooping cantilevered bridge (sky2 SW span)
     _mfb_atr_world(-4.5, +5.5, 21.40),   # Upper swooping cantilevered bridge (sky2 center span)
+]
+
+
+# ==============================================================================
+# EXPORTED WALKABLE PANORAMIC TOWER OFFICE SPOTS FOR @city_life_h (SPRINT 40)
+# ==============================================================================
+def _tower_polar_spot(fl: int, petal_idx: int, d_ang_deg: float, r_val: float) -> tuple[float, float, float]:
+    """Computes exact world (x, y, z) walkable office spot on floor `fl` relative to petal axis."""
+    z_fl = fl * FLOOR_HEIGHT
+    ang = lg.get_twist_angle(z_fl) + petal_idx * (2.0 * math.pi / 5.0) + math.radians(d_ang_deg)
+    return (round(r_val * math.cos(ang), 3), round(r_val * math.sin(ang), 3), round(z_fl + 0.015, 3))
+
+
+# 14 verified walkable (x, y, z) 3-tuples across F20 (Open-Plan HQ), F42 (Boardroom & Gazprom Blue Lounge)
+# and F68 (High-Altitude Sky-Office), strictly clear of desks, tables, chairs, glass walls, planters & columns.
+TOWER_OFFICE_SPOTS = [
+    # F20 Open-Plan HQ Floor (Z = 84.015m) — main ring corridor & workstation cross-aisles (5 spots)
+    _tower_polar_spot(20, 0, -14.0, 16.0),   # Petal 0 inner corridor approaching collaborative desk bays
+    _tower_polar_spot(20, 0, +16.0, 16.2),   # Petal 0 north-east corridor past ficus planter
+    _tower_polar_spot(20, 0,   0.0, 27.6),   # Petal 0 panoramic perimeter promenade overlook
+    _tower_polar_spot(20, 1, -12.0, 16.2),   # Petal 1 inner corridor near collaborative bay
+    _tower_polar_spot(20, 1,   0.0, 27.6),   # Petal 1 panoramic perimeter walk
+    # F42 Executive Boardroom & Gazprom Blue Lounge (Z = 176.415m) — lounge & boardroom aisles (5 spots)
+    _tower_polar_spot(42, 0, -16.0, 16.2),   # Petal 0 Gazprom-blue lounge arrival corridor
+    _tower_polar_spot(42, 0, +14.0, 16.4),   # Petal 0 lounge walk beside coffee bar & greenery planter
+    _tower_polar_spot(42, 0,  -4.0, 25.0),   # Petal 0 panoramic window promenade behind wingback chairs
+    _tower_polar_spot(42, 1, -15.0, 16.2),   # Petal 1 corridor outside glass-walled executive boardroom
+    _tower_polar_spot(42, 1, +12.0, 21.8),   # Petal 1 panoramic side walkway beside boardroom
+    # F68 High-Altitude Sky-Office Floor (Z = 285.615m) — panoramic sky-lounge & walkways (4 spots)
+    _tower_polar_spot(68, 0, -15.0, 14.4),   # Petal 0 sky-lounge corridor overlooking Gulf of Finland
+    _tower_polar_spot(68, 0, +14.0, 15.2),   # Petal 0 panoramic perimeter sky-walk
+    _tower_polar_spot(68, 1, -14.0, 14.4),   # Petal 1 sky-office arrival walkway
+    _tower_polar_spot(68, 2,   0.0, 15.6),   # Petal 2 executive sky-bay overlook
 ]
 
 
@@ -4077,6 +4113,813 @@ def _clean_legacy_tunnel_primitives(visitor_dict: dict, mats: dict | None = None
 
 
 # ==============================================================================
+# 7B. SPRINT 40 (BLOCK D.3) — FURNISHED PANORAMIC OFFICE FLOORS (F20, F42, F68)
+# ==============================================================================
+
+def _safe_floor_r_max(fl: int, world_angle: float, margin: float = 1.10) -> float:
+    """Strict tightest twisted 5-petal inner glass radius across the full height of floor `fl`."""
+    z0 = fl * FLOOR_HEIGHT
+    z1 = (fl + 1) * FLOOR_HEIGHT - SLAB_THICKNESS
+    r_min_glass = min(
+        _petal_radius_at_angle(z0, world_angle),
+        _petal_radius_at_angle(0.5 * (z0 + z1), world_angle),
+        _petal_radius_at_angle(z1, world_angle),
+    )
+    return r_min_glass - margin
+
+
+def _build_office_primitives(bm):
+    """Returns fast O(1) direct BMesh builders (ZERO bmesh.ops primitive calls)."""
+
+    def _box(cx, cy, cz, sx, sy, sz, yaw=0.0, mat_idx=0, top_mat=None):
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        local = (
+            (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+            (-hx, -hy,  hz), (hx, -hy,  hz), (hx, hy,  hz), (-hx, hy,  hz),
+        )
+        vs = [bm.verts.new((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca, cz + lz)) for (lx, ly, lz) in local]
+        quads = (
+            (vs[0], vs[3], vs[2], vs[1]),
+            (vs[4], vs[5], vs[6], vs[7]),
+            (vs[0], vs[1], vs[5], vs[4]),
+            (vs[1], vs[2], vs[6], vs[5]),
+            (vs[2], vs[3], vs[7], vs[6]),
+            (vs[3], vs[0], vs[4], vs[7]),
+        )
+        for qi, q in enumerate(quads):
+            try:
+                f = bm.faces.new(q)
+                f.material_index = top_mat if (qi == 1 and top_mat is not None) else mat_idx
+            except ValueError:
+                pass
+
+    def _cyl(cx, cy, z0, z1, r0, r1=None, segs=12, mat_idx=0, smooth=True):
+        if z1 <= z0 + 1e-4:
+            return
+        rt = r0 if r1 is None else r1
+        rb = []
+        rt_v = []
+        step = (2.0 * math.pi) / segs
+        for i in range(segs):
+            a = i * step
+            ca, sa = math.cos(a), math.sin(a)
+            rb.append(bm.verts.new((cx + r0 * ca, cy + r0 * sa, z0)))
+            rt_v.append(bm.verts.new((cx + rt * ca, cy + rt * sa, z1)))
+        for i in range(segs):
+            inxt = (i + 1) % segs
+            try:
+                f = bm.faces.new((rb[i], rb[inxt], rt_v[inxt], rt_v[i]))
+                f.material_index = mat_idx
+                f.smooth = smooth
+            except ValueError:
+                pass
+        for cap in (tuple(reversed(rb)), tuple(rt_v)):
+            try:
+                fc = bm.faces.new(cap)
+                fc.material_index = mat_idx
+            except ValueError:
+                pass
+
+    def _strut(p0, p1, r0, r1=None, segs=6, mat_idx=0, smooth=True):
+        v0 = Vector(p0)
+        v1 = Vector(p1)
+        diff = v1 - v0
+        ln = diff.length
+        if ln < 1e-4:
+            return
+        ax = diff / ln
+        ref = Vector((0.0, 0.0, 1.0)) if abs(ax.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+        ua = ax.cross(ref).normalized()
+        va = ax.cross(ua).normalized()
+        rt = r0 if r1 is None else r1
+        ring0, ring1 = [], []
+        step = (2.0 * math.pi) / segs
+        for i in range(segs):
+            a = i * step
+            ca, sa = math.cos(a), math.sin(a)
+            dx = ua.x * ca + va.x * sa
+            dy = ua.y * ca + va.y * sa
+            dz = ua.z * ca + va.z * sa
+            ring0.append(bm.verts.new((v0.x + dx * r0, v0.y + dy * r0, v0.z + dz * r0)))
+            ring1.append(bm.verts.new((v1.x + dx * rt, v1.y + dy * rt, v1.z + dz * rt)))
+        for i in range(segs):
+            inxt = (i + 1) % segs
+            try:
+                f = bm.faces.new((ring0[i], ring0[inxt], ring1[inxt], ring1[i]))
+                f.material_index = mat_idx
+                f.smooth = smooth
+            except ValueError:
+                pass
+        for cap in (tuple(reversed(ring0)), tuple(ring1)):
+            try:
+                fc = bm.faces.new(cap)
+                fc.material_index = mat_idx
+            except ValueError:
+                pass
+
+    def _leaf_spray(center, scale, seed, mat_fol):
+        """Multi-angle botanical ovate leaf spray (5 crossed 5-vertex blades, ZERO spheres)."""
+        cx, cy, cz = center
+        for bi in range(5):
+            ang = seed * 6.283 + bi * 1.2566 + 0.22 * math.sin(seed * 4.7 + bi)
+            cd, sd = math.cos(ang), math.sin(ang)
+            nx, ny = -sd, cd
+            pitch = 0.30 + 0.35 * math.sin(seed * 6.1 + bi * 1.7)
+            blen = (0.36 + 0.12 * (bi % 2)) * scale
+            bw = 0.18 * scale
+            lift = (0.08 if bi % 2 == 0 else -0.05) * scale
+            v0 = bm.verts.new((cx, cy, cz))
+            v1 = bm.verts.new((cx + cd * blen * 0.36 + nx * bw * 0.85, cy + sd * blen * 0.36 + ny * bw * 0.85, cz + blen * 0.34 * pitch + lift + 0.06 * scale))
+            v2 = bm.verts.new((cx + cd * blen * 0.72 + nx * bw, cy + sd * blen * 0.72 + ny * bw, cz + blen * 0.46 * pitch + lift + 0.03 * scale))
+            v3 = bm.verts.new((cx + cd * blen, cy + sd * blen, cz + blen * 0.28 * pitch + lift - 0.03 * scale))
+            v4 = bm.verts.new((cx + cd * blen * 0.54 - nx * bw * 0.90, cy + sd * blen * 0.54 - ny * bw * 0.90, cz + blen * 0.38 * pitch + lift - 0.04 * scale))
+            try:
+                f = bm.faces.new((v0, v1, v2, v3, v4))
+                f.material_index = mat_fol
+            except ValueError:
+                pass
+
+    def _ficus_planter(cx, cy, z0, yaw, length=2.2, width=0.72, h_box=0.52, n_plants=3, seed=0.0,
+                       m_shell=3, m_soil=4, m_bark=10, m_fol=11):
+        """Architectural white oblong indoor planter with multi-branch Ficus/palm greenery (ZERO icospheres)."""
+        _box(cx, cy, z0 + h_box * 0.5, length, width, h_box, yaw=yaw, mat_idx=m_shell)
+        _box(cx, cy, z0 + h_box - 0.03, length - 0.10, width - 0.10, 0.07, yaw=yaw, mat_idx=m_soil)
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        for pi in range(n_plants):
+            u = 0.0 if n_plants == 1 else (-0.36 * length + 0.72 * length * (pi / float(n_plants - 1)))
+            px = cx + u * ca
+            py = cy + u * sa
+            pz = z0 + h_box
+            sd = seed + pi * 1.93
+            h_tree = 1.25 + 0.32 * ((pi + int(seed)) % 3)
+            # Multi-stemmed branching indoor Ficus / Areca palm
+            for st_i in range(3):
+                ang_s = sd * 2.4 + st_i * 2.094
+                p_mid = (px + 0.14 * math.cos(ang_s), py + 0.14 * math.sin(ang_s), pz + h_tree * 0.48)
+                p_top = (px + 0.28 * math.cos(ang_s + 0.2), py + 0.28 * math.sin(ang_s + 0.2), pz + h_tree * (0.85 + 0.15 * (st_i % 2)))
+                _strut((px, py, pz - 0.04), p_mid, 0.024, 0.016, segs=5, mat_idx=m_bark)
+                _strut(p_mid, p_top, 0.016, 0.008, segs=4, mat_idx=m_bark)
+                _leaf_spray(p_mid, scale=0.88, seed=sd + st_i * 1.3, mat_fol=m_fol)
+                _leaf_spray(p_top, scale=1.05, seed=sd + st_i * 2.7 + 0.4, mat_fol=m_fol)
+            _leaf_spray((px, py, pz + h_tree * 0.96), scale=0.95, seed=sd + 5.1, mat_fol=m_fol)
+
+    def _ergo_chair(cx, cy, z0, yaw, m_mesh=13, m_metal=5, m_dark=4):
+        """Sculpted ergonomic light-grey mesh task chair w/ reclined lumbar backrest & 5-star base (ref_d3_08)."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        # 5-star caster base + gas-lift stem
+        _cyl(cx, cy, z0 + 0.08, z0 + 0.44, 0.028, 0.024, segs=8, mat_idx=m_metal)
+        for k in range(5):
+            ka = yaw + k * (2.0 * math.pi / 5.0)
+            lx = cx + 0.29 * math.cos(ka)
+            ly = cy + 0.29 * math.sin(ka)
+            _strut((cx, cy, z0 + 0.10), (lx, ly, z0 + 0.05), 0.018, 0.014, segs=5, mat_idx=m_metal)
+            _cyl(lx, ly, z0, z0 + 0.05, 0.025, 0.025, segs=6, mat_idx=m_dark)
+        # Contoured waterfall seat cushion
+        _box(cx + 0.02 * ca, cy + 0.02 * sa, z0 + 0.46, 0.48, 0.46, 0.062, yaw=yaw, mat_idx=m_mesh)
+        # Reclined 3-segment ergonomic mesh backrest (lumbar curve + tapered upper shoulder frame)
+        _box(cx - 0.21 * ca, cy - 0.21 * sa, z0 + 0.62, 0.048, 0.44, 0.24, yaw=yaw, mat_idx=m_mesh)
+        _box(cx - 0.245 * ca, cy - 0.245 * sa, z0 + 0.84, 0.044, 0.42, 0.24, yaw=yaw, mat_idx=m_mesh)
+        _box(cx - 0.275 * ca, cy - 0.275 * sa, z0 + 1.00, 0.038, 0.36, 0.12, yaw=yaw, mat_idx=m_mesh)
+        # Sculpted brushed-aluminum rear Y-spine & side frame rails
+        _strut((cx - 0.12 * ca, cy - 0.12 * sa, z0 + 0.45), (cx - 0.26 * ca, cy - 0.26 * sa, z0 + 0.78), 0.022, 0.018, segs=6, mat_idx=m_metal)
+        for s_rail in (-0.215, +0.215):
+            _strut(
+                (cx - 0.21 * ca + s_rail * nx, cy - 0.21 * sa + s_rail * ny, z0 + 0.50),
+                (cx - 0.275 * ca + s_rail * 0.85 * nx, cy - 0.275 * sa + s_rail * 0.85 * ny, z0 + 1.05),
+                0.014, 0.012, segs=5, mat_idx=m_metal,
+            )
+        # Twin T-armrests
+        for s_arm in (-0.25, +0.25):
+            ax = cx - 0.02 * ca + s_arm * nx
+            ay = cy - 0.02 * sa + s_arm * ny
+            _strut((ax, ay, z0 + 0.46), (ax, ay, z0 + 0.65), 0.015, 0.013, segs=5, mat_idx=m_metal)
+            _box(ax + 0.02 * ca, ay + 0.02 * sa, z0 + 0.665, 0.26, 0.055, 0.026, yaw=yaw, mat_idx=m_dark)
+
+    def _workstation_pair(cx, cy, z0, yaw, m_white=3, m_felt=0, m_dark=4, m_metal=5, m_mesh=13):
+        """Back-to-back pair of matte-white collaborative desks with dual matte-black monitors,
+        keyboards, heather-grey acoustic felt divider, mobile pedestals & ergonomic mesh chairs (ref_d3_08)."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        desk_w, desk_d, desk_h = 1.62, 0.78, 0.74
+        # Central heather-grey acoustic felt desk privacy divider (`office_acoustic_felt`)
+        _box(cx, cy, z0 + desk_h + 0.20, desk_w - 0.04, 0.045, 0.44, yaw=yaw, mat_idx=m_felt)
+        for side in (-1.0, +1.0):
+            # Desk center offset ±0.41m from divider
+            dx = cx + side * 0.41 * nx
+            dy = cy + side * 0.41 * ny
+            # Matte-white desktop + 4 slender brushed-steel legs
+            _box(dx, dy, z0 + desk_h, desk_w, desk_d, 0.035, yaw=yaw, mat_idx=m_white)
+            for lx_o in (-0.74, +0.74):
+                for ly_o in (-0.32, +0.32):
+                    px = dx + lx_o * ca + ly_o * nx
+                    py = dy + lx_o * sa + ly_o * ny
+                    _cyl(px, py, z0, z0 + desk_h - 0.01, 0.022, 0.022, segs=6, mat_idx=m_metal)
+            # Dual angled 27" matte-black monitors on slim stands facing the seated user
+            for m_off in (-0.34, +0.34):
+                mx = dx + m_off * ca - side * 0.20 * nx
+                my = dy + m_off * sa - side * 0.20 * ny
+                m_yaw = yaw + (0.08 if m_off < 0 else -0.08) * side
+                _cyl(mx, my, z0 + desk_h + 0.01, z0 + desk_h + 0.22, 0.018, 0.016, segs=6, mat_idx=m_dark)
+                _box(mx, my, z0 + desk_h + 0.02, 0.18, 0.14, 0.015, yaw=yaw, mat_idx=m_dark)
+                _box(mx, my, z0 + desk_h + 0.34, 0.58, 0.026, 0.34, yaw=m_yaw, mat_idx=m_dark)
+            # Slim keyboard + mouse pad + IP phone
+            kx = dx + side * 0.14 * nx
+            ky = dy + side * 0.14 * ny
+            _box(kx, ky, z0 + desk_h + 0.024, 0.42, 0.14, 0.014, yaw=yaw, mat_idx=m_dark)
+            _box(kx + 0.36 * ca, ky + 0.36 * sa, z0 + desk_h + 0.022, 0.14, 0.16, 0.012, yaw=yaw, mat_idx=m_dark)
+            # Mobile white pedestal drawer with heather-grey acoustic felt top pad (`ref_d3_08`)
+            px_p = dx + 0.52 * ca + side * 0.05 * nx
+            py_p = dy + 0.52 * sa + side * 0.05 * ny
+            _box(px_p, py_p, z0 + 0.29, 0.42, 0.54, 0.54, yaw=yaw, mat_idx=m_white, top_mat=m_felt)
+            # Ergonomic light-grey mesh task chair facing inward toward desk
+            ch_x = dx - 0.08 * ca + side * 0.62 * nx
+            ch_y = dy - 0.08 * sa + side * 0.62 * ny
+            ch_yaw = yaw + (math.pi * 0.5 if side < 0 else -math.pi * 0.5)
+            _ergo_chair(ch_x, ch_y, z0, ch_yaw, m_mesh=m_mesh, m_metal=m_metal, m_dark=m_dark)
+
+    def _wingback_chair(cx, cy, z0, yaw, m_shell=0, m_cushion=13, m_metal=5):
+        """Sculpted Scandinavian high-back upholstered wingback lounge chair on 4-star pedestal (ref_d3_09)."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        # 4-star brushed-steel pedestal
+        _cyl(cx, cy, z0 + 0.10, z0 + 0.40, 0.030, 0.026, segs=8, mat_idx=m_metal)
+        for k in range(4):
+            ka = yaw + math.pi * 0.25 + k * (math.pi * 0.5)
+            _strut((cx, cy, z0 + 0.10), (cx + 0.35 * math.cos(ka), cy + 0.35 * math.sin(ka), z0 + 0.02), 0.019, 0.014, segs=5, mat_idx=m_metal)
+        # Rounded lounge seat deck + plush inner cushion
+        _box(cx + 0.04 * ca, cy + 0.04 * sa, z0 + 0.43, 0.62, 0.64, 0.10, yaw=yaw, mat_idx=m_shell)
+        _box(cx + 0.05 * ca, cy + 0.05 * sa, z0 + 0.50, 0.56, 0.56, 0.09, yaw=yaw, mat_idx=m_cushion)
+        # Reclined 3-tier sculpted high wingback spine (tapers elegantly from lumbar to winged headrest)
+        _box(cx - 0.25 * ca, cy - 0.25 * sa, z0 + 0.68, 0.09, 0.68, 0.34, yaw=yaw, mat_idx=m_shell)
+        _box(cx - 0.21 * ca, cy - 0.21 * sa, z0 + 0.68, 0.06, 0.58, 0.30, yaw=yaw, mat_idx=m_cushion)
+        _box(cx - 0.30 * ca, cy - 0.30 * sa, z0 + 0.96, 0.085, 0.72, 0.30, yaw=yaw, mat_idx=m_shell)
+        _box(cx - 0.26 * ca, cy - 0.26 * sa, z0 + 0.96, 0.055, 0.62, 0.26, yaw=yaw, mat_idx=m_cushion)
+        _box(cx - 0.34 * ca, cy - 0.34 * sa, z0 + 1.19, 0.08, 0.78, 0.22, yaw=yaw, mat_idx=m_shell)
+        _box(cx - 0.30 * ca, cy - 0.30 * sa, z0 + 1.19, 0.05, 0.66, 0.18, yaw=yaw, mat_idx=m_cushion)
+        # Swept low armrests + contoured upper ear-wings (stepped cleanly inward like ref_d3_09!)
+        for side in (-1.0, +1.0):
+            # Lower upholstered armrest
+            ax = cx + 0.02 * ca + side * 0.32 * nx
+            ay = cy + 0.02 * sa + side * 0.32 * ny
+            _box(ax, ay, z0 + 0.58, 0.54, 0.075, 0.22, yaw=yaw, mat_idx=m_shell)
+            # Upper flared head wing cheek angled outward by 14 degrees
+            wx = cx - 0.19 * ca + side * 0.37 * nx
+            wy = cy - 0.19 * sa + side * 0.37 * ny
+            _box(wx, wy, z0 + 1.08, 0.28, 0.07, 0.42, yaw=yaw + side * 0.24, mat_idx=m_shell)
+
+    def _exec_chair(cx, cy, z0, yaw, m_uphol=0, m_metal=5):
+        """Sleek sculpted reclined executive conference chair for F42 boardroom."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        _cyl(cx, cy, z0 + 0.08, z0 + 0.44, 0.028, 0.024, segs=8, mat_idx=m_metal)
+        for k in range(5):
+            ka = yaw + k * (2.0 * math.pi / 5.0)
+            _strut((cx, cy, z0 + 0.09), (cx + 0.29 * math.cos(ka), cy + 0.29 * math.sin(ka), z0 + 0.03), 0.017, 0.013, segs=5, mat_idx=m_metal)
+        _box(cx + 0.02 * ca, cy + 0.02 * sa, z0 + 0.47, 0.50, 0.48, 0.085, yaw=yaw, mat_idx=m_uphol)
+        # Reclined 3-segment contoured high executive backrest
+        _box(cx - 0.22 * ca, cy - 0.22 * sa, z0 + 0.65, 0.07, 0.48, 0.28, yaw=yaw, mat_idx=m_uphol)
+        _box(cx - 0.26 * ca, cy - 0.26 * sa, z0 + 0.90, 0.065, 0.46, 0.26, yaw=yaw, mat_idx=m_uphol)
+        _box(cx - 0.29 * ca, cy - 0.29 * sa, z0 + 1.10, 0.06, 0.38, 0.16, yaw=yaw, mat_idx=m_uphol)
+        for side in (-0.25, +0.25):
+            ax = cx + side * nx
+            ay = cy + side * ny
+            _strut((ax - 0.12 * ca, ay - 0.12 * sa, z0 + 0.48), (ax - 0.12 * ca, ay - 0.12 * sa, z0 + 0.66), 0.015, 0.013, segs=5, mat_idx=m_metal)
+            _box(ax - 0.01 * ca, ay - 0.01 * sa, z0 + 0.675, 0.30, 0.048, 0.028, yaw=yaw, mat_idx=m_metal)
+
+    def _cafe_chair(cx, cy, z0, yaw, m_seat=12, m_metal=5):
+        """Modern Gazprom-blue bucket café chair on angled 4-leg frame (ref_d3_09)."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        for sx in (-0.19, +0.19):
+            for sy in (-0.19, +0.19):
+                tx = cx + sx * ca + sy * nx
+                ty = cy + sx * sa + sy * ny
+                bx = cx + sx * 1.25 * ca + sy * 1.25 * nx
+                by = cy + sx * 1.25 * sa + sy * 1.25 * ny
+                _strut((bx, by, z0), (tx, ty, z0 + 0.44), 0.014, 0.014, segs=5, mat_idx=m_metal)
+        _box(cx, cy, z0 + 0.46, 0.46, 0.46, 0.06, yaw=yaw, mat_idx=m_seat)
+        _box(cx - 0.21 * ca, cy - 0.21 * sa, z0 + 0.66, 0.06, 0.46, 0.38, yaw=yaw, mat_idx=m_seat)
+
+    def _focus_pod(cx, cy, z0, yaw, m_oak=6, m_dark=4, m_glass=8, m_felt=0, m_led=2):
+        """Glazed acoustic quiet focus booth (2.1 x 1.45 x 2.30m) with internal desk & bench (ref_d3_09)."""
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        nx, ny = -sa, ca
+        pw, pd, ph = 2.10, 1.45, 2.30
+        # Warm architectural oak outer shell (floor, ceiling, rear & side walls)
+        _box(cx, cy, z0 + 0.05, pw, pd, 0.10, yaw=yaw, mat_idx=m_oak)
+        _box(cx, cy, z0 + ph - 0.06, pw, pd, 0.12, yaw=yaw, mat_idx=m_oak)
+        _box(cx - (pd * 0.5 - 0.05) * nx, cy - (pd * 0.5 - 0.05) * ny, z0 + ph * 0.5, pw, 0.10, ph, yaw=yaw, mat_idx=m_felt)
+        for side in (-1.0, +1.0):
+            _box(cx + side * (pw * 0.5 - 0.05) * ca, cy + side * (pw * 0.5 - 0.05) * sa, z0 + ph * 0.5, 0.10, pd, ph, yaw=yaw, mat_idx=m_oak)
+        # Front frameless dark-framed glass door panel
+        fx = cx + (pd * 0.5 - 0.04) * nx
+        fy = cy + (pd * 0.5 - 0.04) * ny
+        _box(fx, fy, z0 + ph * 0.5, pw - 0.18, 0.03, ph - 0.20, yaw=yaw, mat_idx=m_glass)
+        for j_o in (-pw * 0.46, 0.0, +pw * 0.46):
+            _box(fx + j_o * ca, fy + j_o * sa, z0 + ph * 0.5, 0.045, 0.06, ph - 0.16, yaw=yaw, mat_idx=m_dark)
+        # Internal compact oak shelf desk, felt bench & warm 3500K ceiling strip
+        _box(cx - 0.52 * ca, cy - 0.52 * sa, z0 + 0.74, 0.55, 0.90, 0.04, yaw=yaw, mat_idx=m_oak)
+        _box(cx + 0.52 * ca, cy + 0.52 * sa, z0 + 0.45, 0.52, 0.95, 0.10, yaw=yaw, mat_idx=m_felt)
+        _box(cx, cy, z0 + ph - 0.13, 1.15, 0.22, 0.03, yaw=yaw, mat_idx=m_led)
+
+    return {
+        "box": _box, "cyl": _cyl, "strut": _strut, "leaf_spray": _leaf_spray,
+        "ficus_planter": _ficus_planter, "ergo_chair": _ergo_chair,
+        "workstation_pair": _workstation_pair, "wingback_chair": _wingback_chair,
+        "exec_chair": _exec_chair, "cafe_chair": _cafe_chair, "focus_pod": _focus_pod,
+    }
+
+
+def _add_office_carpet_and_plenum(bm, fl: int, z_fl: float, r_in: float, m_carpet: int, m_corr: int, m_plenum: int, m_blind: int):
+    """Emits continuous 5-petal-following office carpet floor, corridor ring, dark ceiling plenum & perimeter blind pockets."""
+    n_seg = 90
+    z_c = z_fl + 0.015
+    z_pl = z_fl + 3.04
+    z_bl0 = z_fl + 2.82
+    r_mid = r_in + 2.10
+    ring_in = []
+    ring_mid = []
+    ring_out = []
+    pl_in = []
+    pl_out = []
+    bl_out_bot = []
+    bl_out_top = []
+    for i in range(n_seg):
+        a = (2.0 * math.pi * i) / n_seg
+        ca, sa = math.cos(a), math.sin(a)
+        r_out = max(r_mid + 0.5, _safe_floor_r_max(fl, a, margin=0.85))
+        ring_in.append(bm.verts.new((r_in * ca, r_in * sa, z_c)))
+        ring_mid.append(bm.verts.new((min(r_mid, r_out - 0.3) * ca, min(r_mid, r_out - 0.3) * sa, z_c)))
+        ring_out.append(bm.verts.new((r_out * ca, r_out * sa, z_c)))
+        pl_in.append(bm.verts.new((r_in * ca, r_in * sa, z_pl)))
+        pl_out.append(bm.verts.new((r_out * ca, r_out * sa, z_pl)))
+        bl_out_bot.append(bm.verts.new(((r_out - 0.06) * ca, (r_out - 0.06) * sa, z_bl0)))
+        bl_out_top.append(bm.verts.new(((r_out - 0.06) * ca, (r_out - 0.06) * sa, z_pl)))
+    for i in range(n_seg):
+        inxt = (i + 1) % n_seg
+        try:
+            f0 = bm.faces.new((ring_in[i], ring_mid[i], ring_mid[inxt], ring_in[inxt]))
+            f0.material_index = m_corr
+            f1 = bm.faces.new((ring_mid[i], ring_out[i], ring_out[inxt], ring_mid[inxt]))
+            f1.material_index = m_carpet
+            # Dark acoustic ceiling plenum facing downward
+            f2 = bm.faces.new((pl_in[i], pl_in[inxt], pl_out[inxt], pl_out[i]))
+            f2.material_index = m_plenum
+            # Charcoal roller-blind pelmet skirt along tilted perimeter glass head
+            f3 = bm.faces.new((bl_out_bot[i], bl_out_bot[inxt], bl_out_top[inxt], bl_out_top[i]))
+            f3.material_index = m_blind
+        except ValueError:
+            pass
+
+
+def _add_office_area_light(col, name: str, loc, energy: float, size_x: float, size_y: float,
+                           color=(1.0, 0.94, 0.84), f_on: int = 480, total_frames: int = 1440):
+    ldata = bpy.data.lights.get(name + "_Data")
+    if ldata is None:
+        ldata = bpy.data.lights.new(name + "_Data", type="AREA")
+    ldata.shape = "RECTANGLE"
+    ldata.size = size_x
+    ldata.size_y = size_y
+    ldata.energy = energy
+    ldata.color = color
+    lobj = bpy.data.objects.get(name)
+    if lobj is None:
+        lobj = bpy.data.objects.new(name, ldata)
+    else:
+        lobj.data = ldata
+    lobj.location = Vector(loc)
+    lobj.rotation_euler = (0.0, 0.0, 0.0)
+    lobj.visible_camera = False
+    lobj.visible_glossy = False
+    lobj.visible_transmission = False
+    if lobj.name not in col.objects:
+        col.objects.link(lobj)
+    _keyframe_visibility(lobj, [(f_on, total_frames)], total_frames=total_frames)
+    return lobj
+
+
+def build_panoramic_office_floors(parent_col, mats: dict) -> list[bpy.types.Object]:
+    """
+    Sprint 40 (Block D.3): Builds 3 1-to-1 photo-grade furnished panoramic office floors
+    inside Lakhta Tower (`F20` Open-Plan HQ `ref_d3_08`, `F42` Executive Boardroom &
+    Gazprom Blue Lounge `ref_d3_09`, and `F68` High-Altitude Sky-Office `ref_d3_07`).
+    Every element is strictly clamped inside `_safe_floor_r_max` (>=1.0m inside twisted
+    outer glass curtain wall, >=0.85m outside concrete core & clear of perimeter columns).
+    """
+    col = _get_or_create_collection("Lakhta_Interior_Panoramic_Offices", parent_col)
+    tf = _resolve_total_frames()
+    f_on = 480
+
+    # Unified 14-slot material palette (all procedural Cycles PBR, 0 TEX_IMAGE, 0 None)
+    office_mats = [
+        mats["office_acoustic_felt"],        # 0: heather-grey acoustic felt (dividers, wingback, cushions)
+        mats["office_gazprom_coffer_blue"],  # 1: signature Gazprom deep navy-cobalt ceiling coffers
+        mats["office_baffle_led_3500k"],     # 2: luminous 3500K diurnal suspended LED baffles/discs
+        mats["visitor_white_sculpt"],        # 3: matte-white desk tops, white acoustic ceiling clouds, planters
+        mats["visitor_dark_slot"],           # 4: dark ceiling plenum, HVAC ducts, monitors, charcoal shells
+        mats["brushed_stainless"],           # 5: desk legs, chair bases, glass mullions, coffee bar chrome
+        mats["visitor_oak_treads"],          # 6: warm architectural oak (boardroom table, focus pods, café)
+        mats["visitor_dark_marble"],         # 7: dark veined marble (boardroom spine inlay, coffee bar counter)
+        mats["interior_glass"],              # 8: frameless acoustic conference & focus-pod glass
+        mats["visitor_light_terrazzo"],      # 9: pale-grey architectural carpet tile & executive corridor
+        mats["visitor_tree_bark"],           # 10: branching Ficus / palm stems
+        mats["visitor_foliage_canopy"],      # 11: indoor botanical leaf sprays (ZERO icospheres!)
+        mats["exhibition_cobalt_blue"],      # 12: vibrant Gazprom azure lounge rug & café chairs
+        mats["ceiling_acoustic"],            # 13: soft light-grey mesh task chair upholstery
+    ]
+
+    def _make_clearance_fn(fl: int, r_core_val: float):
+        col_xy = [(cx, cy) for (cx, cy, _) in lg.get_column_positions(fl)]
+        def _is_clear(x: float, y: float, item_r: float = 0.85, glass_margin: float = 1.05) -> bool:
+            r = math.hypot(x, y)
+            if r < r_core_val + 0.80 + item_r:
+                return False
+            ang = math.atan2(y, x)
+            if r + item_r > _safe_floor_r_max(fl, ang, margin=glass_margin):
+                return False
+            for cx, cy in col_xy:
+                if math.hypot(x - cx, y - cy) < 1.05 + item_r:
+                    return False
+            return True
+        return _is_clear
+
+    def _finalize(bm, mesh_name: str, obj_name: str, fl_num: int):
+        mesh = bpy.data.meshes.get(mesh_name)
+        if mesh is None:
+            mesh = bpy.data.meshes.new(mesh_name)
+        mesh.materials.clear()
+        for m in office_mats:
+            mesh.materials.append(m)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = _link_mesh_object(obj_name, mesh, collection=col)
+        obj["zone"] = f"TOWER_OFFICE_F{fl_num}"
+        obj["floor_number"] = fl_num
+        _keyframe_visibility(obj, [(f_on, tf)], total_frames=tf)
+        return obj
+
+    created = []
+
+    # ==========================================================================
+    # FLOOR 1: F20 — OPEN-PLAN HQ FLOOR (Z = 84.00m, ref_d3_08)
+    # ==========================================================================
+    fl20 = 20
+    z20 = fl20 * FLOOR_HEIGHT
+    r_core20 = lg.get_core_radius(z20)
+    is_clear20 = _make_clearance_fn(fl20, r_core20)
+    th20 = lg.get_twist_angle(z20)
+    bm20 = bmesh.new()
+    P20 = _build_office_primitives(bm20)
+
+    _add_office_carpet_and_plenum(bm20, fl20, z20, r_core20 + 0.55, m_carpet=9, m_corr=0, m_plenum=4, m_blind=4)
+
+    # Exposed circular black ceiling HVAC trunk ducts hugging inner ring + radial petal branches
+    for di in range(25):
+        a0 = (2.0 * math.pi * di) / 25.0
+        a1 = (2.0 * math.pi * (di + 1)) / 25.0
+        r_d = r_core20 + 4.2
+        P20["strut"]((r_d * math.cos(a0), r_d * math.sin(a0), z20 + 2.94),
+                     (r_d * math.cos(a1), r_d * math.sin(a1), z20 + 2.94), 0.16, 0.16, segs=8, mat_idx=4)
+
+    for k in range(5):
+        ang_p = th20 + k * (2.0 * math.pi / 5.0)
+        ux, uy = math.cos(ang_p), math.sin(ang_p)
+        tx, ty = -uy, ux
+        # Radial ceiling HVAC duct + 30 collaborative workstations (3 back-to-back pairs = 6 desks per petal!)
+        P20["strut"](((r_core20 + 3.8) * ux, (r_core20 + 3.8) * uy, z20 + 2.94),
+                     (26.5 * ux, 26.5 * uy, z20 + 2.94), 0.15, 0.15, segs=8, mat_idx=4)
+        # 2 parallel workstation benches per petal bay (r = 19.6m & 23.6m, 3 desks along tangent = 6 desks/petal -> 30 total!)
+        for r_row, n_pairs in ((19.6, 2), (23.4, 1)):
+            for pi in range(n_pairs):
+                t_off = 0.0 if n_pairs == 1 else (-1.85 + pi * 3.70)
+                wx = r_row * ux + t_off * tx
+                wy = r_row * uy + t_off * ty
+                if is_clear20(wx, wy, item_r=1.35):
+                    P20["workstation_pair"](wx, wy, z20 + 0.015, yaw=ang_p + math.pi * 0.5)
+
+        # Suspended matte-white square acoustic ceiling panels rimmed with glowing 3500K LED strips (`ref_d3_08`!)
+        for r_cld, t_list in ((17.4, (-4.2, 0.0, 4.2)), (20.8, (-5.2, -1.8, 1.8, 5.2)), (24.2, (-3.4, 0.0, 3.4)), (27.2, (-1.6, 1.6))):
+            for t_c in t_list:
+                cx_c = r_cld * ux + t_c * tx
+                cy_c = r_cld * uy + t_c * ty
+                if is_clear20(cx_c, cy_c, item_r=1.15, glass_margin=1.15):
+                    # Thin matte-white suspended acoustic cloud (`2.1 x 2.1m`) + glowing 3500K perimeter LED strips
+                    P20["box"](cx_c, cy_c, z20 + 2.84, 2.05, 2.05, 0.05, yaw=ang_p, mat_idx=3)
+                    P20["box"](cx_c + 1.06 * ux, cy_c + 1.06 * uy, z20 + 2.835, 0.07, 2.08, 0.038, yaw=ang_p, mat_idx=2)
+                    P20["box"](cx_c - 1.06 * ux, cy_c - 1.06 * uy, z20 + 2.835, 0.07, 2.08, 0.038, yaw=ang_p, mat_idx=2)
+                    # Slim suspension rods up to plenum
+                    for su in (-0.85, 0.85):
+                        rx = cx_c + su * ux
+                        ry = cy_c + su * uy
+                        P20["cyl"](rx, ry, z20 + 2.86, z20 + 3.04, 0.008, 0.008, segs=4, mat_idx=5)
+
+        # 2 Architectural white indoor Ficus planters per petal framing inner corridor & flank vista
+        for r_pl, t_pl, p_yaw_off, sd_p in ((17.2, -5.2, 0.0, k * 3.1), (17.2, +5.2, 0.0, k * 3.1 + 1.7)):
+            px_f = r_pl * ux + t_pl * tx
+            py_f = r_pl * uy + t_pl * ty
+            if is_clear20(px_f, py_f, item_r=0.95):
+                P20["ficus_planter"](px_f, py_f, z20 + 0.015, yaw=ang_p + math.pi * 0.5 + p_yaw_off,
+                                     length=2.1, width=0.68, h_box=0.52, n_plants=3, seed=sd_p)
+
+        # Glazed acoustic phone/focus booth tucked in each petal valley (ang_p + 36 deg)
+        ang_v = ang_p + math.radians(36.0)
+        vx_f, vy_f = 18.2 * math.cos(ang_v), 18.2 * math.sin(ang_v)
+        if is_clear20(vx_f, vy_f, item_r=1.25):
+            P20["focus_pod"](vx_f, vy_f, z20 + 0.015, yaw=ang_v - math.pi * 0.5)
+
+    created.append(_finalize(bm20, "Mesh_Lakhta_Tower_Office_F20_OpenPlan", "Lakhta_Tower_Office_F20_OpenPlan", fl20))
+    # Crisp 3500K open-plan office fill lights in Hero Petals 0 & 1 of F20
+    for k_l in range(2):
+        al = th20 + k_l * (2.0 * math.pi / 5.0)
+        _add_office_area_light(col, f"Lakhta_Office_F20_Light_P{k_l}", (21.5 * math.cos(al), 21.5 * math.sin(al), z20 + 2.74),
+                               energy=920.0, size_x=5.2, size_y=5.2, color=(1.0, 0.95, 0.88), f_on=f_on, total_frames=tf)
+
+    # ==========================================================================
+    # FLOOR 2: F42 — EXECUTIVE BOARDROOM & GAZPROM BLUE LOUNGE (Z = 176.40m, ref_d3_09)
+    # ==========================================================================
+    fl42 = 42
+    z42 = fl42 * FLOOR_HEIGHT
+    r_core42 = lg.get_core_radius(z42)
+    is_clear42 = _make_clearance_fn(fl42, r_core42)
+    th42 = lg.get_twist_angle(z42)
+    bm42 = bmesh.new()
+    P42 = _build_office_primitives(bm42)
+
+    _add_office_carpet_and_plenum(bm42, fl42, z42, r_core42 + 0.55, m_carpet=0, m_corr=9, m_plenum=4, m_blind=4)
+
+    # --- HERO ZONE A (Petal 0): GAZPROM-BLUE GEOMETRIC COFFER EXECUTIVE LOUNGE (`ref_d3_09`) ---
+    ang_l0 = th42
+    ulx, uly = math.cos(ang_l0), math.sin(ang_l0)
+    tlx, tly = -uly, ulx
+
+    # Circular Gazprom-blue lounge rug (`r=3.1m`, Z=z42+0.022m) centered at r=21.2m
+    rg_x, rg_y = 21.2 * ulx, 21.2 * uly
+    P42["cyl"](rg_x, rg_y, z42 + 0.015, z42 + 0.028, 3.15, 3.15, segs=32, mat_idx=12, smooth=False)
+
+    # Signature Gazprom-Blue Geometric Triangular Acoustic Ceiling Coffers (`office_gazprom_coffer_blue`, `ref_d3_09`!)
+    # Radial + diagonal criss-cross deep navy-cobalt structural coffer ribs at Z = z42 + 2.74..3.02m!
+    coffer_nodes = []
+    for r_cg, t_vals in ((16.8, (-5.4, -1.8, 1.8, 5.4)), (20.4, (-6.2, -2.0, 2.0, 6.2)), (24.0, (-4.2, 0.0, 4.2))):
+        row_n = []
+        for tv in t_vals:
+            nx_c = r_cg * ulx + tv * tlx
+            ny_c = r_cg * uly + tv * tly
+            if is_clear42(nx_c, ny_c, item_r=0.45, glass_margin=1.10):
+                row_n.append((nx_c, ny_c))
+        coffer_nodes.append(row_n)
+    # Connect adjacent nodes into crisp deep blue architectural triangular coffer beams (`H=0.28m, W=0.14m`)
+    def _coffer_rib(pa, pb):
+        dx_r, dy_r = pb[0] - pa[0], pb[1] - pa[1]
+        ln_r = math.hypot(dx_r, dy_r)
+        if ln_r < 0.2:
+            return
+        P42["box"](0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1]), z42 + 2.86, ln_r + 0.08, 0.14, 0.28,
+                   yaw=math.atan2(dy_r, dx_r), mat_idx=1)
+    for row in coffer_nodes:
+        for i in range(len(row) - 1):
+            _coffer_rib(row[i], row[i + 1])
+    for ri in range(len(coffer_nodes) - 1):
+        r0, r1 = coffer_nodes[ri], coffer_nodes[ri + 1]
+        for i, p0 in enumerate(r0):
+            for j, p1 in enumerate(r1):
+                if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) <= 6.8:
+                    _coffer_rib(p0, p1)
+    # Circular suspended 3500K white LED disc luminaires (`office_baffle_led_3500k`) + dark swirl HVAC diffusers
+    for r_d, t_d, rad_d in ((18.6, -3.6, 0.62), (18.6, +3.6, 0.62), (21.6, 0.0, 0.78), (22.8, -3.8, 0.58), (22.8, +3.8, 0.58), (25.2, 0.0, 0.58)):
+        dx_d = r_d * ulx + t_d * tlx
+        dy_d = r_d * uly + t_d * tly
+        if is_clear42(dx_d, dy_d, item_r=rad_d + 0.2, glass_margin=1.15):
+            P42["cyl"](dx_d, dy_d, z42 + 2.66, z42 + 2.74, rad_d, rad_d, segs=20, mat_idx=3)
+            P42["cyl"](dx_d, dy_d, z42 + 2.64, z42 + 2.67, rad_d * 0.90, rad_d * 0.90, segs=20, mat_idx=2)
+            P42["cyl"](dx_d, dy_d, z42 + 2.74, z42 + 3.04, 0.015, 0.015, segs=6, mat_idx=5)
+
+    # 6 Sculptural Charcoal & Heather-Grey Wingback Lounge Chairs around 3 Round Oak Café Tables on/near Blue Rug!
+    lounge_groups = [
+        (20.6, -0.4, 0, 1),   # Foreground hero pair on blue rug (heather-grey felt & deep navy wingbacks!)
+        (22.4, +2.0, 0, 13),  # Midground pair overlooking perimeter window
+        (22.6, -2.4, 1, 0),   # Left conversational pair
+    ]
+    for r_lg, t_lg, m_sh_a, m_sh_b in lounge_groups:
+        tx_t = r_lg * ulx + t_lg * tlx
+        ty_t = r_lg * uly + t_lg * tly
+        if not is_clear42(tx_t, ty_t, item_r=1.35):
+            continue
+        # Round oak-and-dark-steel pedestal café/meeting table
+        P42["cyl"](tx_t, ty_t, z42 + 0.025, z42 + 0.055, 0.28, 0.24, segs=12, mat_idx=5)
+        P42["cyl"](tx_t, ty_t, z42 + 0.055, z42 + 0.66, 0.036, 0.032, segs=8, mat_idx=5)
+        P42["cyl"](tx_t, ty_t, z42 + 0.66, z42 + 0.70, 0.48, 0.48, segs=18, mat_idx=6)
+        # Paired angled wingback lounge chairs facing across the round table
+        for s_wb, m_sh in ((-1.0, m_sh_a), (+1.0, m_sh_b)):
+            wx = tx_t + s_wb * 0.88 * tlx - 0.18 * ulx
+            wy = ty_t + s_wb * 0.88 * tly - 0.18 * uly
+            w_yaw = math.atan2(ty_t - wy, tx_t - wx)
+            P42["wingback_chair"](wx, wy, z42 + 0.025, yaw=w_yaw, m_shell=m_sh, m_cushion=(13 if m_sh != 13 else 0))
+
+    # Signature Floor Arc Lamp with Charcoal Drum Shade beside Hero Wingback (`ref_d3_09`)
+    al_x = 19.6 * ulx + 1.8 * tlx
+    al_y = 19.6 * uly + 1.8 * tly
+    if is_clear42(al_x, al_y, item_r=0.5):
+        P42["cyl"](al_x, al_y, z42 + 0.02, z42 + 0.06, 0.24, 0.24, segs=12, mat_idx=4)
+        P42["strut"]((al_x, al_y, z42 + 0.06), (al_x, al_y, z42 + 1.95), 0.018, 0.014, segs=6, mat_idx=4)
+        sh_x, sh_y = al_x - 0.55 * tlx, al_y - 0.55 * tly
+        P42["strut"]((al_x, al_y, z42 + 1.95), (sh_x, sh_y, z42 + 2.02), 0.014, 0.012, segs=6, mat_idx=4)
+        P42["cyl"](sh_x, sh_y, z42 + 1.66, z42 + 1.96, 0.28, 0.25, segs=14, mat_idx=4)
+        P42["cyl"](sh_x, sh_y, z42 + 1.68, z42 + 1.72, 0.22, 0.22, segs=12, mat_idx=2)
+
+    # 2 Café Tables with 4 Gazprom-Blue Bucket Chairs + 2 Glazed Acoustic Quiet Focus Pods (`ref_d3_09`!)
+    for r_cf, t_cf in ((18.6, -4.6), (18.6, +4.4)):
+        cx_cf = r_cf * ulx + t_cf * tlx
+        cy_cf = r_cf * uly + t_cf * tly
+        if is_clear42(cx_cf, cy_cf, item_r=1.05):
+            P42["cyl"](cx_cf, cy_cf, z42 + 0.015, z42 + 0.72, 0.032, 0.032, segs=8, mat_idx=5)
+            P42["box"](cx_cf, cy_cf, z42 + 0.73, 0.80, 0.80, 0.035, yaw=ang_l0, mat_idx=6)
+            for s_ch in (-0.72, +0.72):
+                chx = cx_cf + s_ch * ulx
+                chy = cy_cf + s_ch * uly
+                P42["cafe_chair"](chx, chy, z42 + 0.015, yaw=math.atan2(cy_cf - chy, cx_cf - chx), m_seat=12)
+
+    # Executive Coffee Bar Counter (dark marble + oak front + chrome espresso machine) on NE inner curve of Petal 0
+    cb_x = 16.0 * ulx + 3.4 * tlx
+    cb_y = 16.0 * uly + 3.4 * tly
+    if is_clear42(cb_x, cb_y, item_r=1.15):
+        P42["box"](cb_x, cb_y, z42 + 0.48, 3.6, 0.82, 0.94, yaw=ang_l0 + math.pi * 0.5, mat_idx=6, top_mat=7)
+        # Chrome espresso machine + cup warmer on counter
+        P42["box"](cb_x - 0.6 * tlx, cb_y - 0.6 * tly, z42 + 1.15, 0.72, 0.48, 0.44, yaw=ang_l0 + math.pi * 0.5, mat_idx=5)
+        P42["cyl"](cb_x + 0.7 * tlx, cb_y + 0.7 * tly, z42 + 0.96, z42 + 1.32, 0.14, 0.12, segs=10, mat_idx=4)
+
+    # 2 Lush White Oblong Indoor Greenery Planters (multi-branch Ficus/palms, ZERO icospheres!)
+    for r_pl42, t_pl42, sd42 in ((17.5, -2.0, 11.3), (17.5, +1.8, 17.9)):
+        px42 = r_pl42 * ulx + t_pl42 * tlx
+        py42 = r_pl42 * uly + t_pl42 * tly
+        if is_clear42(px42, py42, item_r=0.90):
+            P42["ficus_planter"](px42, py42, z42 + 0.015, yaw=ang_l0 + math.pi * 0.5,
+                                 length=2.4, width=0.76, h_box=0.52, n_plants=3, seed=sd42)
+
+    # 2 Acoustic Focus Pods in the Valley Alcove between Lounge (Petal 0) and Boardroom (Petal 1)
+    ang_v01 = th42 + math.radians(36.0)
+    for t_pd in (-1.25, +1.25):
+        pvx = 17.4 * math.cos(ang_v01) - t_pd * math.sin(ang_v01)
+        pvy = 17.4 * math.sin(ang_v01) + t_pd * math.cos(ang_v01)
+        if is_clear42(pvx, pvy, item_r=1.15):
+            P42["focus_pod"](pvx, pvy, z42 + 0.015, yaw=ang_v01 - math.pi * 0.5)
+
+    # --- HERO ZONE B (Petal 1): GLASS-WALLED PANORAMIC EXECUTIVE BOARDROOM (14 Chairs + Marble-Oak Table!) ---
+    ang_b1 = th42 + 1 * (2.0 * math.pi / 5.0)
+    ubx, uby = math.cos(ang_b1), math.sin(ang_b1)
+    tbx, tby = -uby, ubx
+    br_r = 21.0
+    br_x, br_y = br_r * ubx, br_r * uby
+
+    # Glass-walled panoramic executive boardroom enclosure (`9.8m x 5.8m`, floor-to-ceiling frameless glass + dark mullions!)
+    bw_len, bw_wid = 9.8, 5.8
+    # Core-side back glass wall (at r = br_r - 2.9m) with central double-door opening & side glass walls
+    for wall_s in (-bw_wid * 0.5, +bw_wid * 0.5):
+        # Inner wall (wall_s < 0) has open entry doorway; outer wall faces panoramic glass (left open for unobstructed view!)
+        if wall_s < 0:
+            for seg_t in (-3.1, +3.1):
+                wx = (br_r + wall_s) * ubx + seg_t * tbx
+                wy = (br_r + wall_s) * uby + seg_t * tby
+                P42["box"](wx, wy, z42 + 1.50, 3.4, 0.03, 2.96, yaw=ang_b1 + math.pi * 0.5, mat_idx=8)
+                P42["box"](wx, wy, z42 + 2.98, 3.4, 0.07, 0.08, yaw=ang_b1 + math.pi * 0.5, mat_idx=4)
+                P42["box"](wx, wy, z42 + 0.04, 3.4, 0.07, 0.06, yaw=ang_b1 + math.pi * 0.5, mat_idx=4)
+            # Slim vertical dark mullions framing entrance doorway
+            for m_t in (-4.8, -1.4, +1.4, +4.8):
+                mx = (br_r + wall_s) * ubx + m_t * tbx
+                my = (br_r + wall_s) * uby + m_t * tby
+                P42["box"](mx, my, z42 + 1.50, 0.06, 0.08, 2.98, yaw=ang_b1 + math.pi * 0.5, mat_idx=4)
+    # Left & Right glazed partition walls of boardroom (`t = ±4.9m`)
+    for side_t in (-bw_len * 0.5, +bw_len * 0.5):
+        wx = br_x + side_t * tbx
+        wy = br_y + side_t * tby
+        if is_clear42(wx, wy, item_r=0.4, glass_margin=0.95):
+            P42["box"](wx, wy, z42 + 1.50, bw_wid, 0.03, 2.96, yaw=ang_b1, mat_idx=8)
+            P42["box"](wx, wy, z42 + 2.98, bw_wid, 0.07, 0.08, yaw=ang_b1, mat_idx=4)
+            for m_r in (-2.8, 0.0, +2.8):
+                P42["box"](wx + m_r * ubx, wy + m_r * uby, z42 + 1.50, 0.06, 0.08, 2.98, yaw=ang_b1, mat_idx=4)
+
+    # Long Sculptural Marble-and-Oak Executive Boardroom Table (`7.4 x 2.05 x 0.75m`)
+    P42["box"](br_x, br_y, z42 + 0.75, 7.4, 2.05, 0.065, yaw=ang_b1 + math.pi * 0.5, mat_idx=6)
+    P42["box"](br_x, br_y, z42 + 0.785, 6.4, 0.68, 0.016, yaw=ang_b1 + math.pi * 0.5, mat_idx=7)
+    # 3 Sculpted Brushed-Steel & Dark-Marble Pedestal Plinths
+    for ped_t in (-2.4, 0.0, +2.4):
+        P42["box"](br_x + ped_t * tbx, br_y + ped_t * tby, z42 + 0.37, 0.65, 0.88, 0.71, yaw=ang_b1 + math.pi * 0.5, mat_idx=7)
+        P42["box"](br_x + ped_t * tbx, br_y + ped_t * tby, z42 + 0.04, 0.78, 1.02, 0.06, yaw=ang_b1 + math.pi * 0.5, mat_idx=5)
+    # 14 High-Back Executive Conference Chairs (6 per long side + 1 at each end!)
+    for side_r in (-1.38, +1.38):
+        for ci in range(6):
+            ct = -2.85 + ci * 1.14
+            chx = br_x + side_r * ubx + ct * tbx
+            chy = br_y + side_r * uby + ct * tby
+            P42["exec_chair"](chx, chy, z42 + 0.015, yaw=(ang_b1 if side_r < 0 else ang_b1 + math.pi))
+    for side_end in (-4.10, +4.10):
+        chx = br_x + side_end * tbx
+        chy = br_y + side_end * tby
+        P42["exec_chair"](chx, chy, z42 + 0.015, yaw=(ang_b1 + math.pi * 0.5 if side_end < 0 else ang_b1 - math.pi * 0.5))
+
+    # Executive Media Presentation Wall (oak acoustic slats + 98" matte-black display screen) on right end
+    mw_x = br_x - 4.72 * tbx
+    mw_y = br_y - 4.72 * tby
+    P42["box"](mw_x, mw_y, z42 + 1.55, 3.6, 0.14, 2.85, yaw=ang_b1, mat_idx=6)
+    P42["box"](mw_x + 0.10 * tbx, mw_y + 0.10 * tby, z42 + 1.62, 2.45, 0.06, 1.38, yaw=ang_b1, mat_idx=4)
+    P42["box"](mw_x + 0.07 * tbx, mw_y + 0.07 * tby, z42 + 1.62, 2.55, 0.04, 1.48, yaw=ang_b1, mat_idx=2)
+
+    # Suspended Architectural Linear 3500K LED Chandelier & Gazprom-Blue Acoustic Coffer Ring over Boardroom Table
+    P42["box"](br_x, br_y, z42 + 2.82, 7.6, 2.35, 0.14, yaw=ang_b1 + math.pi * 0.5, mat_idx=1)
+    P42["box"](br_x, br_y, z42 + 2.74, 7.1, 1.85, 0.045, yaw=ang_b1 + math.pi * 0.5, mat_idx=2)
+    P42["box"](br_x, br_y, z42 + 2.73, 6.5, 1.35, 0.055, yaw=ang_b1 + math.pi * 0.5, mat_idx=3)
+
+    # --- PETALS 2, 3, 4 on F42: Additional Executive Lounges & Coffer Lights for 360-degree Twilight Glow ---
+    for k_ex in (2, 3, 4):
+        ak = th42 + k_ex * (2.0 * math.pi / 5.0)
+        ux_e, uy_e = math.cos(ak), math.sin(ak)
+        tx_e, ty_e = -uy_e, ux_e
+        for r_l, t_l in ((20.5, -2.2), (20.5, +2.2), (23.8, 0.0)):
+            lx_e = r_l * ux_e + t_l * tx_e
+            ly_e = r_l * uy_e + t_l * ty_e
+            if is_clear42(lx_e, ly_e, item_r=1.1):
+                P42["cyl"](lx_e, ly_e, z42 + 2.68, z42 + 2.76, 0.72, 0.72, segs=16, mat_idx=1)
+                P42["cyl"](lx_e, ly_e, z42 + 2.65, z42 + 2.69, 0.62, 0.62, segs=16, mat_idx=2)
+                P42["cyl"](lx_e, ly_e, z42 + 0.015, z42 + 0.68, 0.032, 0.032, segs=6, mat_idx=5)
+                P42["cyl"](lx_e, ly_e, z42 + 0.68, z42 + 0.72, 0.52, 0.52, segs=14, mat_idx=6)
+                P42["wingback_chair"](lx_e - 0.85 * tx_e, ly_e - 0.85 * ty_e, z42 + 0.015, yaw=ak + math.pi * 0.5)
+                P42["wingback_chair"](lx_e + 0.85 * tx_e, ly_e + 0.85 * ty_e, z42 + 0.015, yaw=ak - math.pi * 0.5, m_shell=0, m_cushion=4)
+
+    created.append(_finalize(bm42, "Mesh_Lakhta_Tower_Office_F42_Boardroom_Lounge", "Lakhta_Tower_Office_F42_Boardroom_Lounge", fl42))
+    # Focused 3500K executive lighting in Petal 0 Lounge (+ soft upward wash onto Gazprom-blue coffers!) & Petal 1 Boardroom
+    _add_office_area_light(col, "Lakhta_Office_F42_Light_Lounge", (21.2 * ulx, 21.2 * uly, z42 + 2.58),
+                           energy=980.0, size_x=5.4, size_y=5.4, color=(1.0, 0.94, 0.85), f_on=f_on, total_frames=tf)
+    up_coffer = _add_office_area_light(col, "Lakhta_Office_F42_Light_CofferUp", (20.8 * ulx, 20.8 * uly, z42 + 1.95),
+                                       energy=360.0, size_x=4.2, size_y=4.2, color=(0.95, 0.96, 1.0), f_on=f_on, total_frames=tf)
+    up_coffer.rotation_euler = (math.pi, 0.0, 0.0)
+    _add_office_area_light(col, "Lakhta_Office_F42_Light_Boardroom", (br_x, br_y, z42 + 2.64),
+                           energy=920.0, size_x=7.0, size_y=2.4, color=(1.0, 0.95, 0.86), f_on=f_on, total_frames=tf)
+
+    # ==========================================================================
+    # FLOOR 3: F68 — HIGH-ALTITUDE SKY-OFFICE FLOOR (Z = 285.60m, ref_d3_07)
+    # ==========================================================================
+    fl68 = 68
+    z68 = fl68 * FLOOR_HEIGHT
+    r_core68 = lg.get_core_radius(z68)
+    is_clear68 = _make_clearance_fn(fl68, r_core68)
+    th68 = lg.get_twist_angle(z68)
+    bm68 = bmesh.new()
+    P68 = _build_office_primitives(bm68)
+
+    _add_office_carpet_and_plenum(bm68, fl68, z68, r_core68 + 0.55, m_carpet=9, m_corr=0, m_plenum=4, m_blind=4)
+
+    for k in range(5):
+        ang_s = th68 + k * (2.0 * math.pi / 5.0)
+        ux_s, uy_s = math.cos(ang_s), math.sin(ang_s)
+        tx_s, ty_s = -uy_s, ux_s
+
+        # 2 Back-to-back collaborative sky-workstations per petal (20 desks across 5 petals!)
+        for t_sk in (-1.45, +1.45):
+            wx = 16.4 * ux_s + t_sk * tx_s
+            wy = 16.4 * uy_s + t_sk * ty_s
+            if is_clear68(wx, wy, item_r=1.25, glass_margin=1.05):
+                P68["workstation_pair"](wx, wy, z68 + 0.015, yaw=ang_s + math.pi * 0.5)
+
+        # Panoramic Executive Sky-Lounge Pair at Petal Tip Overlook (`r = 18.8m`) + Ficus Planter
+        lx_s, ly_s = 18.8 * ux_s, 18.8 * uy_s
+        if is_clear68(lx_s, ly_s, item_r=1.15, glass_margin=1.05):
+            P68["cyl"](lx_s, ly_s, z68 + 0.015, z68 + 0.66, 0.032, 0.032, segs=6, mat_idx=5)
+            P68["cyl"](lx_s, ly_s, z68 + 0.66, z68 + 0.70, 0.45, 0.45, segs=14, mat_idx=6)
+            P68["wingback_chair"](lx_s - 0.85 * tx_s, ly_s - 0.85 * ty_s, z68 + 0.015, yaw=ang_s + math.pi * 0.35)
+            P68["wingback_chair"](lx_s + 0.85 * tx_s, ly_s + 0.85 * ty_s, z68 + 0.015, yaw=ang_s - math.pi * 0.35, m_shell=0, m_cushion=4)
+
+        px_s = 15.0 * ux_s + 3.2 * tx_s
+        py_s = 15.0 * uy_s + 3.2 * ty_s
+        if is_clear68(px_s, py_s, item_r=0.80):
+            P68["ficus_planter"](px_s, py_s, z68 + 0.015, yaw=ang_s + math.pi * 0.5,
+                                 length=1.8, width=0.62, h_box=0.50, n_plants=2, seed=30.0 + k * 2.3)
+
+        # Continuous luminous 3500K suspended sky-office ceiling baffle luminaires shining through curved glass (`ref_d3_07`!)
+        for r_b, t_vals_b in ((14.6, (-2.6, 0.0, 2.6)), (16.8, (-3.0, -1.0, 1.0, 3.0)), (19.0, (-1.2, 1.2))):
+            for tb in t_vals_b:
+                bx_b = r_b * ux_s + tb * tx_s
+                by_b = r_b * uy_s + tb * ty_s
+                if is_clear68(bx_b, by_b, item_r=0.85, glass_margin=1.05):
+                    P68["box"](bx_b, by_b, z68 + 2.86, 1.55, 0.42, 0.06, yaw=ang_s, mat_idx=3)
+                    P68["box"](bx_b, by_b, z68 + 2.82, 1.48, 0.32, 0.035, yaw=ang_s, mat_idx=2)
+
+        # Glazed sky-focus pod tucked in each valley
+        ang_vs = ang_s + math.radians(36.0)
+        fx_s, fy_s = 14.3 * math.cos(ang_vs), 14.3 * math.sin(ang_vs)
+        if is_clear68(fx_s, fy_s, item_r=1.10, glass_margin=0.95):
+            P68["focus_pod"](fx_s, fy_s, z68 + 0.015, yaw=ang_vs - math.pi * 0.5)
+
+    created.append(_finalize(bm68, "Mesh_Lakhta_Tower_Office_F68_SkyOffice", "Lakhta_Tower_Office_F68_SkyOffice", fl68))
+    for k_s in range(5):
+        as_l = th68 + k_s * (2.0 * math.pi / 5.0)
+        _add_office_area_light(col, f"Lakhta_Office_F68_Light_P{k_s}", (17.0 * math.cos(as_l), 17.0 * math.sin(as_l), z68 + 2.74),
+                               energy=320.0, size_x=3.4, size_y=3.4, color=(1.0, 0.94, 0.84), f_on=f_on, total_frames=tf)
+
+    return created
+
+
+# ==============================================================================
 # 8. MASTER INTERIOR ENTRY POINT
 # ==============================================================================
 
@@ -4237,12 +5080,13 @@ def build_lakhta_interior(materials_dict=None, parent_col=None, geo_dict=None) -
         print(f"[lakhta_interior] Note building visitor zones: {e}")
 
     realism_obj = build_interior_realism_upgrades(master_col, mats)
+    panoramic_offices = build_panoramic_office_floors(master_col, mats)
 
     print(
         f"[lakhta_interior] Built {len(core_slabs)} core levels ({len(slab_mesh_cache)} unique slab meshes), "
         f"40 shafts ({len(elevator_shafts)} per-floor modules), {len(elevator_cars)} animated cabs, "
         f"{len(floor_beams)} radial steel beam floors, {len(structural_belts)} structural belt/skylobby modules, "
-        f"Atrium, Observation Deck, Spire framing, "
+        f"Atrium, Observation Deck, Spire framing, {len(panoramic_offices)} furnished panoramic office floors, "
         f"and {len(visitor_dict)} public visitor showcase zones."
     )
 
@@ -4259,6 +5103,7 @@ def build_lakhta_interior(materials_dict=None, parent_col=None, geo_dict=None) -
         "observation_deck": obs_obj,
         "spire_framing": spire_obj,
         "realism_upgrades": realism_obj,
+        "panoramic_offices": panoramic_offices,
         "interior_lighting": mats["interior_lighting"],
         "interior_materials": mats,
         **visitor_dict,
