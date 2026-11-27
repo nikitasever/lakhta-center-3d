@@ -415,44 +415,81 @@ def _finalize_bmesh_obj(bm, mesh_name, obj_name, parent_col, materials, stage=3,
 
 
 def _add_box_prim(bm, center, size_xyz, yaw=0.0, mat_index=0):
+    """O(1) direct BMesh box emitter (avoids O(N^2) bmesh.ops.create_cube scans)."""
     cx, cy, cz = center
-    sx, sy, sz = size_xyz
-    rot = Matrix.Rotation(yaw, 4, "Z") if abs(yaw) > 1e-6 else Matrix.Identity(4)
-    mat = Matrix.Translation((cx, cy, cz)) @ rot @ Matrix.Diagonal((sx, sy, sz, 1.0))
-    ret = bmesh.ops.create_cube(bm, size=1.0, matrix=mat)
-    seen = set()
-    for v in ret["verts"]:
-        for fc in v.link_faces:
-            if fc not in seen:
-                seen.add(fc)
-                fc.material_index = mat_index
+    hx, hy, hz = size_xyz[0] * 0.5, size_xyz[1] * 0.5, size_xyz[2] * 0.5
+    if abs(yaw) > 1e-6:
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        vs = [
+            bm.verts.new((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca, cz + lz))
+            for lx, ly, lz in (
+                (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+                (-hx, -hy,  hz), (hx, -hy,  hz), (hx, hy,  hz), (-hx, hy,  hz),
+            )
+        ]
+    else:
+        vs = [
+            bm.verts.new((cx + lx, cy + ly, cz + lz))
+            for lx, ly, lz in (
+                (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+                (-hx, -hy,  hz), (hx, -hy,  hz), (hx, hy,  hz), (-hx, hy,  hz),
+            )
+        ]
+    for q in (
+        (vs[0], vs[3], vs[2], vs[1]),
+        (vs[4], vs[5], vs[6], vs[7]),
+        (vs[0], vs[1], vs[5], vs[4]),
+        (vs[1], vs[2], vs[6], vs[5]),
+        (vs[2], vs[3], vs[7], vs[6]),
+        (vs[3], vs[0], vs[4], vs[7]),
+    ):
+        try:
+            bm.faces.new(q).material_index = mat_index
+        except ValueError:
+            pass
 
 
 def _add_strut(bm, p0, p1, radius=0.12, segments=6, mat_index=0, r_top=None):
+    """O(1) direct BMesh cylinder/frustum emitter (avoids O(N^2) bmesh.ops.create_cone scans)."""
     v0 = Vector(p0)
     v1 = Vector(p1)
     dv = v1 - v0
     ln = dv.length
     if ln < 1e-4:
         return
-    rt = radius if r_top is None else r_top
-    quat = Vector((0.0, 0.0, 1.0)).rotation_difference(dv.normalized())
-    ret = bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=False,
-        segments=segments,
-        radius1=radius,
-        radius2=rt,
-        depth=ln,
-        matrix=Matrix.Translation(0.5 * (v0 + v1)) @ quat.to_matrix().to_4x4(),
-    )
-    seen = set()
-    for v in ret["verts"]:
-        for fc in v.link_faces:
-            if fc not in seen:
-                seen.add(fc)
-                fc.material_index = mat_index
+    ax = dv / ln
+    ref = Vector((0.0, 0.0, 1.0)) if abs(ax.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+    ua = ax.cross(ref).normalized()
+    va = ax.cross(ua).normalized()
+    r1 = float(radius)
+    r2 = r1 if r_top is None else float(r_top)
+    segs = max(3, int(segments))
+    step = (2.0 * math.pi) / segs
+    ring0, ring1 = [], []
+    for i in range(segs):
+        a = i * step
+        ca, sa = math.cos(a), math.sin(a)
+        dx = ua.x * ca + va.x * sa
+        dy = ua.y * ca + va.y * sa
+        dz = ua.z * ca + va.z * sa
+        ring0.append(bm.verts.new((v0.x + dx * r1, v0.y + dy * r1, v0.z + dz * r1)))
+        ring1.append(bm.verts.new((v1.x + dx * r2, v1.y + dy * r2, v1.z + dz * r2)))
+    for i in range(segs):
+        inxt = (i + 1) % segs
+        try:
+            bm.faces.new((ring0[i], ring0[inxt], ring1[inxt], ring1[i])).material_index = mat_index
+        except ValueError:
+            pass
+    if r1 > 1e-6:
+        try:
+            bm.faces.new(tuple(reversed(ring0))).material_index = mat_index
+        except ValueError:
+            pass
+    if r2 > 1e-6:
+        try:
+            bm.faces.new(tuple(ring1)).material_index = mat_index
+        except ValueError:
+            pass
 
 
 def _add_polygon_slab(bm, outer_ccw, z_top, z_bot, holes_cw=None, mat_top=0, mat_side=0, cap_bot=False):
@@ -611,48 +648,184 @@ def _add_detailed_vehicle(
     wheel_mat=4,
     head_mat=5,
     tail_mat=6,
+    rim_mat=None,
+    trim_mat=None,
+    plate_mat=None,
+    is_taxi=False,
+    taxi_mat=None,
 ):
-    """Builds a detailed multi-part vehicle with cylindrical wheels, cabin glass & lights."""
+    """Builds a sleek sculpted multi-station aerodynamic 3D vehicle (ZERO LEGO boxes!):
+    sloped hood, raked windshield & rear glass, contoured roof, side wing mirrors,
+    recessed grille, bright LED DRL headlights, ruby-crimson LED tailbar, license plates,
+    and 4 rubber tires with recessed bright alloy rims."""
     ux, uy = math.cos(yaw), math.sin(yaw)
     nx, ny = -uy, ux
+    m_rim = wheel_mat if rim_mat is None else rim_mat
+    m_trim = wheel_mat if trim_mat is None else trim_mat
+    m_plate = head_mat if plate_mat is None else plate_mat
+    m_taxi = head_mat if taxi_mat is None else taxi_mat
+
+    def _pt(lx, ly, lz):
+        return (cx + ux * lx + nx * ly, cy + uy * lx + ny * ly, cz + lz)
+
+    def _loft_stations(stations, mat_idx, cap_front=True, cap_rear=True):
+        """Lofts closed 8-vertex symmetric cross-section stations `(x, [(y, z), ...])`."""
+        rings = []
+        for sx, half_prof in stations:
+            # Mirror right (+y) -> top -> left (-y) -> bottom
+            pts = list(half_prof) + [(-py, pz) for (py, pz) in reversed(half_prof)]
+            rings.append([bm.verts.new(_pt(sx, py, pz)) for (py, pz) in pts])
+        n_v = len(rings[0])
+        for si in range(len(rings) - 1):
+            r0, r1 = rings[si], rings[si + 1]
+            for k in range(n_v):
+                kn = (k + 1) % n_v
+                try:
+                    f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                    f.material_index = mat_idx
+                    f.smooth = True
+                except ValueError:
+                    pass
+        if cap_rear:
+            try:
+                f_r = bm.faces.new(tuple(reversed(rings[0])))
+                f_r.material_index = mat_idx
+            except ValueError:
+                pass
+        if cap_front:
+            try:
+                f_f = bm.faces.new(tuple(rings[-1]))
+                f_f.material_index = mat_idx
+            except ValueError:
+                pass
 
     if kind == "bus":
         L, W, H_body = 10.6, 2.46, 2.35
         wheel_xs = (-3.2, 3.2)
         wheel_r = 0.44
         _add_box_prim(bm, (cx, cy, cz + wheel_r + H_body * 0.46), (L, W, H_body * 0.92), yaw=yaw, mat_index=body_mat)
-        # Panoramic passenger window belt & dark front windshield
         _add_box_prim(bm, (cx + ux * 0.15, cy + uy * 0.15, cz + wheel_r + H_body * 0.62), (L * 0.92, W + 0.04, H_body * 0.42), yaw=yaw, mat_index=glass_mat)
         _add_box_prim(bm, (cx, cy, cz + wheel_r + H_body * 0.96), (L * 0.72, W * 0.72, 0.24), yaw=yaw, mat_index=body_mat)
     else:
         is_suv = (kind == "suv")
-        L = 4.65 if is_suv else 4.48
-        W = 1.88 if is_suv else 1.80
-        wheel_xs = (-1.38, 1.38)
-        wheel_r = 0.34 if is_suv else 0.31
-        # Lower sill & main sculpted chassis
-        _add_box_prim(bm, (cx, cy, cz + wheel_r + 0.26), (L, W, 0.56), yaw=yaw, mat_index=body_mat)
-        # Tapered cabin & windshield
-        cab_len = 2.65 if is_suv else 2.18
-        cab_off = -0.35 if is_suv else -0.24
-        cab_h = 0.62 if is_suv else 0.50
-        _add_box_prim(bm, (cx + ux * cab_off, cy + uy * cab_off, cz + wheel_r + 0.54 + cab_h * 0.46), (cab_len, W * 0.84, cab_h), yaw=yaw, mat_index=glass_mat)
-        _add_box_prim(bm, (cx + ux * cab_off, cy + uy * cab_off, cz + wheel_r + 0.54 + cab_h * 0.96), (cab_len * 0.82, W * 0.80, 0.08), yaw=yaw, mat_index=body_mat)
+        L = 4.68 if is_suv else 4.58
+        W = 1.90 if is_suv else 1.82
+        hw = W * 0.5
+        wheel_xs = (-1.40, 1.40) if is_suv else (-1.36, 1.36)
+        wheel_r = 0.36 if is_suv else 0.32
 
-    # 4 Cylindrical wheels seated cleanly at cz
+        if is_suv:
+            # Sleek modern crossover/SUV multi-station sculpted profile (rear -X -> front +X)
+            body_stations = [
+                (-2.34, [(0.68, 0.32), (0.86, 0.50), (0.84, 0.92), (0.72, 1.04)]),
+                (-2.14, [(0.80, 0.24), (0.94, 0.48), (0.92, 0.98), (0.82, 1.08)]),
+                (-1.75, [(0.86, 0.22), (0.95, 0.50), (0.93, 1.02), (0.84, 1.10)]),
+                (+0.85, [(0.86, 0.22), (0.95, 0.50), (0.93, 1.02), (0.84, 1.10)]),
+                (+1.55, [(0.84, 0.23), (0.93, 0.48), (0.90, 0.96), (0.78, 1.04)]),
+                (+2.14, [(0.76, 0.25), (0.88, 0.48), (0.82, 0.84), (0.68, 0.90)]),
+                (+2.34, [(0.62, 0.30), (0.78, 0.48), (0.72, 0.76), (0.56, 0.80)]),
+            ]
+            # Raked greenhouse/cabin shell (slightly inset inside beltline -> crisp window shoulders!)
+            cab_stations = [
+                (-1.96, [(0.80, 1.04), (0.74, 1.32), (0.62, 1.56)]),
+                (-1.55, [(0.83, 1.06), (0.76, 1.36), (0.64, 1.62)]),
+                (-0.15, [(0.84, 1.06), (0.77, 1.38), (0.65, 1.65)]),
+                (+0.55, [(0.82, 1.05), (0.75, 1.35), (0.63, 1.60)]),
+                (+1.18, [(0.80, 1.02), (0.72, 1.16), (0.62, 1.24)]),
+            ]
+            # Sculpted roof cap sitting cleanly atop greenhouse
+            roof_stations = [
+                (-1.62, [(0.64, 1.56), (0.54, 1.63)]),
+                (-0.15, [(0.67, 1.64), (0.56, 1.68)]),
+                (+0.56, [(0.65, 1.59), (0.54, 1.63)]),
+            ]
+            z_roof_top = 1.68
+            mir_x, mir_z = 0.74, 1.08
+            hl_z, tl_z = 0.72, 0.86
+        else:
+            # Sleek executive sedan multi-station aerodynamic profile (rear -X -> front +X)
+            body_stations = [
+                (-2.29, [(0.64, 0.28), (0.82, 0.44), (0.80, 0.84), (0.68, 0.94)]),
+                (-2.06, [(0.76, 0.20), (0.90, 0.44), (0.88, 0.90), (0.78, 0.97)]),
+                (-1.55, [(0.82, 0.19), (0.91, 0.45), (0.89, 0.92), (0.80, 0.98)]),
+                (+0.88, [(0.82, 0.19), (0.91, 0.45), (0.89, 0.91), (0.80, 0.96)]),
+                (+1.58, [(0.80, 0.20), (0.89, 0.44), (0.85, 0.84), (0.74, 0.90)]),
+                (+2.08, [(0.72, 0.22), (0.84, 0.42), (0.78, 0.72), (0.64, 0.78)]),
+                (+2.29, [(0.58, 0.26), (0.74, 0.40), (0.68, 0.64), (0.52, 0.68)]),
+            ]
+            cab_stations = [
+                (-1.58, [(0.76, 0.94), (0.69, 1.14), (0.58, 1.24)]),
+                (-1.05, [(0.79, 0.95), (0.72, 1.22), (0.60, 1.41)]),
+                (-0.10, [(0.80, 0.95), (0.73, 1.24), (0.61, 1.44)]),
+                (+0.48, [(0.78, 0.94), (0.71, 1.20), (0.59, 1.39)]),
+                (+1.14, [(0.76, 0.91), (0.68, 1.04), (0.58, 1.10)]),
+            ]
+            roof_stations = [
+                (-1.08, [(0.61, 1.40), (0.50, 1.44)]),
+                (-0.10, [(0.63, 1.44), (0.52, 1.47)]),
+                (+0.50, [(0.60, 1.38), (0.50, 1.42)]),
+            ]
+            z_roof_top = 1.47
+            mir_x, mir_z = 0.72, 0.96
+            hl_z, tl_z = 0.62, 0.78
+
+        _loft_stations(body_stations, body_mat, cap_front=True, cap_rear=True)
+        _loft_stations(cab_stations, glass_mat, cap_front=True, cap_rear=True)
+        _loft_stations(roof_stations, body_mat, cap_front=True, cap_rear=True)
+
+        # Recessed dark front honeycomb grille + chrome horizontal accent bar + lower air dam
+        _add_box_prim(bm, _pt(L * 0.5 - 0.03, 0.0, hl_z - 0.08), (0.08, W * 0.46, 0.22), yaw=yaw, mat_index=m_trim)
+        _add_box_prim(bm, _pt(L * 0.5 + 0.005, 0.0, hl_z - 0.06), (0.03, W * 0.40, 0.035), yaw=yaw, mat_index=m_rim)
+        _add_box_prim(bm, _pt(L * 0.5 - 0.04, 0.0, 0.34), (0.08, W * 0.54, 0.12), yaw=yaw, mat_index=m_trim)
+
+        # Front & rear white license plates
+        _add_box_prim(bm, _pt(L * 0.5 + 0.015, 0.0, 0.44), (0.025, 0.52, 0.11), yaw=yaw, mat_index=m_plate)
+        _add_box_prim(bm, _pt(-L * 0.5 - 0.015, 0.0, 0.54), (0.025, 0.52, 0.11), yaw=yaw, mat_index=m_plate)
+
+        # Aerodynamic side wing mirrors on slender stalks
+        for side in (-1.0, 1.0):
+            _add_strut(bm, _pt(mir_x, side * (hw - 0.06), mir_z), _pt(mir_x - 0.04, side * (hw + 0.12), mir_z + 0.04), radius=0.022, segments=5, mat_index=m_trim)
+            _add_box_prim(bm, _pt(mir_x - 0.04, side * (hw + 0.14), mir_z + 0.05), (0.14, 0.18, 0.095), yaw=yaw, mat_index=body_mat)
+
+        # Brushed-aluminum roof rails on crossovers/SUVs
+        if is_suv:
+            for side in (-0.54, 0.54):
+                _add_strut(bm, _pt(-1.42, side, z_roof_top + 0.02), _pt(0.44, side, z_roof_top + 0.02), radius=0.022, segments=6, mat_index=m_rim)
+
+        # Taxi aerodynamic roof light box + side yellow taxi stripe
+        if is_taxi:
+            _add_box_prim(bm, _pt(0.05, 0.0, z_roof_top + 0.04), (0.24, 0.56, 0.05), yaw=yaw, mat_index=m_trim)
+            _add_box_prim(bm, _pt(0.05, 0.0, z_roof_top + 0.12), (0.20, 0.50, 0.13), yaw=yaw, mat_index=m_taxi)
+            for side in (-1.0, 1.0):
+                _add_box_prim(bm, _pt(-0.10, side * (hw + 0.008), 0.62), (2.45, 0.022, 0.12), yaw=yaw, mat_index=m_taxi)
+
+    # 4 Sculpted Wheels: dark vulcanized rubber tire + recessed machined bright alloy rim + center hub
     for wx in wheel_xs:
         for side in (-1.0, 1.0):
-            ax_in = W * 0.34 * side
-            ax_out = (W * 0.49) * side
-            p0 = (cx + ux * wx + nx * ax_in, cy + uy * wx + ny * ax_in, cz + wheel_r)
-            p1 = (cx + ux * wx + nx * ax_out, cy + uy * wx + ny * ax_out, cz + wheel_r)
-            _add_strut(bm, p0, p1, radius=wheel_r, segments=10, mat_index=wheel_mat)
+            ax_in = W * 0.31 * side
+            ax_out = W * 0.495 * side
+            p0 = _pt(wx, ax_in, wheel_r)
+            p1 = _pt(wx, ax_out, wheel_r)
+            _add_strut(bm, p0, p1, radius=wheel_r, segments=12, mat_index=wheel_mat)
+            # Machined bright alloy rim face & lug center hub
+            p_rim0 = _pt(wx, ax_out - 0.04 * side, wheel_r)
+            p_rim1 = _pt(wx, ax_out + 0.012 * side, wheel_r)
+            _add_strut(bm, p_rim0, p_rim1, radius=wheel_r * 0.64, segments=10, mat_index=m_rim)
+            p_hub1 = _pt(wx, ax_out + 0.020 * side, wheel_r)
+            _add_strut(bm, p_rim1, p_hub1, radius=wheel_r * 0.22, segments=8, mat_index=m_trim)
 
-    # Warm headlights (front +ux) & glowing red taillights (rear -ux)
-    hl_z = cz + wheel_r + (0.42 if kind == "bus" else 0.32)
-    for side in (-W * 0.34, W * 0.34):
-        _add_box_prim(bm, (cx + ux * (L * 0.50) + nx * side, cy + uy * (L * 0.50) + ny * side, hl_z), (0.10, 0.32, 0.16), yaw=yaw, mat_index=head_mat)
-        _add_box_prim(bm, (cx - ux * (L * 0.50) + nx * side, cy - uy * (L * 0.50) + ny * side, hl_z + 0.04), (0.10, 0.36, 0.18), yaw=yaw, mat_index=tail_mat)
+    # Crisp wrap-around LED DRL Headlights (front +ux) & Full-Width Ruby-Crimson LED Tailbar (rear -ux)
+    if kind == "bus":
+        hl_z_b = cz + wheel_r + 0.42
+        for side in (-W * 0.34, W * 0.34):
+            _add_box_prim(bm, (cx + ux * (L * 0.50) + nx * side, cy + uy * (L * 0.50) + ny * side, hl_z_b), (0.10, 0.32, 0.16), yaw=yaw, mat_index=head_mat)
+            _add_box_prim(bm, (cx - ux * (L * 0.50) + nx * side, cy - uy * (L * 0.50) + ny * side, hl_z_b + 0.04), (0.10, 0.36, 0.18), yaw=yaw, mat_index=tail_mat)
+    else:
+        for side in (-W * 0.33, W * 0.33):
+            _add_box_prim(bm, _pt(L * 0.5 - 0.06, side, hl_z), (0.14, 0.34, 0.11), yaw=yaw, mat_index=head_mat)
+            _add_box_prim(bm, _pt(-L * 0.5 + 0.04, side, tl_z), (0.10, 0.42, 0.12), yaw=yaw, mat_index=tail_mat)
+        # Continuous slim ruby-crimson LED tail light bar connecting left & right rear clusters
+        _add_box_prim(bm, _pt(-L * 0.5 + 0.02, 0.0, tl_z), (0.06, W * 0.72, 0.055), yaw=yaw, mat_index=tail_mat)
 
 
 def _add_3d_text_to_bmesh(bm, text, loc, rot_euler, size=1.0, extrude=0.05, mat_index=0):
@@ -899,41 +1072,43 @@ def _add_botanical_tree(
                 sub_mid.z + sub_len * (0.24 if is_pine else 0.58),
             ))
             _add_strut(bm, sub_mid, sub_tip, radius=r_base * 0.18, r_top=r_base * 0.08, segments=4, mat_index=bark_mat)
-            tuft_r = r_crown * (0.56 if is_pine else 0.52)
-            tuft_h = tuft_r * (0.40 if is_pine else 0.72)
-            _add_leaf_tuft(
-                bm, (sub_tip.x, sub_tip.y, sub_tip.z + tuft_h * 0.15),
-                tuft_r * 1.12, tuft_r * 0.90, tuft_h,
-                yaw=sub_az + 0.4, pitch=0.12 * s_sign, mat_index=fol_mat,
-            )
+            _add_botanical_leaf_spray(bm, (sub_tip.x, sub_tip.y, sub_tip.z + 0.12), scale=r_crown * (0.72 if is_pine else 0.78), seed=seed + li * 2.1 + s_sign, mat_index=fol_mat)
 
-        # Mid-limb & main limb tip foliage clusters for lush layered canopy silhouette
+        # Mid-limb & main limb tip airy organic leaf-fan sprays
         mid_pt = origin.lerp(tip, 0.58)
-        mid_r = r_crown * (0.50 if is_pine else 0.46)
-        mid_h = mid_r * (0.40 if is_pine else 0.72)
-        _add_leaf_tuft(
-            bm, (mid_pt.x, mid_pt.y, mid_pt.z + mid_h * 0.20),
-            mid_r * 1.06, mid_r * 0.92, mid_h,
-            yaw=az + 0.35, pitch=-0.08, mat_index=fol_mat,
-        )
-        tip_r = r_crown * (0.60 if is_pine else 0.55)
-        tip_h = tip_r * (0.42 if is_pine else 0.75)
-        _add_leaf_tuft(
-            bm, (tip.x, tip.y, tip.z + tip_h * 0.12),
-            tip_r, tip_r * 0.90, tip_h,
-            yaw=az, pitch=0.08, mat_index=fol_mat,
-        )
+        _add_botanical_leaf_spray(bm, (mid_pt.x, mid_pt.y, mid_pt.z + 0.14), scale=r_crown * (0.68 if is_pine else 0.72), seed=seed + li * 3.7, mat_index=fol_mat)
+        _add_botanical_leaf_spray(bm, (tip.x, tip.y, tip.z + 0.12), scale=r_crown * (0.80 if is_pine else 0.86), seed=seed + li * 4.9 + 0.5, mat_index=fol_mat)
 
-    # Crown leader twigs & 3 staggered upper canopy clusters
-    for ci, (off_r, off_z, sc) in enumerate(((0.0, 0.94, 0.64), (0.34, 0.84, 0.55), (-0.30, 0.80, 0.52))):
-        c_az = lean_ang + ci * 2.1
+    # Crown leader twigs & 4 staggered upper canopy leaf-fan sprays
+    for ci, (off_r, off_z, sc) in enumerate(((0.0, 0.96, 0.90), (0.34, 0.86, 0.78), (-0.30, 0.82, 0.76), (0.15, 0.76, 0.72))):
+        c_az = lean_ang + ci * 1.65
         cx_t = p2.x + math.cos(c_az) * r_crown * off_r
         cy_t = p2.y + math.sin(c_az) * r_crown * off_r
         cz_t = z + h * off_z
-        _add_strut(bm, p2, (cx_t, cy_t, cz_t - 0.2), radius=r_base * 0.24, r_top=r_base * 0.09, segments=4, mat_index=bark_mat)
-        tr = r_crown * sc
-        th = tr * (0.42 if is_pine else 0.74)
-        _add_leaf_tuft(bm, (cx_t, cy_t, cz_t), tr, tr * 0.85, th, yaw=c_az, pitch=0.10 * (ci - 1), mat_index=fol_mat)
+        _add_strut(bm, p2, (cx_t, cy_t, cz_t - 0.18), radius=r_base * 0.24, r_top=r_base * 0.09, segments=4, mat_index=bark_mat)
+        _add_botanical_leaf_spray(bm, (cx_t, cy_t, cz_t), scale=r_crown * sc, seed=seed + 11.3 + ci * 1.9, mat_index=fol_mat)
+
+
+def _add_botanical_leaf_spray(bm, center, scale=1.5, seed=0.0, mat_index=21):
+    """Emits a lush 5-blade multi-angle crossed 5-vertex botanical ovate leaf-fan sprig (ZERO sharp diamonds/spheres!)."""
+    cx, cy, cz = center
+    for bi in range(5):
+        ang = seed * 6.283 + bi * 1.2566 + 0.28 * math.sin(seed * 4.9 + bi)
+        cd, sd = math.cos(ang), math.sin(ang)
+        nx, ny = -sd, cd
+        pitch = 0.28 + 0.38 * math.sin(seed * 6.7 + bi * 1.8)
+        blen = (0.64 + 0.18 * (bi % 2)) * scale
+        bw = 0.36 * scale
+        lift = (0.16 if bi % 2 == 0 else -0.10) * scale
+        v0 = bm.verts.new((cx, cy, cz))
+        v1 = bm.verts.new((cx + cd * blen * 0.36 + nx * bw * 0.86, cy + sd * blen * 0.36 + ny * bw * 0.86, cz + blen * 0.34 * pitch + lift + 0.14 * scale))
+        v2 = bm.verts.new((cx + cd * blen * 0.72 + nx * bw, cy + sd * blen * 0.72 + ny * bw, cz + blen * 0.48 * pitch + lift + 0.08 * scale))
+        v3 = bm.verts.new((cx + cd * blen, cy + sd * blen, cz + blen * 0.30 * pitch + lift - 0.05 * scale))
+        v4 = bm.verts.new((cx + cd * blen * 0.54 - nx * bw * 0.90, cy + sd * blen * 0.54 - ny * bw * 0.90, cz + blen * 0.40 * pitch + lift - 0.09 * scale))
+        try:
+            bm.faces.new((v0, v1, v2, v3, v4)).material_index = mat_index
+        except ValueError:
+            pass
 
 
 def _add_ornamental_shrub(bm, x, y, z, r=0.85, h=0.72, seed=0, fol_mat=21):
@@ -1979,6 +2154,27 @@ def _build_cape_roads_and_roundabout(parent_col, mats, osm_data=None):
         mats, ["exhibition_cobalt_blue", "acs_blue"],
         "Fallback_Sign_Blue", (0.04, 0.22, 0.58, 1.0), roughness=0.35,
     )
+    # Sprint 41 appended slots (10..14) for Russian 5.19.1 neon-yellow ped signs, Nordic birches & spirea drifts
+    mat_ped_neon = _resolve_mat(
+        mats, ["spb_ped_sign_neonyellow", "visitor_tactile_yellow"],
+        "Fallback_SPB_Ped_NeonYellow", (0.85, 0.96, 0.04, 1.0), roughness=0.32,
+    )
+    mat_birch_bark = _resolve_mat(
+        mats, ["nordic_birch_bark", "visitor_tree_bark"],
+        "Fallback_Cape_Nordic_Birch_Bark", (0.84, 0.83, 0.80, 1.0), roughness=0.72,
+    )
+    mat_fol_birch = _resolve_mat(
+        mats, ["baltic_birch_foliage", "promenade_lawn"],
+        "Fallback_Cape_Birch_Foliage", (0.16, 0.30, 0.11, 1.0), roughness=0.58,
+    )
+    mat_fol_spirea = _resolve_mat(
+        mats, ["baltic_pine_foliage", "baltic_birch_foliage"],
+        "Fallback_Cape_Spirea_Foliage", (0.12, 0.24, 0.09, 1.0), roughness=0.64,
+    )
+    mat_spirea_blossom = _resolve_mat(
+        mats, ["visitor_white_sculpt", "travertine_warm"],
+        "Fallback_Cape_Spirea_Blossom", (0.86, 0.85, 0.82, 1.0), roughness=0.68,
+    )
 
     bm = bmesh.new()
 
@@ -2318,12 +2514,146 @@ def _build_cape_roads_and_roundabout(parent_col, mats, osm_data=None):
         vd3 = bm.verts.new((sx_d + x_off_s, sy_d + half_s, 3.15))
         bm.faces.new((vd0, vd1, vd2, vd3)).material_index = m_s
 
+    # ==========================================================================
+    # SPRINT 41: УЛ. ВЫСОТНАЯ & КОЛЬЦО «РОЗА ВЕТРОВ» STREETSCAPE POLISH (arch_20, arch_18)
+    # Strictly clear of all carriageways, arch_20 camera (45, 149.5, 1.85), ROAD_01, ENT_01 & CAM_01..03!
+    # ==========================================================================
+    # A. Low Nordic Coastal Shrub / Spirea Drifts along Vysotnaya Green Center Median & Compass Rose Verge
+    for sp_i, sp_x in enumerate(
+        list(range(-58, -6, 6)) + list(range(14, 38, 5)) + list(range(54, 109, 5))
+    ):
+        sp_y = _vys_median_y(float(sp_x)) + (0.35 if sp_i % 2 == 0 else -0.35)
+        _add_ornamental_shrub(bm, float(sp_x), sp_y, 0.22, r=0.72 + 0.12 * (sp_i % 3), h=0.46 + 0.08 * (sp_i % 2), seed=sp_i + 7, fol_mat=(12 if sp_i % 2 == 0 else 13))
+        if sp_i % 3 == 0:
+            # Subtle creamy-white coastal spirea blossom tuft on shrub crest
+            _add_leaf_tuft(bm, (float(sp_x) + 0.12, sp_y - 0.08, 0.56), 0.34, 0.28, 0.16, yaw=sp_i * 1.1, pitch=0.10, mat_index=14)
+
+    # Compass Rose («Роза Ветров») central island coastal spirea drifts tucked inside all 8 green wedges (R=17.5..22.5m)
+    for w_i in range(8):
+        ang_w = math.radians(22.5 + w_i * 45.0)
+        for d_ang_w, r_w, sh_r in ((-7.0, 19.2, 0.95), (0.0, 21.0, 1.15), (+7.0, 19.2, 0.95)):
+            aw = ang_w + math.radians(d_ang_w)
+            wx_s = rcx + r_w * math.cos(aw)
+            wy_s = rcy + r_w * math.sin(aw)
+            wz_s = _island_z(r_w) - 0.02
+            _add_ornamental_shrub(bm, wx_s, wy_s, wz_s, r=sh_r, h=0.56, seed=w_i * 5 + r_w, fol_mat=(13 if d_ang_w == 0.0 else 12))
+            if d_ang_w == 0.0:
+                _add_leaf_tuft(bm, (wx_s, wy_s, wz_s + 0.44), 0.45, 0.38, 0.18, yaw=aw, pitch=0.08, mat_index=14)
+
+    # B. Crisp Russian White + Yellow Zebra Pedestrian Crossings (Vysotnaya Roundabout Apron X=114.5, West X=14.5, South Y=122.0)
+    def _add_ru_zebra(cx_z, cy_z, span_w, bar_len, yaw_z, z_z=0.088):
+        """Alternating white (mat=3) & yellow (mat=8) Russian GOST pedestrian zebra bars."""
+        ux_z, uy_z = math.cos(yaw_z), math.sin(yaw_z)
+        nx_z, ny_z = -uy_z, ux_z
+        step_z = 0.52
+        n_bars = max(4, int(round(span_w / step_z)))
+        for bi in range(n_bars):
+            off_z = -0.5 * (n_bars - 1) * step_z + bi * step_z
+            bx_z = cx_z + nx_z * off_z
+            by_z = cy_z + ny_z * off_z
+            m_bar = 3 if (bi % 2 == 0) else 8
+            _add_box_prim(bm, (bx_z, by_z, z_z), (bar_len, 0.38, 0.016), yaw=yaw_z, mat_index=m_bar)
+
+    # Vysotnaya St Eastbound & Westbound zebra crossings at Roundabout approach (X=114.5m) & West apron (X=14.5m)
+    _add_ru_zebra(114.5, 147.2, 6.2, 3.6, yaw_z=0.0)
+    _add_ru_zebra(114.5, 157.0, 6.2, 3.6, yaw_z=0.0)
+    _add_ru_zebra(14.5,  145.6, 5.8, 3.4, yaw_z=0.0)
+    _add_ru_zebra(14.5,  156.2, 5.8, 3.4, yaw_z=0.0)
+    # South Roundabout approach (Vozdushnaya St Y=121.8m)
+    _add_ru_zebra(164.5, 121.8, 12.2, 3.6, yaw_z=math.pi * 0.5)
+
+    # C. Crisp Russian 5.19.1 Neon-Yellow Pedestrian Crossing Signs (spb_ped_sign_neonyellow) & 4.3 Blue Roundabout Signs
+    def _add_ru_ped_sign(px, py, z0, face_yaw):
+        """GOST 5.19.1 Pedestrian Crossing sign with fluorescent neon-yellow border (`mat=10`), blue face (`9`) & white triangle (`3`)."""
+        _add_strut(bm, (px, py, z0), (px, py, z0 + 3.25), radius=0.040, segments=8, mat_index=4)
+        ux_s, uy_s = math.cos(face_yaw), math.sin(face_yaw)
+        # Double-sided fluorescent neon-yellow backing square (0.90 x 0.90m)
+        _add_box_prim(bm, (px, py, z0 + 2.75), (0.045, 0.90, 0.90), yaw=face_yaw, mat_index=10)
+        for s_dir in (-1.0, +1.0):
+            fx = px + ux_s * (s_dir * 0.028)
+            fy = py + uy_s * (s_dir * 0.028)
+            # Cobalt-blue 5.19.1 inner sign square (0.64 x 0.64m)
+            _add_box_prim(bm, (fx, fy, z0 + 2.75), (0.014, 0.64, 0.64), yaw=face_yaw, mat_index=9)
+            # White inner pedestrian triangle + dark walking figure silhouette
+            nx_s, ny_s = -uy_s, ux_s
+            tx = fx + ux_s * (s_dir * 0.012)
+            ty = fy + uy_s * (s_dir * 0.012)
+            vt0 = bm.verts.new((tx, ty, z0 + 3.00))
+            vt1 = bm.verts.new((tx - nx_s * 0.24, ty - ny_s * 0.24, z0 + 2.52))
+            vt2 = bm.verts.new((tx + nx_s * 0.24, ty + ny_s * 0.24, z0 + 2.52))
+            try:
+                f_tri = bm.faces.new((vt0, vt1, vt2) if s_dir > 0 else (vt0, vt2, vt1))
+                f_tri.material_index = 3
+            except ValueError:
+                pass
+            _add_box_prim(bm, (tx + ux_s * (s_dir * 0.008), ty + uy_s * (s_dir * 0.008), z0 + 2.68), (0.010, 0.11, 0.22), yaw=face_yaw, mat_index=7)
+
+    def _add_ru_roundabout_sign(px, py, z0, face_yaw):
+        """GOST 4.3 Circular Blue Roundabout sign (`Круговое движение`) w/ white rim & circular arrows."""
+        _add_strut(bm, (px, py, z0), (px, py, z0 + 2.85), radius=0.040, segments=8, mat_index=4)
+        ux_s, uy_s = math.cos(face_yaw), math.sin(face_yaw)
+        nx_s, ny_s = -uy_s, ux_s
+        p_b = (px - ux_s * 0.025, py - uy_s * 0.025, z0 + 2.48)
+        p_f = (px + ux_s * 0.025, py + uy_s * 0.025, z0 + 2.48)
+        _add_strut(bm, p_b, p_f, radius=0.38, segments=16, mat_index=3)
+        _add_strut(bm, (px + ux_s * 0.022, py + uy_s * 0.022, z0 + 2.48), (px + ux_s * 0.036, py + uy_s * 0.036, z0 + 2.48), radius=0.34, segments=16, mat_index=9)
+        # 3 Crisp white circular chase arrow arcs on the blue face
+        for ai in range(3):
+            a0 = ai * (2.0 * math.pi / 3.0) + 0.25
+            a1 = a0 + 1.15
+            pa = (px + ux_s * 0.042 + nx_s * (0.20 * math.cos(a0)), py + uy_s * 0.042 + ny_s * (0.20 * math.cos(a0)), z0 + 2.48 + 0.20 * math.sin(a0))
+            pb = (px + ux_s * 0.042 + nx_s * (0.20 * math.cos(a1)), py + uy_s * 0.042 + ny_s * (0.20 * math.cos(a1)), z0 + 2.48 + 0.20 * math.sin(a1))
+            _add_strut(bm, pa, pb, radius=0.026, segments=5, mat_index=3)
+
+    # 5.19.1 Pedestrian Crossing signs at Vysotnaya roundabout crossing (X=113.2/115.8) & South crossing (Y=121.5)
+    _add_ru_ped_sign(112.8, _vys_south_curb_y(112.8) - 0.55, 0.12, face_yaw=math.pi)
+    _add_ru_ped_sign(116.2, _vys_north_shoulder_y(116.2) - 0.50, 0.12, face_yaw=0.0)
+    _add_ru_ped_sign(155.8, 121.6, 0.12, face_yaw=-math.pi * 0.5)
+    _add_ru_ped_sign(173.2, 121.6, 0.12, face_yaw=+math.pi * 0.5)
+    # 4.3 Blue Roundabout signs at West Vysotnaya entry, Compass Rose West & East island edges & South entry
+    _add_ru_roundabout_sign(122.8, _vys_south_curb_y(122.8) - 0.55, 0.12, face_yaw=math.pi)
+    _add_ru_roundabout_sign(140.5, 156.5, _island_z(24.0), face_yaw=math.pi)
+    _add_ru_roundabout_sign(173.8, 127.8, 0.12, face_yaw=-math.pi * 0.5)
+    _add_ru_roundabout_sign(188.2, 161.0, _island_z(24.0), face_yaw=0.0)
+
+    # D. Architectural Granite Bollards protecting Pedestrian Aprons & North Vysotnaya Promenade Curb
+    for bol_x, bol_y in (
+        (110.5, _vys_south_curb_y(110.5) - 0.45), (112.2, _vys_south_curb_y(112.2) - 0.45),
+        (116.8, _vys_south_curb_y(116.8) - 0.45), (118.5, _vys_south_curb_y(118.5) - 0.45),
+        (110.5, _vys_north_shoulder_y(110.5) - 0.42), (112.2, _vys_north_shoulder_y(112.2) - 0.42),
+        (116.8, _vys_north_shoulder_y(116.8) - 0.42), (118.5, _vys_north_shoulder_y(118.5) - 0.42),
+        (54.0, 162.8), (64.0, 162.9), (74.0, 163.0), (84.0, 163.1), (94.0, 163.2), (104.0, 163.3),
+        (155.2, 119.5), (155.2, 124.2), (173.8, 119.5), (173.8, 124.2),
+    ):
+        _add_strut(bm, (bol_x, bol_y, 0.10), (bol_x, bol_y, 0.90), radius=0.14, r_top=0.125, segments=10, mat_index=1)
+        _add_strut(bm, (bol_x, bol_y, 0.76), (bol_x, bol_y, 0.82), radius=0.132, segments=10, mat_index=4)
+
+    # E. Flanking White-Barked Nordic Silver Birches (`nordic_birch_bark`, ZERO clay spheres!)
+    # 1) 4 Raised Granite Planters w/ Nordic Silver Birches & Coastal Spirea along Vysotnaya North Granite Promenade (left of arch_20!)
+    for bi_n, (bx_n, by_n) in enumerate(((58.0, 165.4), (74.0, 165.6), (90.0, 165.8), (106.0, 166.0))):
+        _add_box_prim(bm, (bx_n, by_n, 0.30), (2.8, 2.8, 0.42), mat_index=1)
+        _add_box_prim(bm, (bx_n, by_n, 0.48), (2.3, 2.3, 0.12), mat_index=2)
+        _add_botanical_tree(bm, bx_n, by_n, 0.52, h=7.0 + 0.5 * (bi_n % 3), r_crown=2.35, species="birch", seed=101 + bi_n, bark_mat=11, fol_mat_birch=12, fol_mat_pine=13)
+        _add_ornamental_shrub(bm, bx_n + 0.75, by_n - 0.65, 0.52, r=0.62, h=0.48, seed=120 + bi_n, fol_mat=13)
+
+    # 2) 8 White-Barked Nordic Silver Birches framing the outer Compass Rose Roundabout verges (R=39.0m, strictly clear of all roads & bridges!)
+    for bi_r, ang_deg_r in enumerate((128.0, 142.0, 214.0, 228.0, 304.0, 318.0, 352.0, 8.0)):
+        ar = math.radians(ang_deg_r)
+        rx_b = rcx + 39.2 * math.cos(ar)
+        ry_b = rcy + 39.2 * math.sin(ar)
+        _add_botanical_tree(bm, rx_b, ry_b, 0.10, h=7.4 + 0.6 * (bi_r % 3), r_crown=2.45, species="birch", seed=140 + bi_r, bark_mat=11, fol_mat_birch=12, fol_mat_pine=13)
+        _add_ornamental_shrub(bm, rx_b + 1.1 * math.cos(ar + 0.4), ry_b + 1.1 * math.sin(ar + 0.4), 0.10, r=0.85, h=0.58, seed=160 + bi_r, fol_mat=13)
+
     return _finalize_bmesh_obj(
         bm,
         "Mesh_Lakhta_Cape_Roads_And_Roundabout",
         "Lakhta_Cape_Roads_And_Roundabout",
         parent_col,
-        [mat_asphalt, mat_curb, mat_lawn, mat_white, mat_metal, mat_lamp, mat_travertine, mat_dark, mat_sign_yellow, mat_sign_blue],
+        [
+            mat_asphalt, mat_curb, mat_lawn, mat_white, mat_metal, mat_lamp,
+            mat_travertine, mat_dark, mat_sign_yellow, mat_sign_blue,
+            mat_ped_neon, mat_birch_bark, mat_fol_birch, mat_fol_spirea, mat_spirea_blossom,
+        ],
         stage=3,
         uv_scale=0.12,
     )
@@ -2814,6 +3144,25 @@ def _build_sestroretsk_rail_novaya_lakhta_and_tpk(parent_col, mats, z_sampler=No
     mat_dark_metal = _resolve_mat(
         mats, ["mullion", "crane_dark"],
         "Fallback_Station_Dark_Metal", (0.12, 0.13, 0.15, 1.0), metallic=0.82, roughness=0.32,
+    )
+    # Sprint 41 automotive shader slots (indices 26..28) for sculpted static parked cars & taxis
+    mat_car_tire = _resolve_mat(
+        mats, ["car_rubber_tire"],
+        "Fallback_Car_Rubber_Tire", (0.07, 0.08, 0.09, 1.0), roughness=0.84,
+    )
+    mat_car_alloy = _resolve_mat(
+        mats, ["car_alloy_wheel", "brushed_stainless"],
+        "Fallback_Car_Alloy_Wheel", (0.72, 0.75, 0.78, 1.0), metallic=0.92, roughness=0.20,
+    )
+    mat_car_tail = _resolve_mat(
+        mats, ["car_taillight_red"],
+        "Fallback_Car_Taillight_Red", (0.72, 0.07, 0.09, 1.0), roughness=0.08,
+        emission_color=(0.85, 0.06, 0.07, 1.0), emission_strength=0.45,
+    )
+    mat_car_glass = _resolve_mat(
+        None, [],
+        "Mat_Peninsula_Car_Tinted_Glass", (0.018, 0.024, 0.036, 1.0),
+        metallic=0.18, roughness=0.045, emission_strength=0.0,
     )
 
     bm = bmesh.new()
@@ -3339,28 +3688,31 @@ def _build_sestroretsk_rail_novaya_lakhta_and_tpk(parent_col, mats, z_sampler=No
         _add_box_prim(bm, (tx_p, ty_p, 5.1), (1.52, 0.52, 1.4), mat_index=17)
         _add_box_prim(bm, (tx_p, ty_p, 3.4), (1.28, 0.52, 1.6), mat_index=8)
 
-    # Off-lane Static Parked Commuter Cars & Yellow-Roof Taxis (10 vehicles total, strictly clear of all roads/ramps!)
+    # Off-lane Sculpted 3D Static Parked Commuter Cars & Yellow-Roof Taxis (10 vehicles total, ZERO LEGO boxes!)
+    # Body mats: 25=graphite dark, 14=pearl white, 16=metallic silver, 15=taxi yellow, 3=champagne silver
     parked_cars = [
         # Drivepark parking stalls (4)
-        (-83.0, 179.5, math.pi * 0.5, "sedan", 7, False),
+        (-83.0, 179.5, math.pi * 0.5, "sedan", 25, False),
         (-75.0, 179.5, math.pi * 0.5, "suv", 14, False),
-        (-60.0, 179.5, math.pi * 0.5, "sedan", 3, False),
-        (-52.0, 179.5, math.pi * 0.5, "suv", 1, False),
+        (-60.0, 179.5, math.pi * 0.5, "sedan", 16, False),
+        (-52.0, 179.5, math.pi * 0.5, "suv", 25, False),
         # Fuel station pump bays (2)
-        (-138.0, 191.6, 0.0, "sedan", 7, False),
+        (-138.0, 191.6, 0.0, "sedan", 16, False),
         (-198.2, 186.2, math.pi * 0.5, "suv", 14, False),
         # Novaya Lakhta South Forecourt commuter drop-off & taxi bays along Y=214.0 (4)
-        (-86.0, 214.0, 0.0, "sedan", 14, True),   # Commuter taxi (white body + yellow roof sign & stripe)
-        (-79.5, 214.0, 0.0, "sedan", 15, True),   # Yellow taxi
-        (-62.0, 214.0, math.pi, "suv", 7, False),
-        (-55.0, 214.0, math.pi, "sedan", 3, False),
+        (-86.0, 214.0, 0.0, "sedan", 14, True),    # White commuter taxi + yellow roof light & stripe
+        (-79.5, 214.0, 0.0, "sedan", 15, True),    # Bright yellow taxi + roof light
+        (-62.0, 214.0, math.pi, "suv", 25, False), # Graphite crossover/SUV
+        (-55.0, 214.0, math.pi, "sedan", 16, False), # Metallic silver executive sedan
     ]
     for vx, vy, vyaw, vkind, vmat, is_taxi in parked_cars:
-        _add_detailed_vehicle(bm, vx, vy, 0.16, vyaw, kind=vkind, body_mat=vmat, glass_mat=18, wheel_mat=7, head_mat=14, tail_mat=13)
-        if is_taxi:
-            # Taxi roof beacon sign + yellow side door accent band
-            _add_box_prim(bm, (vx, vy, 1.62), (0.28, 0.62, 0.18), yaw=vyaw, mat_index=15)
-            _add_box_prim(bm, (vx, vy, 0.66), (2.2, 1.84, 0.12), yaw=vyaw, mat_index=15)
+        _add_detailed_vehicle(
+            bm, vx, vy, 0.16, vyaw,
+            kind=vkind, body_mat=vmat, glass_mat=29,
+            wheel_mat=26, head_mat=12, tail_mat=28,
+            rim_mat=27, trim_mat=25, plate_mat=12,
+            is_taxi=is_taxi, taxi_mat=15,
+        )
     # Crisp painted parking bay stall markings for the commuter drop-off & Drivepark bays
     for px_s in (-89.2, -82.7, -76.2, -65.2, -58.5, -51.8):
         _add_box_prim(bm, (px_s, 214.0, 0.172), (0.14, 2.4, 0.016), mat_index=12)
@@ -3748,6 +4100,7 @@ def _build_sestroretsk_rail_novaya_lakhta_and_tpk(parent_col, mats, z_sampler=No
             mat_tactile_yellow, mat_train_silver, mat_train_red, mat_train_glass,
             mat_station_granite_red, mat_bark, mat_foliage_birch, mat_foliage_pine,
             mat_wood, mat_canopy_white, mat_dark_metal,
+            mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_glass,
         ],
         stage=3,
         uv_scale=0.14,

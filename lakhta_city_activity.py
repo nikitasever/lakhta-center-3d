@@ -1070,11 +1070,20 @@ def _build_ruby_lens_mat(name: str = "Mat_Activity_Veh_RubyLens"):
     return mat
 
 
-def _build_quad_fuselage_bm(stations_x_halfprof, mat_idx: int, crease_u=None, crease_ring=None):
+def _build_quad_fuselage_bm(
+    stations_x_halfprof,
+    mat_idx: int,
+    crease_u=None,
+    crease_ring=None,
+    cap_dx_rear: float = 0.048,
+    cap_dx_front: float = 0.068,
+    cap_scale_rear=(0.86, 0.84),
+    cap_scale_front=(0.82, 0.80),
+):
     """
     Constructs a 100% pure all-quad closed manifold SubD control cage from longitudinal `(x, half_prof_N)` stations.
     Each half-profile has `N` `(y >= 0, z)` points bottom-to-top; mirrored to `2*N` points around the cross-section
-    with pure-quad tapered concentric front & rear caps and selective `crease_edge` weights.
+    with smooth rounded pure-quad tapered concentric front & rear caps and selective `crease_edge` weights.
     """
     bm = bmesh.new()
     crease_layer = bm.edges.layers.float.new("crease_edge")
@@ -1087,13 +1096,13 @@ def _build_quad_fuselage_bm(stations_x_halfprof, mat_idx: int, crease_u=None, cr
 
     x0, hp0 = stations_x_halfprof[0]
     z0_mid = 0.5 * (hp0[0][1] + hp0[-1][1])
-    hp_rear_cap = [(y * 0.89, z0_mid + (z - z0_mid) * 0.86) for (y, z) in hp0]
+    hp_rear_cap = [(y * cap_scale_rear[0], z0_mid + (z - z0_mid) * cap_scale_rear[1]) for (y, z) in hp0]
 
     xn, hpn = stations_x_halfprof[-1]
     zn_mid = 0.5 * (hpn[0][1] + hpn[-1][1])
-    hp_front_cap = [(y * 0.89, zn_mid + (z - zn_mid) * 0.86) for (y, z) in hpn]
+    hp_front_cap = [(y * cap_scale_front[0], zn_mid + (z - zn_mid) * cap_scale_front[1]) for (y, z) in hpn]
 
-    all_stations = [(x0 - 0.036, hp_rear_cap)] + list(stations_x_halfprof) + [(xn + 0.036, hp_front_cap)]
+    all_stations = [(x0 - cap_dx_rear, hp_rear_cap)] + list(stations_x_halfprof) + [(xn + cap_dx_front, hp_front_cap)]
     rings = [_make_ring(xv, hp) for (xv, hp) in all_stations]
     m = len(rings[0])
 
@@ -1144,6 +1153,30 @@ def _make_rounded_box_cutter_bm(center, size, mat_idx: int, pitch: float = 0.0, 
     rot = Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(pitch, 4, "Y")
     mtx = Matrix.Translation(center) @ rot @ Matrix.Diagonal((size[0], size[1], size[2], 1.0))
     bmesh.ops.create_cube(bm, size=1.0, matrix=mtx)
+    if bevel_w > 0.0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel_w, segments=segs, affect="EDGES", clamp_overlap=True)
+    for f in bm.faces:
+        f.material_index = mat_idx
+        f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def _make_contoured_greenhouse_cutter_bm(xz_loop, y_half: float, mat_idx: int, bevel_w: float = 0.045, segs: int = 3):
+    """
+    Creates a clean manifold contoured aerodynamic side-window (DLO) cutter extruded across `[-y_half, +y_half]`,
+    following the exact raked A-pillar, curved roofline cantrail, and fastback C-pillar / Hofmeister kink.
+    """
+    bm = bmesh.new()
+    n = len(xz_loop)
+    v_neg = [bm.verts.new((px, -y_half, pz)) for (px, pz) in xz_loop]
+    v_pos = [bm.verts.new((px, +y_half, pz)) for (px, pz) in xz_loop]
+    bm.faces.new(v_neg)
+    bm.faces.new(list(reversed(v_pos)))
+    for i in range(n):
+        inext = (i + 1) % n
+        bm.faces.new((v_neg[i], v_pos[i], v_pos[inext], v_neg[inext]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if bevel_w > 0.0:
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel_w, segments=segs, affect="EDGES", clamp_overlap=True)
     for f in bm.faces:
@@ -1394,32 +1427,38 @@ def _add_cad_wheel(
             f.smooth = True
 
     if style == "y_spoke":
-        y_hub = cy + side_sign * (hw * 0.44)
-        y_mid = cy + side_sign * (hw * 0.62)
-        y_out = cy + side_sign * (hw * 0.76)
+        # Showroom 5-spoke split-star machined bright alloy wheel (`car_alloy_wheel`) w/ recessed center hub & 5 chrome lug bolts
+        y_hub = cy + side_sign * (hw * 0.42)
+        y_mid = cy + side_sign * (hw * 0.64)
+        y_out = cy + side_sign * (hw * 0.78)
         for sp in range(5):
             a0 = 2.0 * math.pi * sp / 5.0 + 0.18
-            p_hub = (cx + r_hub * 0.72 * math.cos(a0), y_hub, cz + r_hub * 0.72 * math.sin(a0))
-            p_fork = (cx + r_rim * 0.46 * math.cos(a0), y_mid, cz + r_rim * 0.46 * math.sin(a0))
-            _add_oriented_beam(bm, p_hub, p_fork, r_rim * 0.12, 0.026, mat_rim, smooth=True)
-            for da in (-0.24, 0.24):
-                p_rim = (cx + r_rim * 0.93 * math.cos(a0 + da), y_out, cz + r_rim * 0.93 * math.sin(a0 + da))
-                _add_oriented_beam(bm, p_fork, p_rim, r_rim * 0.085, 0.024, mat_rim, smooth=True)
+            # Primary tapered bright 5-spoke star blade + sleek twin-split outer tips
+            p_hub = (cx + r_hub * 0.68 * math.cos(a0), y_hub, cz + r_hub * 0.68 * math.sin(a0))
+            p_fork = (cx + r_rim * 0.50 * math.cos(a0), y_mid, cz + r_rim * 0.50 * math.sin(a0))
+            _add_oriented_beam(bm, p_hub, p_fork, r_rim * 0.145, 0.028, mat_rim, smooth=True)
+            for da in (-0.19, 0.19):
+                p_rim = (cx + r_rim * 0.94 * math.cos(a0 + da), y_out, cz + r_rim * 0.94 * math.sin(a0 + da))
+                _add_oriented_beam(bm, p_fork, p_rim, r_rim * 0.088, 0.024, mat_rim, smooth=True)
             al = a0 + math.pi / 5.0
-            mtx_lug = Matrix.Translation((cx + r_hub * 0.66 * math.cos(al), y_hub + side_sign * 0.015, cz + r_hub * 0.66 * math.sin(al))) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
-            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.012, radius2=0.011, depth=0.025, matrix=mtx_lug)["verts"], mat_rim)
-        mtx_cap = Matrix.Translation((cx, y_hub + side_sign * 0.01, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
-        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=r_hub * 0.48, radius2=r_hub * 0.46, depth=0.045, matrix=mtx_cap)["verts"], mat_piano, smooth=True)
+            mtx_lug = Matrix.Translation((cx + r_hub * 0.68 * math.cos(al), y_hub + side_sign * 0.018, cz + r_hub * 0.68 * math.sin(al))) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.013, radius2=0.011, depth=0.028, matrix=mtx_lug)["verts"], mat_rim)
+        mtx_cap_ring = Matrix.Translation((cx, y_hub + side_sign * 0.008, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=r_hub * 0.56, radius2=r_hub * 0.52, depth=0.042, matrix=mtx_cap_ring)["verts"], mat_rim, smooth=True)
+        mtx_cap = Matrix.Translation((cx, y_hub + side_sign * 0.018, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=r_hub * 0.44, radius2=r_hub * 0.42, depth=0.036, matrix=mtx_cap)["verts"], mat_piano, smooth=True)
     elif style == "commercial":
-        y_hub = cy + side_sign * (hw * 0.50)
-        y_out = cy + side_sign * (hw * 0.76)
-        for sp in range(6):
-            a = 2.0 * math.pi * sp / 6.0 + 0.15
-            _add_oriented_beam(bm, (cx + r_hub * 0.72 * math.cos(a), y_hub, cz + r_hub * 0.72 * math.sin(a)), (cx + r_rim * 0.92 * math.cos(a), y_out, cz + r_rim * 0.92 * math.sin(a)), r_rim * 0.16, 0.032, mat_rim, smooth=True)
-            mtx_lug = Matrix.Translation((cx + r_hub * 0.72 * math.cos(a + 0.52), y_hub + side_sign * 0.02, cz + r_hub * 0.72 * math.sin(a + 0.52))) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
-            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.014, radius2=0.012, depth=0.028, matrix=mtx_lug)["verts"], mat_rim)
-        mtx_cap = Matrix.Translation((cx, y_hub + side_sign * 0.01, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
-        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=r_hub * 0.58, radius2=r_hub * 0.52, depth=0.06, matrix=mtx_cap)["verts"], mat_piano, smooth=True)
+        # Heavy-duty 5-spoke machined alloy commercial wheel (`car_alloy_wheel`)
+        y_hub = cy + side_sign * (hw * 0.48)
+        y_out = cy + side_sign * (hw * 0.77)
+        for sp in range(5):
+            a = 2.0 * math.pi * sp / 5.0 + 0.15
+            _add_oriented_beam(bm, (cx + r_hub * 0.70 * math.cos(a), y_hub, cz + r_hub * 0.70 * math.sin(a)), (cx + r_rim * 0.93 * math.cos(a), y_out, cz + r_rim * 0.93 * math.sin(a)), r_rim * 0.19, 0.034, mat_rim, smooth=True)
+            al = a + math.pi / 5.0
+            mtx_lug = Matrix.Translation((cx + r_hub * 0.72 * math.cos(al), y_hub + side_sign * 0.022, cz + r_hub * 0.72 * math.sin(al))) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.015, radius2=0.013, depth=0.030, matrix=mtx_lug)["verts"], mat_rim)
+        mtx_cap = Matrix.Translation((cx, y_hub + side_sign * 0.012, cz)) @ Matrix.Rotation(math.pi * 0.5, 4, "X")
+        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=r_hub * 0.58, radius2=r_hub * 0.52, depth=0.06, matrix=mtx_cap)["verts"], mat_piano, smooth=True)
     else:
         y_lugs = cy + side_sign * (hw * (0.91 if style == "bus_front" else 0.05))
         r_lug_ring = r_hub * (1.28 if style == "bus_front" else 1.15)
@@ -1475,36 +1514,87 @@ def _add_steering_wheel(bm, sx: float, sy: float, sz: float, radius: float, mat_
         _add_oriented_beam(bm, p0, p1, 0.026, 0.022, mat_wheel, smooth=True)
 
 
-def _add_recessed_multi_slat_grille(bm, x_front: float, z_mid: float, w_y: float, h_z: float, bow_x: float, n_slats: int, mat_frame: int, mat_slat: int, mat_emblem: int, mat_back: int):
+def _add_recessed_multi_slat_grille(
+    bm,
+    x_front: float,
+    z_mid: float,
+    w_y: float,
+    h_z: float,
+    bow_x: float,
+    n_slats: int,
+    mat_frame: int,
+    mat_slat: int,
+    mat_emblem: int,
+    mat_back: int,
+    honeycomb: bool = True,
+):
+    """Recessed curved automotive grille w/ bright metallic bevel surround, dark diamond-honeycomb lattice & central emblem."""
     segs = 8
     hw = 0.5 * w_y
     hh = 0.5 * h_z
+    # Curved matte-dark radiator backing recessed behind mesh
     for i in range(segs):
         t0, t1 = -1.0 + 2.0 * i / segs, -1.0 + 2.0 * (i + 1) / segs
         tm = 0.5 * (t0 + t1)
-        xb = x_front + bow_x * (1.0 - tm * tm) - 0.030
-        _add_box(bm, (xb, tm * hw, z_mid), (0.04, (w_y / segs) * 1.05, h_z * 0.96), yaw=-tm * 0.22, mat_idx=mat_back)
-    for si in range(n_slats):
-        tz = -0.78 + 1.56 * si / max(1, n_slats - 1)
-        zs = z_mid + tz * hh
+        xb = x_front + bow_x * (1.0 - tm * tm) - 0.038
+        _add_box(bm, (xb, tm * hw, z_mid), (0.036, (w_y / segs) * 1.05, h_z * 0.94), yaw=-tm * 0.24, mat_idx=mat_back)
+    if honeycomb:
+        # Crisscrossing dark honeycomb diagonal ribs + slim horizontal center accent bar
+        n_diag = 9
+        for di in range(-n_diag, n_diag + 1):
+            y_base = di * (w_y / (n_diag * 1.45))
+            for sgn in (-1.0, 1.0):
+                y0 = max(-hw * 0.93, min(hw * 0.93, y_base - sgn * hh * 0.85))
+                y1 = max(-hw * 0.93, min(hw * 0.93, y_base + sgn * hh * 0.85))
+                if abs(y1 - y0) < 0.03:
+                    continue
+                t0 = y0 / hw
+                t1 = y1 / hw
+                z0 = z_mid - hh * 0.88 if sgn > 0 else z_mid + hh * 0.88
+                z1 = z_mid + hh * 0.88 if sgn > 0 else z_mid - hh * 0.88
+                # Clamp z endpoints if y was clamped at grille edge
+                if abs(y_base - sgn * hh * 0.85) > hw * 0.93:
+                    frac = (y0 - (y_base - sgn * hh * 0.85)) / max(1e-4, 2.0 * sgn * hh * 0.85)
+                    z0 = z0 + (z1 - z0) * max(0.0, min(1.0, frac))
+                if abs(y_base + sgn * hh * 0.85) > hw * 0.93:
+                    frac = ((y_base + sgn * hh * 0.85) - y1) / max(1e-4, 2.0 * sgn * hh * 0.85)
+                    z1 = z1 - (z1 - z0) * max(0.0, min(1.0, frac))
+                x0 = x_front + bow_x * (1.0 - t0 * t0) - 0.008
+                x1 = x_front + bow_x * (1.0 - t1 * t1) - 0.008
+                _add_oriented_beam(bm, (x0, y0, z0), (x1, y1, z1), 0.011, 0.018, mat_slat, smooth=False)
+        # Subtle bright upper signature wing inside grille
         for i in range(segs):
             t0, t1 = -1.0 + 2.0 * i / segs, -1.0 + 2.0 * (i + 1) / segs
             tm = 0.5 * (t0 + t1)
-            xs = x_front + bow_x * (1.0 - tm * tm)
-            _add_box(bm, (xs, tm * hw * 0.94, zs), (0.045, (w_y / segs) * 1.02, 0.016), yaw=-tm * 0.22, mat_idx=mat_slat)
+            xs = x_front + bow_x * (1.0 - tm * tm) + 0.004
+            _add_box(bm, (xs, tm * hw * 0.92, z_mid + hh * 0.14), (0.022, (w_y / segs) * 1.02, 0.012), yaw=-tm * 0.24, mat_idx=mat_frame, smooth=True)
+    else:
+        for si in range(n_slats):
+            tz = -0.78 + 1.56 * si / max(1, n_slats - 1)
+            zs = z_mid + tz * hh
+            for i in range(segs):
+                t0, t1 = -1.0 + 2.0 * i / segs, -1.0 + 2.0 * (i + 1) / segs
+                tm = 0.5 * (t0 + t1)
+                xs = x_front + bow_x * (1.0 - tm * tm)
+                _add_box(bm, (xs, tm * hw * 0.94, zs), (0.040, (w_y / segs) * 1.02, 0.015), yaw=-tm * 0.24, mat_idx=mat_slat)
+    # Sculpted curved metallic grille surround frame (upper, lower & chamfered hexagonal sides)
     for sz in (-hh, +hh):
         for i in range(segs):
             t0, t1 = -1.0 + 2.0 * i / segs, -1.0 + 2.0 * (i + 1) / segs
             tm = 0.5 * (t0 + t1)
-            xs = x_front + bow_x * (1.0 - tm * tm) + 0.012
-            _add_box(bm, (xs, tm * hw, z_mid + sz), (0.04, (w_y / segs) * 1.08, 0.026), yaw=-tm * 0.22, mat_idx=mat_frame, smooth=True)
+            xs = x_front + bow_x * (1.0 - tm * tm) + 0.008
+            _add_box(bm, (xs, tm * hw, z_mid + sz), (0.034, (w_y / segs) * 1.08, 0.022), yaw=-tm * 0.24, mat_idx=mat_frame, smooth=True)
     for sy in (-hw, +hw):
-        _add_box(bm, (x_front + 0.008, sy, z_mid), (0.04, 0.026, h_z + 0.02), mat_idx=mat_frame, smooth=True)
-    mtx_e = Matrix.Translation((x_front + bow_x + 0.024, 0.0, z_mid + 0.01)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
-    _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.056, radius2=0.054, depth=0.022, matrix=mtx_e)["verts"], mat_emblem, smooth=True)
+        _add_box(bm, (x_front + 0.004, sy, z_mid), (0.034, 0.022, h_z + 0.018), yaw=-math.copysign(0.24, sy), mat_idx=mat_frame, smooth=True)
+    # Central chrome brand medallion ring + dark inner boss
+    mtx_e = Matrix.Translation((x_front + bow_x + 0.016, 0.0, z_mid + 0.012)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+    _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=0.054, radius2=0.050, depth=0.018, matrix=mtx_e)["verts"], mat_emblem, smooth=True)
+    mtx_ei = Matrix.Translation((x_front + bow_x + 0.021, 0.0, z_mid + 0.012)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+    _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=0.038, radius2=0.036, depth=0.014, matrix=mtx_ei)["verts"], mat_slat, smooth=True)
 
 
 def _add_optical_headlight(bm, x_pos: float, y_pos: float, z_pos: float, w_y: float, h_z: float, yaw: float, mat_bucket: int, mat_rim: int, mat_led: int, mat_amber: int, mat_clear_lens: int, is_vertical: bool = False):
+    """Sleek flush-integrated modern dual-projector LED DRL headlamp assembly w/ signature light-guide eyebrow & crystal outer lens."""
     rot = Matrix.Rotation(yaw, 4, "Z")
     c = Vector((x_pos, y_pos, z_pos))
     side = 1.0 if y_pos >= 0.0 else -1.0
@@ -1512,48 +1602,106 @@ def _add_optical_headlight(bm, x_pos: float, y_pos: float, z_pos: float, w_y: fl
     def _p(dx, dy, dz):
         return c + rot @ Vector((dx, dy, dz))
 
-    _add_box(bm, _p(-0.022, 0.0, 0.0), (0.085, w_y, h_z), yaw=yaw, mat_idx=mat_bucket, smooth=True)
-    offs = [(0.0, -h_z * 0.22), (0.0, +h_z * 0.22)] if is_vertical else [(-w_y * 0.22, 0.01), (+w_y * 0.18, 0.01)]
-    pr = min(w_y, h_z) * 0.28
+    # Recessed dark optical housing bucket (sits flush inside curved fender corner)
+    _add_box(bm, _p(-0.028, 0.0, 0.0), (0.072, w_y, h_z), yaw=yaw, mat_idx=mat_bucket, smooth=True)
+    offs = [(0.0, -h_z * 0.22), (0.0, +h_z * 0.22)] if is_vertical else [(-side * w_y * 0.20, 0.008), (+side * w_y * 0.18, 0.010)]
+    pr = min(w_y, h_z) * 0.27
     for dy, dz in offs:
-        mtx_b = Matrix.Translation(_p(0.010, dy, dz)) @ rot @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
-        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=pr * 1.15, radius2=pr * 1.05, depth=0.035, matrix=mtx_b)["verts"], mat_rim, smooth=True)
-        mtx_l = Matrix.Translation(_p(0.022, dy, dz)) @ rot @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
-        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=pr * 0.78, radius2=pr * 0.74, depth=0.022, matrix=mtx_l)["verts"], mat_led, smooth=True)
-    _add_box(bm, _p(0.026, 0.0, -h_z * 0.34), (0.016, w_y * 0.88, h_z * 0.15), yaw=yaw, mat_idx=mat_led, smooth=True)
-    _add_box(bm, _p(0.026, side * w_y * 0.40, 0.0), (0.016, w_y * 0.12, h_z * 0.74), yaw=yaw, mat_idx=mat_amber, smooth=True)
-    _add_box(bm, _p(0.040, 0.0, 0.0), (0.016, w_y * 1.02, h_z * 1.02), yaw=yaw, mat_idx=mat_clear_lens, smooth=True)
+        mtx_b = Matrix.Translation(_p(0.004, dy, dz)) @ rot @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=pr * 1.18, radius2=pr * 1.06, depth=0.028, matrix=mtx_b)["verts"], mat_rim, smooth=True)
+        mtx_l = Matrix.Translation(_p(0.014, dy, dz)) @ rot @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+        _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=pr * 0.80, radius2=pr * 0.74, depth=0.018, matrix=mtx_l)["verts"], mat_led, smooth=True)
+    # Crisp signature LED DRL lower blade + swept upper eyebrow
+    _add_box(bm, _p(0.018, 0.0, -h_z * 0.34), (0.014, w_y * 0.90, h_z * 0.16), yaw=yaw, mat_idx=mat_led, smooth=True)
+    if not is_vertical:
+        _add_box(bm, _p(0.018, side * w_y * 0.12, +h_z * 0.34), (0.014, w_y * 0.66, h_z * 0.13), yaw=yaw, mat_idx=mat_led, smooth=True)
+    # Slim outer amber corner signal sliver
+    _add_box(bm, _p(0.018, side * w_y * 0.42, 0.0), (0.014, w_y * 0.11, h_z * 0.72), yaw=yaw, mat_idx=mat_amber, smooth=True)
+    # Flush crystal-clear polycarbonate outer lens
+    _add_box(bm, _p(0.028, 0.0, 0.0), (0.014, w_y * 1.02, h_z * 1.02), yaw=yaw, mat_idx=mat_clear_lens, smooth=True)
 
 
 def _add_optical_taillight(bm, x_pos: float, y_pos: float, z_pos: float, w_y: float, h_z: float, yaw: float, mat_bucket: int, mat_tail: int, mat_amber: int, mat_ruby_lens: int):
+    """Crisp multi-element crimson LED taillight (`car_taillight_red`) w/ dark perimeter housing & flush ruby outer lens."""
     rot = Matrix.Rotation(yaw, 4, "Z")
     c = Vector((x_pos, y_pos, z_pos))
 
     def _p(dx, dy, dz):
         return c + rot @ Vector((dx, dy, dz))
 
-    _add_box(bm, _p(0.020, 0.0, 0.0), (0.075, w_y, h_z), yaw=yaw, mat_idx=mat_bucket, smooth=True)
-    _add_box(bm, _p(-0.016, 0.0, h_z * 0.16), (0.020, w_y * 0.88, h_z * 0.36), yaw=yaw, mat_idx=mat_tail, smooth=True)
-    _add_box(bm, _p(-0.016, 0.0, -h_z * 0.24), (0.018, w_y * 0.72, h_z * 0.18), yaw=yaw, mat_idx=mat_amber, smooth=True)
-    _add_box(bm, _p(-0.032, 0.0, 0.0), (0.016, w_y * 1.04, h_z * 1.04), yaw=yaw, mat_idx=mat_ruby_lens, smooth=True)
+    _add_box(bm, _p(0.022, 0.0, 0.0), (0.064, w_y * 1.04, h_z * 1.04), yaw=yaw, mat_idx=mat_bucket, smooth=True)
+    # Dual high-contrast crimson LED light blades (`mat_tail` = `car_taillight_red`)
+    _add_box(bm, _p(-0.014, 0.0, h_z * 0.22), (0.018, w_y * 0.90, h_z * 0.26), yaw=yaw, mat_idx=mat_tail, smooth=True)
+    _add_box(bm, _p(-0.014, 0.0, -h_z * 0.08), (0.018, w_y * 0.84, h_z * 0.18), yaw=yaw, mat_idx=mat_tail, smooth=True)
+    _add_box(bm, _p(-0.014, 0.0, -h_z * 0.30), (0.016, w_y * 0.68, h_z * 0.14), yaw=yaw, mat_idx=mat_amber, smooth=True)
+    _add_box(bm, _p(-0.026, 0.0, 0.0), (0.012, w_y * 1.02, h_z * 1.02), yaw=yaw, mat_idx=mat_ruby_lens, smooth=True)
 
 
 def _add_teardrop_mirror(bm, base_pt, head_pt, side_sign: float, mat_body: int, mat_black: int, mat_rim: int):
-    _add_oriented_beam(bm, base_pt, head_pt, 0.032, 0.022, mat_black, smooth=True)
+    """Sleek door-mounted aerodynamic wing mirror w/ tapered black pedestal, painted teardrop cap & chrome mirror face."""
+    _add_oriented_beam(bm, base_pt, head_pt, 0.036, 0.024, mat_black, smooth=True)
     hx, hy, hz = head_pt
-    mtx_m = Matrix.Translation((hx, hy + side_sign * 0.045, hz + 0.015)) @ Matrix.Diagonal((0.082, 0.112, 0.056, 1.0))
+    mtx_m = Matrix.Translation((hx, hy + side_sign * 0.052, hz + 0.018)) @ Matrix.Rotation(-side_sign * 0.16, 4, "Z") @ Matrix.Diagonal((0.088, 0.118, 0.054, 1.0))
     _assign_mat_verts(bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0, matrix=mtx_m)["verts"], mat_body, smooth=True)
-    _add_box(bm, (hx + 0.048, hy + side_sign * 0.055, hz + 0.015), (0.016, 0.135, 0.012), yaw=-side_sign * 0.18, mat_idx=mat_rim, smooth=True)
+    # Lower aerodynamic black skirt + slim LED repeater strip + rear reflective glass
+    _add_box(bm, (hx, hy + side_sign * 0.050, hz - 0.012), (0.092, 0.135, 0.020), yaw=-side_sign * 0.16, mat_idx=mat_black, smooth=True)
+    _add_box(bm, (hx + 0.052, hy + side_sign * 0.058, hz + 0.016), (0.014, 0.132, 0.012), yaw=-side_sign * 0.16, mat_idx=mat_rim, smooth=True)
+    _add_box(bm, (hx - 0.054, hy + side_sign * 0.056, hz + 0.018), (0.012, 0.142, 0.068), yaw=-side_sign * 0.16, mat_idx=mat_rim, smooth=True)
 
 
 def _add_cowhorn_bus_mirror(bm, anchor_pt, tip_pt, side_sign: float, mat_black: int, mat_rim: int):
+    """Authentic Volgabus/LiAZ dual-arm articulated cowhorn bus mirror w/ sculpted main + wide-angle spotter mirror housings."""
     ax, ay, az = anchor_pt
     tx, ty, tz = tip_pt
-    elbow = (ax + 0.26, ay + side_sign * 0.14, az + 0.08)
-    _add_oriented_beam(bm, anchor_pt, elbow, 0.032, 0.032, mat_black, smooth=True)
-    _add_oriented_beam(bm, elbow, tip_pt, 0.030, 0.030, mat_black, smooth=True)
-    _add_box(bm, (tx, ty, tz - 0.12), (0.11, 0.13, 0.34), mat_idx=mat_black, smooth=True)
-    _add_box(bm, (tx - 0.048, ty, tz - 0.12), (0.015, 0.10, 0.28), mat_idx=mat_rim)
+    elbow_u = (ax + 0.28, ay + side_sign * 0.16, az + 0.10)
+    elbow_l = (ax + 0.24, ay + side_sign * 0.14, az - 0.16)
+    _add_oriented_beam(bm, anchor_pt, elbow_u, 0.032, 0.032, mat_black, smooth=True)
+    _add_oriented_beam(bm, elbow_u, tip_pt, 0.028, 0.028, mat_black, smooth=True)
+    _add_oriented_beam(bm, (ax, ay, az - 0.22), elbow_l, 0.026, 0.026, mat_black, smooth=True)
+    _add_oriented_beam(bm, elbow_l, (tx, ty, tz - 0.24), 0.024, 0.024, mat_black, smooth=True)
+    # Main sculpted vertical aerodynamic mirror head + upper convex spotter hood
+    _add_box(bm, (tx, ty, tz - 0.12), (0.115, 0.140, 0.36), mat_idx=mat_black, smooth=True)
+    _add_box(bm, (tx - 0.052, ty, tz - 0.12), (0.016, 0.112, 0.30), mat_idx=mat_rim)
+    _add_box(bm, (tx + 0.01, ty, tz + 0.11), (0.095, 0.125, 0.11), mat_idx=mat_black, smooth=True)
+
+
+def _add_bus_amber_route_digits(bm, text: str, center, char_w: float, char_h: float, normal_axis: str, mat_amber: int, pitch: float = 0.0):
+    """
+    Renders crisp glowing 3D amber LED pixel-stroke route digits (e.g. `№101`, `№112`) on a bus destination board.
+    `normal_axis`: `'+X'` (front windshield board facing forward) or `'-Y'` (curb-side destination board).
+    """
+    # 7-segment & Russian `№` stroke specs in normalized local (u in [-0.5, 0.5], v in [-0.5, 0.5])
+    _GLYPHS = {
+        "N": [(-0.46, -0.46, -0.46, 0.46), (-0.46, 0.46, 0.06, -0.46), (0.06, -0.46, 0.06, 0.46),
+              (0.24, 0.12, 0.46, 0.12), (0.24, 0.42, 0.46, 0.42), (0.24, 0.12, 0.24, 0.42), (0.46, 0.12, 0.46, 0.42),
+              (0.22, -0.10, 0.48, -0.10)],
+        "0": [(-0.36, -0.46, 0.36, -0.46), (-0.36, 0.46, 0.36, 0.46),
+              (-0.36, -0.46, -0.36, 0.46), (0.36, -0.46, 0.36, 0.46)],
+        "1": [(0.08, -0.46, 0.08, 0.46), (-0.22, 0.24, 0.08, 0.46), (-0.24, -0.46, 0.34, -0.46)],
+        "2": [(-0.36, 0.46, 0.36, 0.46), (0.36, 0.46, 0.36, 0.02), (-0.36, 0.02, 0.36, 0.02),
+              (-0.36, 0.02, -0.36, -0.46), (-0.36, -0.46, 0.36, -0.46)],
+    }
+    cx, cy, cz = center
+    n_ch = len(text)
+    stride = char_w * 1.28
+    u_start = -0.5 * (n_ch - 1) * stride
+    stroke_w = max(0.014, char_h * 0.13)
+    depth = 0.018
+    rot_p = Matrix.Rotation(pitch, 4, "Y") if abs(pitch) > 1e-5 else Matrix.Identity(4)
+
+    for ci, ch in enumerate(text):
+        segs = _GLYPHS.get(ch, [])
+        u_base = u_start + ci * stride
+        for u0, v0, u1, v1 in segs:
+            if normal_axis == "+X":
+                # Reading left-to-right when viewed from in front (+X looking toward -X): left is -Y, right is +Y!
+                p0 = Vector((cx, cy, cz)) + rot_p @ Vector((0.0, +(u_base + u0 * char_w), v0 * char_h))
+                p1 = Vector((cx, cy, cz)) + rot_p @ Vector((0.0, +(u_base + u1 * char_w), v1 * char_h))
+            else:
+                # Curb-side (-Y facing -Y): reading left-to-right when viewed from curb: left is -X, right is +X!
+                p0 = Vector((cx + (u_base + u0 * char_w), cy, cz + v0 * char_h))
+                p1 = Vector((cx + (u_base + u1 * char_w), cy, cz + v1 * char_h))
+            _add_oriented_beam(bm, p0, p1, stroke_w, depth, mat_amber, smooth=False)
 
 
 def _finalize_vehicle_mesh_weighted(bm, mat_list, tag: str, flat_mats=(8, 9)) -> bpy.types.Mesh:
@@ -1626,41 +1774,51 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         h_roof = 2.94 if is_bus else 2.74
         z_belt = 1.12 if is_bus else 1.06
         r_tire = 0.47 if is_bus else 0.42
-        r_arch = r_tire + 0.09
+        r_arch = r_tire + 0.095
         wx_f = 3.55 if is_bus else 2.65
         wx_r = -3.55 if is_bus else -2.65
         wheels = [(wx_r, r_tire, r_arch), (wx_f, r_tire, r_arch)]
 
         xs_bus = [
-            -hx, -hx + 0.18, -hx + 0.55, wx_r - 0.85, wx_r, wx_r + 0.85,
+            -hx, -hx + 0.22, -hx + 0.62, wx_r - 0.85, wx_r, wx_r + 0.85,
             -1.4 if is_bus else -1.0, 0.0, 1.4 if is_bus else 1.0,
-            wx_f - 0.85, wx_f, wx_f + 0.85, hx - 0.65, hx - 0.22, hx,
+            wx_f - 0.85, wx_f, wx_f + 0.85, hx - 0.90, hx - 0.40, hx - 0.14, hx,
         ]
         bus_stations = []
         for xv in xs_bus:
-            f_t = max(0.0, (xv - (hx - 0.70)) / 0.70)
-            r_t = max(0.0, ((-hx + 0.55) - xv) / 0.55)
-            w_s = hw * (1.0 - 0.085 * (f_t ** 2.2) - 0.055 * (r_t ** 2.2))
-            z_b = 0.26 + 0.06 * (f_t ** 2) + 0.06 * (r_t ** 2)
-            z_t = h_roof - 0.09 * (f_t ** 2.0) - 0.05 * (r_t ** 2.0)
+            f_t = max(0.0, (xv - (hx - 0.95)) / 0.95)
+            r_t = max(0.0, ((-hx + 0.62) - xv) / 0.62)
+            # Rounded modern Volgabus / LiAZ aerodynamic front brow & gently tapered corners
+            w_s = hw * (1.0 - 0.130 * (f_t ** 2.1) - 0.070 * (r_t ** 2.2))
+            z_b = 0.26 + 0.08 * (f_t ** 2.0) + 0.06 * (r_t ** 2.0)
+            z_t = h_roof - 0.17 * (f_t ** 1.85) - 0.07 * (r_t ** 2.0)
             hp = [
                 (0.18 * w_s, z_b),
-                (0.92 * w_s, z_b + 0.04),
-                (0.99 * w_s, z_b + 0.26),
+                (0.90 * w_s, z_b + 0.05),
+                (0.99 * w_s, z_b + 0.28),
                 (1.00 * w_s, z_belt),
-                (0.99 * w_s, z_belt + 0.45),
-                (0.97 * w_s, z_t - 0.24),
-                (0.86 * w_s, z_t),
-                (0.22 * w_s, z_t + 0.05),
+                (0.99 * w_s, z_belt + 0.48),
+                (0.96 * w_s, z_t - 0.24),
+                (0.84 * w_s, z_t - 0.02),
+                (0.22 * w_s, z_t + 0.06),
             ]
             bus_stations.append((xv, hp))
 
-        bm_cage = _build_quad_fuselage_bm(bus_stations, mat_idx=0, crease_u={2: 0.55, 3: 0.45, 6: 0.62}, crease_ring={0: 0.55, len(bus_stations) - 1: 0.55})
+        bm_cage = _build_quad_fuselage_bm(
+            bus_stations,
+            mat_idx=0,
+            crease_u={2: 0.34, 3: 0.28, 6: 0.36},
+            crease_ring={0: 0.28},
+            cap_dx_rear=0.055,
+            cap_dx_front=0.095,
+            cap_scale_rear=(0.86, 0.84),
+            cap_scale_front=(0.80, 0.78),
+        )
         # Separate non-overlapping cutters for clean EXACT Boolean
-        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw, 0.42, mat_liner=8, segs=48)
-        bm_cut_side = _make_rounded_box_cutter_bm((-0.15, 0.0, 0.5 * (z_belt + h_roof - 0.20)), (L - 1.25, hw * 2.40, h_roof - z_belt - 0.30), 12, bevel_w=0.05)
-        bm_cut_front = _make_rounded_box_cutter_bm((hx - 0.16, 0.0, 0.5 * (z_belt + h_roof - 0.14)), (0.95, hw * 1.72, h_roof - z_belt - 0.24), 12, bevel_w=0.06)
-        bm_cut_rear = _make_rounded_box_cutter_bm((-hx + 0.14, 0.0, 0.5 * (z_belt + 0.36 + h_roof - 0.22)), (0.75, hw * 1.56, h_roof - z_belt - 0.58), 12, bevel_w=0.05)
+        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw, 0.44, mat_liner=8, segs=48)
+        bm_cut_side = _make_rounded_box_cutter_bm((-0.18, 0.0, 0.5 * (z_belt + h_roof - 0.22)), (L - 1.38, hw * 2.40, h_roof - z_belt - 0.32), 12, bevel_w=0.055)
+        bm_cut_front = _make_rounded_box_cutter_bm((hx - 0.20, 0.0, 0.5 * (z_belt + h_roof - 0.16)), (0.98, hw * 1.68, h_roof - z_belt - 0.28), 12, bevel_w=0.065)
+        bm_cut_rear = _make_rounded_box_cutter_bm((-hx + 0.14, 0.0, 0.5 * (z_belt + 0.36 + h_roof - 0.22)), (0.75, hw * 1.54, h_roof - z_belt - 0.58), 12, bevel_w=0.055)
         # Cut open lower curb-side door wells (`-Y`) so glazed double folding doors are genuinely see-through!
         door_xs = (-3.95, 0.10, 4.45) if is_bus else (-1.10, 3.10)
         bm_cut_doors = bmesh.new()
@@ -1679,12 +1837,12 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         for wx, z_hub, ra in wheels:
             w_st = "bus_front" if wx > 0 else "bus_rear"
             for side in (-1.0, 1.0):
-                _add_fender_arch_lip(bm, wx, side, side * (hw - 0.01), z_hub, ra, 0.045, 0.022, 8, segs=32)
+                _add_fender_arch_lip(bm, wx, side, side * (hw - 0.01), z_hub, ra, 0.048, 0.024, 8, segs=32)
                 _add_cad_wheel(bm, (wx, side * (hw - 0.12), z_hub), r_tire, 0.28, side, 2, 3, 10, 11, 13, style=w_st, segs=36)
 
         # Full dark passenger cabin interior
         _add_box(bm, (0.0, 0.0, 0.42), (L - 0.80, hw * 1.82, 0.08), mat_idx=12)
-        _add_box(bm, (hx - 0.72, 0.38, 0.94), (0.64, 1.24, 0.42), mat_idx=12, smooth=True)
+        _add_box(bm, (hx - 0.78, 0.38, 0.94), (0.64, 1.24, 0.42), mat_idx=12, smooth=True)
         _add_box(bm, (hx - 1.75, 0.42, 1.38), (0.06, 1.02, 1.85), mat_idx=13)
         _add_car_seat(bm, hx - 1.35, 0.68, 0.50, 0.50, 12, back_h=0.62)
         _add_steering_wheel(bm, hx - 0.98, 0.68, 1.12, 0.22, 8)
@@ -1699,48 +1857,50 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         for py in (-0.40, 0.40):
             _add_oriented_beam(bm, (seat_xs[0], py, h_roof - 0.42), (seat_xs[-1] + 0.6, py, h_roof - 0.42), 0.030, 0.030, 3, smooth=True)
 
-        # Continuous black-frit panoramic curved glass band + amber LED route matrix
-        _add_box(bm, (-0.15, 0.0, z_belt + 0.04), (L - 0.85, hw * 1.98, 0.09), mat_idx=13)
-        _add_box(bm, (-0.15, 0.0, h_roof - 0.17), (L - 0.85, hw * 1.94, 0.11), mat_idx=13)
+        # Continuous black-frit panoramic curved glass band + crisp glowing amber LED route sign (`№101` / `№112`)
+        _add_box(bm, (-0.18, 0.0, z_belt + 0.04), (L - 1.00, hw * 1.98, 0.09), mat_idx=13)
+        _add_box(bm, (-0.18, 0.0, h_roof - 0.19), (L - 1.00, hw * 1.92, 0.11), mat_idx=13)
         for side in (-1.0, 1.0):
             g_grid = [
-                [(x_p, side * (hw - 0.02), z_belt + 0.04), (x_p, side * (hw - 0.04), h_roof - 0.16)]
-                for x_p in (-hx + 0.52, -hx * 0.35, hx * 0.35, hx - 0.48)
+                [(x_p, side * (hw - 0.02), z_belt + 0.04), (x_p, side * (hw - 0.045), h_roof - 0.18)]
+                for x_p in (-hx + 0.56, -hx * 0.35, hx * 0.35, hx - 0.58)
             ]
             _add_subd_surface_grid(bm, g_grid, 1, mat_list, levels=1, solidify=0.010)
             mull_xs = (-4.2, -2.6, -1.0, 0.6, 2.2, 3.8) if is_bus else (-2.8, -1.4, 0.0, 1.4, 2.8)
             for mx in mull_xs:
-                _add_box(bm, (mx, side * (hw - 0.015), 0.5 * (z_belt + h_roof - 0.14)), (0.08, 0.04, h_roof - z_belt - 0.22), mat_idx=13)
+                _add_box(bm, (mx, side * (hw - 0.015), 0.5 * (z_belt + h_roof - 0.16)), (0.075, 0.04, h_roof - z_belt - 0.24), mat_idx=13)
+        # Panoramic curved front windshield wrapping gracefully into the rounded front brow
         wf_grid = [
-            [(hx - 0.08 + 0.10 * (1.0 - (y_f ** 2)), y_f * (hw * 0.88), z_belt - 0.04),
-             (hx - 0.16 + 0.08 * (1.0 - (y_f ** 2)), y_f * (hw * 0.84), h_roof - 0.14)]
+            [(hx - 0.12 + 0.14 * (1.0 - (y_f ** 2)), y_f * (hw * 0.85), z_belt - 0.06),
+             (hx - 0.24 + 0.12 * (1.0 - (y_f ** 2)), y_f * (hw * 0.80), h_roof - 0.18)]
             for y_f in (-1.0, -0.5, 0.0, 0.5, 1.0)
         ]
         _add_subd_surface_grid(bm, wf_grid, 1, mat_list, levels=2, solidify=0.010)
-        _add_box(bm, (hx - 0.11, 0.0, h_roof - 0.26), (0.08, 1.54, 0.24), pitch=-0.06, mat_idx=13)
-        _add_box(bm, (hx - 0.08, 0.0, h_roof - 0.26), (0.05, 1.40, 0.15), pitch=-0.06, mat_idx=6)
-        _add_box(bm, (hx - 2.35, -(hw - 0.02), h_roof - 0.34), (0.92, 0.04, 0.15), mat_idx=6)
+        # Recessed glossy black front & curb-side destination boxes + crisp 3D glowing amber LED route digits (`№101` / `№112`)
+        route_str = "N101" if is_bus else "N112"
+        _add_box(bm, (hx - 0.16, 0.0, h_roof - 0.32), (0.09, 1.48, 0.28), pitch=-0.08, mat_idx=13)
+        _add_bus_amber_route_digits(bm, route_str, (hx - 0.11, 0.0, h_roof - 0.32), 0.19, 0.17, "+X", 6, pitch=-0.08)
+        _add_box(bm, (hx - 2.35, -(hw - 0.025), h_roof - 0.36), (0.98, 0.05, 0.22), mat_idx=13)
+        _add_bus_amber_route_digits(bm, route_str, (hx - 2.35, -(hw - 0.004), h_roof - 0.36), 0.14, 0.13, "-Y", 6)
         wr_grid = [
-            [(-hx + 0.04 - 0.06 * (1.0 - (y_f ** 2)), y_f * (hw * 0.80), z_belt + 0.36),
-             (-hx + 0.08 - 0.05 * (1.0 - (y_f ** 2)), y_f * (hw * 0.78), h_roof - 0.22)]
+            [(-hx + 0.04 - 0.06 * (1.0 - (y_f ** 2)), y_f * (hw * 0.78), z_belt + 0.36),
+             (-hx + 0.08 - 0.05 * (1.0 - (y_f ** 2)), y_f * (hw * 0.76), h_roof - 0.22)]
             for y_f in (-1.0, 0.0, 1.0)
         ]
         _add_subd_surface_grid(bm, wr_grid, 1, mat_list, levels=1, solidify=0.010)
 
-        # Open-frame flush glazed double folding curb doors (`-Y`) — 4 slim gasket rails + 100% transparent glass (NO solid slabs!)
+        # Open-frame flush glazed double folding curb doors (`-Y`) — slim dark gasket rails + 100% transparent glass
         for dx in door_xs:
             y_d = -(hw - 0.012)
-            # Slim perimeter & center vertical rubber gasket frame (`0.05m`)
-            _add_box(bm, (dx - 0.54, y_d, 1.44), (0.055, 0.05, 2.08), mat_idx=13)
-            _add_box(bm, (dx + 0.54, y_d, 1.44), (0.055, 0.05, 2.08), mat_idx=13)
-            _add_box(bm, (dx,        y_d, 1.44), (0.045, 0.055, 2.08), mat_idx=8)
-            _add_box(bm, (dx,        y_d, 0.42), (1.12,  0.05, 0.07), mat_idx=13)
-            _add_box(bm, (dx,        y_d, 2.46), (1.12,  0.05, 0.07), mat_idx=13)
-            # Full-height transparent glazed folding door panels
+            _add_box(bm, (dx - 0.54, y_d, 1.44), (0.052, 0.048, 2.08), mat_idx=13)
+            _add_box(bm, (dx + 0.54, y_d, 1.44), (0.052, 0.048, 2.08), mat_idx=13)
+            _add_box(bm, (dx,        y_d, 1.44), (0.042, 0.052, 2.08), mat_idx=8)
+            _add_box(bm, (dx,        y_d, 0.42), (1.12,  0.048, 0.07), mat_idx=13)
+            _add_box(bm, (dx,        y_d, 2.46), (1.12,  0.048, 0.07), mat_idx=13)
             _add_box(bm, (dx, y_d, 1.44), (1.02, 0.012, 1.98), mat_idx=1)
 
         # Crisp white decorative side ribbon stripe + aerodynamic SubD sculpted white rooftop HVAC fairing
-        _add_box(bm, (-0.25, 0.0, z_belt - 0.10), (L - 1.05, hw * 2.008, 0.11), mat_idx=7)
+        _add_box(bm, (-0.25, 0.0, z_belt - 0.10), (L - 1.15, hw * 2.006, 0.11), mat_idx=7)
         hvac_len = 3.8 if is_bus else 2.8
         hvac_grid = []
         for ix in range(5):
@@ -1753,84 +1913,98 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         _add_subd_surface_grid(bm, hvac_grid, 7, mat_list, levels=2, solidify=0.0)
 
         for side in (-1.0, 1.0):
-            _add_cowhorn_bus_mirror(bm, (hx - 0.35, side * (hw - 0.04), h_roof - 0.50), (hx + 0.24, side * (hw + 0.16), h_roof - 0.56), side, 8, 3)
-            _add_oriented_beam(bm, (hx + 0.02, side * 0.44, z_belt - 0.06), (hx - 0.04, side * 0.24, z_belt + 0.66), 0.032, 0.024, 8)
-            _add_optical_headlight(bm, hx + 0.01, side * (hw * 0.72), 0.64, 0.36, 0.16, side * 0.16, 8, 3, 4, 6, 14)
-            _add_optical_taillight(bm, -hx - 0.01, side * (hw * 0.78), 0.92, 0.14, 0.46, -side * 0.12, 8, 5, 6, 15)
-            _add_box(bm, (hx - 0.42, side * (hw * 0.80), h_roof - 0.04), (0.10, 0.12, 0.06), mat_idx=6)
-            _add_box(bm, (-hx + 0.35, side * (hw * 0.80), h_roof - 0.04), (0.10, 0.12, 0.06), mat_idx=5)
-        _add_box(bm, (hx - 0.02, 0.0, 0.36), (0.20, hw * 1.72, 0.22), mat_idx=13, smooth=True)
-        _add_box(bm, (-hx + 0.02, 0.0, 0.36), (0.20, hw * 1.72, 0.22), mat_idx=13, smooth=True)
-        _add_box(bm, (hx + 0.07, 0.0, 0.66), (0.04, 1.10, 0.24), mat_idx=13)
+            # Dual articulated cowhorn side mirrors + twin articulated pantograph windshield wipers
+            _add_cowhorn_bus_mirror(bm, (hx - 0.42, side * (hw - 0.06), h_roof - 0.56), (hx + 0.22, side * (hw + 0.16), h_roof - 0.62), side, 8, 3)
+            _add_oriented_beam(bm, (hx + 0.01, side * 0.48, z_belt - 0.08), (hx - 0.06, side * 0.22, z_belt + 0.56), 0.026, 0.022, 8)
+            _add_oriented_beam(bm, (hx - 0.04, side * 0.22, z_belt + 0.34), (hx - 0.09, side * 0.20, z_belt + 0.88), 0.022, 0.018, 8)
+            # Flush curved LED headlamps + tall crimson vertical LED taillight assemblies (`car_taillight_red`)
+            _add_optical_headlight(bm, hx + 0.025, side * (hw * 0.68), 0.64, 0.38, 0.15, side * 0.22, 8, 3, 4, 6, 14)
+            _add_optical_taillight(bm, -hx - 0.042, side * (hw * 0.78), 0.94, 0.16, 0.56, -side * 0.14, 8, 5, 6, 15)
+            # Upper roof clearance LEDs seated flush in rounded front/rear brow (amber front, crimson rear)
+            _add_box(bm, (hx - 0.52, side * (hw * 0.72), h_roof - 0.12), (0.10, 0.11, 0.045), mat_idx=6)
+            _add_box(bm, (-hx + 0.35, side * (hw * 0.76), h_roof - 0.07), (0.10, 0.11, 0.045), mat_idx=5)
+        # Sculpted front honeycomb intake trim, dark lower front/rear bumpers & framed Russian license plates
+        _add_recessed_multi_slat_grille(bm, hx + 0.045, 0.64, 1.04, 0.20, 0.065, 3, 3, 13, 3, 8, honeycomb=True)
+        _add_box(bm, (hx - 0.02, 0.0, 0.36), (0.20, hw * 1.62, 0.20), mat_idx=13, smooth=True)
+        _add_box(bm, (-hx + 0.01, 0.0, 0.36), (0.20, hw * 1.68, 0.22), mat_idx=13, smooth=True)
         _add_box(bm, (hx + 0.09, 0.0, 0.38), (0.03, 0.52, 0.12), mat_idx=9)
-        _add_box(bm, (-hx - 0.08, 0.0, 0.54), (0.03, 0.52, 0.12), mat_idx=9)
+        _add_box(bm, (-hx - 0.09, 0.0, 0.56), (0.03, 0.52, 0.12), mat_idx=9)
 
     elif kind == "van":
-        # 5.75x2.05x2.48m Mercedes Sprinter / Ford Transit High-Roof Commercial Van (SEPARATE non-overlapping Boolean cutters!)
+        # 5.75x2.05x2.48m Smooth Mercedes Sprinter / Ford Transit High-Roof Commercial Van
         hx = 2.86
         hw = 1.025
         h_roof = 2.48
         r_tire = 0.37
-        r_arch = 0.445
+        r_arch = 0.455
         wheels = [(-1.82, r_tire, r_arch), (1.84, r_tire, r_arch)]
 
         van_xs = [
             -2.86, -2.68, -2.28, -1.82, -1.20, -0.40, 0.35, 0.78,
-            1.22, 1.56, 1.88, 2.26, 2.60, 2.84,
+            1.22, 1.56, 1.88, 2.24, 2.58, 2.84,
         ]
         van_stations = []
         for xv in van_xs:
-            r_t = max(0.0, (-2.42 - xv) / 0.44)
-            f_t = max(0.0, (xv - 2.10) / 0.74)
-            w_s = hw * (1.0 - 0.055 * (r_t ** 2.4) - 0.075 * (f_t ** 2.4))
-            z_b = 0.30 + 0.05 * (r_t ** 2) + 0.05 * (f_t ** 2)
+            r_t = max(0.0, (-2.38 - xv) / 0.48)
+            f_t = max(0.0, (xv - 1.94) / 0.90)
+            w_s = hw * (1.0 - 0.065 * (r_t ** 2.2) - 0.135 * (f_t ** 2.1))
+            z_b = 0.30 + 0.05 * (r_t ** 2) + 0.06 * (f_t ** 2)
             if xv <= 1.24:
-                z_top = h_roof - 0.05 * (r_t ** 2) - (0.10 * max(0.0, (xv - 0.70) / 0.54) ** 1.8)
+                z_top = h_roof - 0.06 * (r_t ** 2) - (0.12 * max(0.0, (xv - 0.68) / 0.56) ** 1.8)
                 hp = [
                     (0.18 * w_s, z_b),
-                    (0.92 * w_s, z_b + 0.05),
+                    (0.90 * w_s, z_b + 0.05),
                     (0.99 * w_s, 0.72),
                     (1.00 * w_s, 1.28),
                     (0.98 * w_s, 1.86),
-                    (0.95 * w_s, z_top - 0.18),
-                    (0.86 * w_s, z_top - 0.02),
-                    (0.22 * w_s, z_top + 0.03),
+                    (0.94 * w_s, z_top - 0.20),
+                    (0.84 * w_s, z_top - 0.02),
+                    (0.22 * w_s, z_top + 0.04),
                 ]
             elif xv <= 1.88:
                 u_w = (xv - 1.24) / 0.64
-                z_top = 2.38 * (1.0 - u_w) + 1.34 * u_w
+                z_top = 2.36 * (1.0 - u_w) + 1.32 * u_w
                 hp = [
                     (0.18 * w_s, z_b),
-                    (0.92 * w_s, z_b + 0.05),
+                    (0.90 * w_s, z_b + 0.05),
                     (0.99 * w_s, 0.72),
                     (1.00 * w_s, 1.24),
-                    (0.97 * w_s, 1.24 + 0.35 * (z_top - 1.24)),
-                    (0.92 * w_s, 1.24 + 0.72 * (z_top - 1.24)),
-                    (0.86 * w_s, z_top - 0.02),
-                    (0.22 * w_s, z_top + 0.03),
+                    (0.96 * w_s, 1.24 + 0.35 * (z_top - 1.24)),
+                    (0.90 * w_s, 1.24 + 0.72 * (z_top - 1.24)),
+                    (0.84 * w_s, z_top - 0.02),
+                    (0.22 * w_s, z_top + 0.04),
                 ]
             else:
                 u_h = (xv - 1.88) / 0.96
-                z_top = 1.34 - 0.14 * u_h - 0.22 * (u_h ** 2.6)
+                z_top = 1.32 - 0.14 * u_h - 0.24 * (u_h ** 2.3)
                 hp = [
                     (0.18 * w_s, z_b),
-                    (0.92 * w_s, z_b + 0.05),
-                    (0.99 * w_s, z_b + 0.22),
+                    (0.90 * w_s, z_b + 0.05),
+                    (0.98 * w_s, z_b + 0.22),
                     (1.00 * w_s, 0.50 * (z_b + z_top)),
-                    (0.98 * w_s, z_b + 0.74 * (z_top - z_b)),
-                    (0.94 * w_s, z_top - 0.05),
-                    (0.86 * w_s, z_top - 0.01),
-                    (0.22 * w_s, z_top + 0.03),
+                    (0.97 * w_s, z_b + 0.74 * (z_top - z_b)),
+                    (0.91 * w_s, z_top - 0.05),
+                    (0.80 * w_s, z_top - 0.01),
+                    (0.22 * w_s, z_top + 0.035),
                 ]
             van_stations.append((xv, hp))
 
-        bm_cage = _build_quad_fuselage_bm(van_stations, mat_idx=0, crease_u={2: 0.50, 3: 0.45, 6: 0.60}, crease_ring={0: 0.55, len(van_stations) - 1: 0.52})
+        bm_cage = _build_quad_fuselage_bm(
+            van_stations,
+            mat_idx=0,
+            crease_u={2: 0.28, 3: 0.24, 6: 0.34},
+            crease_ring={0: 0.28},
+            cap_dx_rear=0.050,
+            cap_dx_front=0.085,
+            cap_scale_rear=(0.86, 0.84),
+            cap_scale_front=(0.80, 0.78),
+        )
 
         # Strictly separate non-overlapping manifold cutters for 100% reliable EXACT Boolean
-        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw, 0.34, mat_liner=8, segs=48)
+        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw, 0.36, mat_liner=8, segs=48)
         bm_c_side = _make_rounded_box_cutter_bm((1.22, 0.0, 1.68), (0.76, hw * 2.35, 0.68), 12, bevel_w=0.06)
         bm_c_wind = _make_rounded_box_cutter_bm((1.68, 0.0, 1.84), (0.52, hw * 1.50, 0.82), 12, pitch=0.58, bevel_w=0.06)
-        bm_c_gril = _make_rounded_box_cutter_bm((2.82, 0.0, 0.76), (0.28, 1.06, 0.32), 8, bevel_w=0.03)
+        bm_c_gril = _make_rounded_box_cutter_bm((2.80, 0.0, 0.76), (0.30, 1.04, 0.30), 8, bevel_w=0.03)
         bm_c_stamp = bmesh.new()
         for side in (-1.0, 1.0):
             for px, plen in ((-1.65, 1.62), (-0.05, 1.24)):
@@ -1858,8 +2032,8 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         _add_steering_wheel(bm, 1.58, 0.48, 1.20, 0.19, 8)
 
         wf_grid = [
-            [(1.84 + 0.05 * (1.0 - yf * yf), yf * 0.81, 1.32),
-             (1.28 + 0.04 * (1.0 - yf * yf), yf * 0.77, 2.22)]
+            [(1.84 + 0.06 * (1.0 - yf * yf), yf * 0.80, 1.32),
+             (1.28 + 0.05 * (1.0 - yf * yf), yf * 0.76, 2.20)]
             for yf in (-1.0, -0.5, 0.0, 0.5, 1.0)
         ]
         _add_subd_surface_grid(bm, wf_grid, 1, mat_list, levels=2, solidify=0.008)
@@ -1872,32 +2046,32 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
             _add_oriented_beam(bm, (0.85, side * 0.97, 1.26), (0.85, side * 0.93, 2.10), 0.07, 0.05, 8)
             _add_oriented_beam(bm, (1.58, side * 0.98, 1.34), (1.58, side * 1.22, 1.38), 0.030, 0.030, 8)
             _add_oriented_beam(bm, (1.58, side * 0.98, 1.50), (1.58, side * 1.22, 1.52), 0.026, 0.026, 8)
-            _add_box(bm, (1.58, side * 1.24, 1.45), (0.09, 0.14, 0.30), mat_idx=8, smooth=False)
+            _add_box(bm, (1.58, side * 1.24, 1.45), (0.09, 0.14, 0.30), mat_idx=8, smooth=True)
             _add_box(bm, (1.02, side * (hw + 0.01), 1.08), (0.15, 0.04, 0.036), mat_idx=8)
         _add_oriented_beam(bm, (-1.82, -(hw + 0.004), 1.26), (0.64, -(hw + 0.004), 1.26), 0.018, 0.028, 8)
         for wy in (-0.34, 0.34):
             _add_oriented_beam(bm, (1.88, wy, 1.32), (1.68, wy * 0.42, 1.72), 0.024, 0.018, 8)
 
-        _add_recessed_multi_slat_grille(bm, 2.83, 0.76, 0.96, 0.27, 0.055, 3, 13, 3, 3, 8)
-        _add_box(bm, (2.78, 0.0, 0.36), (0.20, 1.60, 0.20), mat_idx=8, smooth=True)
-        _add_box(bm, (-2.84, 0.0, 0.38), (0.22, 1.82, 0.22), mat_idx=8, smooth=True)
-        _add_box(bm, (-2.94, 0.0, 0.32), (0.18, 1.58, 0.07), mat_idx=8)
-        _add_box(bm, (-0.18, 0.0, 0.42), (4.40, hw * 2.01, 0.18), mat_idx=8)
-        _add_box(bm, (2.88, 0.0, 0.38), (0.04, 0.52, 0.12), mat_idx=9)
+        _add_recessed_multi_slat_grille(bm, 2.81, 0.76, 0.94, 0.27, 0.065, 3, 3, 13, 3, 8, honeycomb=True)
+        _add_box(bm, (2.74, 0.0, 0.36), (0.20, 1.52, 0.20), mat_idx=8, smooth=True)
+        _add_box(bm, (-2.84, 0.0, 0.38), (0.22, 1.80, 0.22), mat_idx=8, smooth=True)
+        _add_box(bm, (-2.94, 0.0, 0.32), (0.18, 1.56, 0.07), mat_idx=8)
+        _add_box(bm, (-0.18, 0.0, 0.42), (4.40, hw * 2.008, 0.18), mat_idx=8)
+        _add_box(bm, (2.86, 0.0, 0.38), (0.04, 0.52, 0.12), mat_idx=9)
         _add_box(bm, (-2.88, 0.0, 1.44), (0.04, 0.042, 1.84), mat_idx=8)
         for sy in (-0.43, 0.43):
             _add_box(bm, (-2.88, sy, 1.82), (0.05, 0.62, 0.54), mat_idx=8)
             _add_box(bm, (-2.90, sy, 1.82), (0.03, 0.54, 0.46), mat_idx=1)
         _add_box(bm, (-2.89, -0.36, 0.96), (0.04, 0.52, 0.12), mat_idx=9)
         for side in (-1.0, 1.0):
-            _add_optical_headlight(bm, 2.860, side * 0.68, 0.80, 0.28, 0.27, side * 0.18, 8, 3, 4, 6, 14, is_vertical=True)
-            _add_optical_taillight(bm, -2.85, side * 0.82, 0.92, 0.14, 0.48, -side * 0.14, 8, 5, 6, 15)
-        _add_box(bm, (-2.87, 0.0, 2.38), (0.04, 0.36, 0.045), mat_idx=5)
+            _add_optical_headlight(bm, 2.85, side * 0.64, 0.80, 0.28, 0.26, side * 0.26, 8, 3, 4, 6, 14, is_vertical=True)
+            _add_optical_taillight(bm, -2.89, side * 0.82, 0.92, 0.15, 0.50, -side * 0.14, 8, 5, 6, 15)
+        _add_box(bm, (-2.87, 0.0, 2.38), (0.04, 0.38, 0.048), mat_idx=5)
 
     else:
-        # UNIFIED ALL-QUAD SUBD UNIBODY (`Sedan` 4.85x1.88x1.44m BMW 5 / Kia K5, `Taxi`, `SUV` 4.72x1.94x1.68m Audi Q5 / BMW X5):
-        # Single continuous Class-A SubD unibody (hood -> curved A-pillars -> crowned roof -> fastback C-pillars -> rear haunches)
-        # with clean rounded Boolean window apertures & wheel arches (ZERO glued-on roof slabs, ZERO pillar sticks!)
+        # UNIFIED SCULPTED AERODYNAMIC SUBD UNIBODY (`Sedan` 4.85x1.88x1.44m BMW 5 / Mercedes E / Kia K5, `Taxi`, `SUV` 4.72x1.94x1.68m Audi Q5 / BMW X5):
+        # Smooth multi-station rounded aerodynamic nose/hood, sculpted haunches, contoured aerodynamic DLO greenhouse
+        # (smooth rounded A/B/C pillars), recessed dark honeycomb grille, flush LED DRL headlamps, crimson LED tailbar & 5-spoke bright alloys!
         is_suv = (kind == "suv")
         is_taxi = (kind == "taxi")
         hx = 2.34 if is_suv else 2.40
@@ -1905,82 +2079,101 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         h_waist = 1.04 if is_suv else 0.92
         h_roof = 1.67 if is_suv else 1.44
         r_tire = 0.37 if is_suv else 0.34
-        r_arch = r_tire + 0.070
+        r_arch = r_tire + 0.078
         wx_r = -1.40 if is_suv else -1.42
         wx_f = 1.42 if is_suv else 1.44
         wheels = [(wx_r, r_tire, r_arch), (wx_f, r_tire, r_arch)]
 
-        x_back = -2.06 if is_suv else -1.86
-        x_top_b = -1.52 if is_suv else -0.86
-        x_top_f = 0.40
-        x_wind = 1.18
-        y_top = 0.74 if is_suv else 0.71  # Wider confident modern European roof (~75% of body width)
+        x_back = -2.06 if is_suv else -1.88
+        x_top_b = -1.48 if is_suv else -0.84
+        x_top_f = 0.36
+        x_wind = 1.16
+        y_top = 0.72 if is_suv else 0.68
 
         def _car_roof_z_and_y(xv):
-            """Returns smooth continuous `(z_top, y_top_at_x)` with sleek cowl transition & wide shoulders."""
+            """Returns smooth aerodynamic `(z_top, y_top_at_x)` w/ gently domed hood, taut raked A-pillar & fastback C-pillar."""
             if xv >= x_wind:
                 u = (xv - x_wind) / (hx - x_wind)
-                z_h = h_waist - 0.06 * u - 0.18 * (u ** 2.8)
-                return z_h, hw * (0.90 - 0.07 * (u ** 2.2))
+                # Gently convex sculpted hood flowing smoothly into rounded aerodynamic nose
+                z_h = (h_waist + 0.012) - 0.045 * u - 0.195 * (u ** 2.35)
+                return z_h, hw * (0.87 - 0.13 * (u ** 2.0))
             elif xv >= x_top_f:
                 u = (x_wind - xv) / (x_wind - x_top_f)
                 sm = u * u * (3.0 - 2.0 * u)
-                return h_waist + (h_roof - h_waist) * sm, hw * 0.87 * (1.0 - sm) + y_top * sm
+                # Blend linear taut rake (62%) + smooth header curve (38%) -> sleek modern A-pillar!
+                bl = 0.62 * u + 0.38 * sm
+                return (h_waist + 0.012) + (h_roof - (h_waist + 0.012)) * bl, hw * 0.85 * (1.0 - bl) + y_top * bl
             elif xv >= x_top_b:
                 u = (xv - x_top_b) / (x_top_f - x_top_b)
-                arch = 0.028 * math.sin(math.pi * u)
-                return h_roof + arch, y_top * (1.0 - 0.03 * ((2.0 * u - 1.0) ** 2))
+                arch = 0.036 * math.sin(math.pi * u)
+                return h_roof + arch, y_top * (1.0 - 0.035 * ((2.0 * u - 1.0) ** 2))
             elif xv >= x_back:
                 u = (x_top_b - xv) / (x_top_b - x_back)
                 sm = u * u * (3.0 - 2.0 * u)
-                return h_roof * (1.0 - sm) + (h_waist + 0.04) * sm, y_top * (1.0 - sm) + (hw * 0.86) * sm
+                bl = 0.58 * u + 0.42 * sm
+                return h_roof * (1.0 - bl) + (h_waist + 0.045) * bl, y_top * (1.0 - bl) + (hw * 0.84) * bl
             else:
                 u = (x_back - xv) / (x_back - (-hx))
-                return (h_waist + 0.04) - (0.06 if is_suv else 0.10) * (u ** 2.4), hw * (0.88 - 0.06 * (u ** 2.2))
+                return (h_waist + 0.045) - (0.065 if is_suv else 0.11) * (u ** 2.1), hw * (0.84 - 0.11 * (u ** 2.0))
 
         xs_uni = sorted(set([
-            -hx, -hx + 0.14, x_back, wx_r - 0.24, wx_r, x_top_b, -0.55,
-            -0.15, 0.40, 0.78, x_wind - 0.14, x_wind, x_wind + 0.16, wx_f, wx_f + 0.36, hx - 0.28, hx - 0.10, hx,
+            -hx, -hx + 0.16, x_back, wx_r - 0.26, wx_r, x_top_b, -0.55,
+            -0.15, x_top_f, 0.76, x_wind - 0.14, x_wind, x_wind + 0.18, wx_f, wx_f + 0.38, hx - 0.36, hx - 0.14, hx,
         ]))
         uni_stations = []
         for xv in xs_uni:
-            r_t = max(0.0, ((-hx + 0.56) - xv) / 0.56)
-            f_t = max(0.0, (xv - (hx - 0.62)) / 0.62)
-            fender_swell = 0.028 * (math.exp(-((xv - wx_r) / 0.48) ** 2) + math.exp(-((xv - wx_f) / 0.48) ** 2))
-            # Wide squared-shoulder modern BMW/Audi/Kia corners (~92% full width up to crisp corner bevel)
-            w_s = (hw + fender_swell) * (1.0 - 0.065 * (r_t ** 2.6) - 0.075 * (f_t ** 2.6))
-            z_b = (0.24 if is_suv else 0.19) + 0.06 * (r_t ** 2.4) + 0.05 * (f_t ** 2.4)
+            # Smooth progressive aerodynamic plan-view rounding (eliminates boxy retro wedge corners!)
+            r_t = max(0.0, ((-hx + 0.78) - xv) / 0.78)
+            f_t = max(0.0, (xv - (hx - 0.95)) / 0.95)
+            fender_swell = (
+                0.036 * math.exp(-((xv - wx_r) / 0.50) ** 2)
+                + 0.030 * math.exp(-((xv - wx_f) / 0.48) ** 2)
+            )
+            w_s = (hw + fender_swell) * (1.0 - 0.145 * (r_t ** 2.2) - 0.175 * (f_t ** 2.1))
+            z_b = (0.24 if is_suv else 0.19) + 0.065 * (r_t ** 2.2) + 0.060 * (f_t ** 2.2)
             z_top, y_roof = _car_roof_z_and_y(xv)
-            z_sh = min(z_top - 0.035, h_waist + 0.025 * (1.18 - xv) / 3.0)
-            y_roof = min(y_roof, w_s * 0.92)
+            z_sh = min(z_top - 0.040, h_waist + 0.028 * (x_wind - xv) / 3.0)
+            y_roof = min(y_roof, w_s * 0.90)
+            # Subtle convex hood power-dome crown forward of cowl
+            hood_dome = 0.022 * math.sin(math.pi * max(0.0, min(1.0, (xv - x_wind) / max(0.2, hx - x_wind)))) if xv > x_wind else 0.0
             hp = [
                 (0.18 * w_s, z_b),
-                (0.86 * w_s, z_b + 0.04),
-                (0.98 * w_s, z_b + 0.15),
+                (0.84 * w_s, z_b + 0.045),
+                (0.96 * w_s, z_b + 0.16),
                 (1.00 * w_s, z_b + 0.48 * (z_sh - z_b)),
-                (0.99 * w_s, z_sh - 0.05),
-                (0.94 * w_s, z_sh),
-                (0.5 * (0.92 * w_s + y_roof), 0.5 * (z_sh + z_top) + 0.015),
-                (y_roof, z_top - 0.022),
-                (0.55 * y_roof, z_top + 0.012),
-                (0.18 * y_roof, z_top + 0.022),
+                (0.985 * w_s, z_sh - 0.055),
+                (0.925 * w_s, z_sh),
+                (0.52 * (0.91 * w_s) + 0.48 * y_roof, 0.5 * (z_sh + z_top) + 0.018),
+                (y_roof, z_top - 0.024),
+                (0.55 * y_roof, z_top + 0.014 + 0.7 * hood_dome),
+                (0.18 * y_roof, z_top + 0.026 + hood_dome),
             ]
             uni_stations.append((xv, hp))
 
         bm_cage = _build_quad_fuselage_bm(
-            uni_stations, mat_idx=0,
-            crease_u={2: 0.56, 5: 0.68, 7: 0.46},
-            crease_ring={0: 0.52, 1: 0.45, len(uni_stations) - 2: 0.45, len(uni_stations) - 1: 0.52},
+            uni_stations,
+            mat_idx=0,
+            crease_u={2: 0.22, 5: 0.26, 7: 0.20},
+            crease_ring={},
+            cap_dx_rear=0.065,
+            cap_dx_front=0.095,
+            cap_scale_rear=(0.78, 0.78),
+            cap_scale_front=(0.74, 0.76),
         )
 
-        # Clean sequential non-overlapping Boolean cutters: 4 wheel arches + rounded side/front/rear window openings + grille pocket
-        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw + 0.035, 0.34, mat_liner=8, segs=48)
-        c_side_x = -0.35 if is_suv else -0.18
-        c_side_len = 1.88 if is_suv else 1.56
-        bm_cut_side = _make_rounded_box_cutter_bm((c_side_x, 0.0, 0.5 * (h_waist + h_roof) - 0.01), (c_side_len, hw * 2.35, (h_roof - h_waist) - 0.12), 12, bevel_w=0.07)
-        bm_cut_wind = _make_rounded_box_cutter_bm((0.5 * (x_wind + x_top_f) + 0.04, 0.0, 0.5 * (h_waist + h_roof) + 0.02), (0.64, y_top * 1.62, (h_roof - h_waist) + 0.12), 12, pitch=0.88, bevel_w=0.06)
+        # Clean sequential non-overlapping Boolean cutters: deeper wheel arches + CONTOURED aerodynamic greenhouse DLO + grille pocket
+        bm_wcut = _add_wheel_cutters_bm(wheels, lambda x: hw + 0.038, 0.38, mat_liner=8, segs=48)
+        dlo_loop = [
+            (x_back + 0.22, h_waist + 0.06),
+            (x_wind - 0.16, h_waist + 0.02),
+            (x_top_f - 0.02, h_roof - 0.09),
+            (0.5 * (x_top_f + x_top_b), h_roof - 0.065),
+            (x_top_b + 0.06, h_roof - 0.09),
+        ]
+        bm_cut_side = _make_contoured_greenhouse_cutter_bm(dlo_loop, hw * 1.24, 12, bevel_w=0.042, segs=3)
+        bm_cut_wind = _make_rounded_box_cutter_bm((0.5 * (x_wind + x_top_f) + 0.05, 0.0, 0.5 * (h_waist + h_roof) + 0.02), (0.64, y_top * 1.62, (h_roof - h_waist) + 0.12), 12, pitch=0.88, bevel_w=0.06)
         bm_cut_rear = _make_rounded_box_cutter_bm((0.5 * (x_back + x_top_b) - 0.04, 0.0, 0.5 * (h_waist + h_roof) + 0.04), (0.58, y_top * 1.58, (h_roof - h_waist) + 0.08), 12, pitch=-0.75 if is_suv else -0.96, bevel_w=0.06)
-        bm_cut_gril = _make_rounded_box_cutter_bm((hx + 0.01, 0.0, 0.62 if is_suv else 0.55), (0.28, 0.90, 0.24 if is_suv else 0.20), 8, bevel_w=0.03)
+        bm_cut_gril = _make_rounded_box_cutter_bm((hx - 0.01, 0.0, 0.60 if is_suv else 0.54), (0.30, 0.88, 0.24 if is_suv else 0.20), 8, bevel_w=0.035)
 
         bm_baked = _bake_subd_with_booleans(
             bm_cage, mat_list,
@@ -1990,93 +2183,96 @@ def _build_smooth_vehicle_mesh(kind: str, body_mat, mat_shared: dict, tag: str) 
         assert len(bm_baked.faces) > 2500, f"Car unibody Boolean failed: {len(bm_baked.faces)}"
         _merge_bm_into(bm, bm_baked)
 
-        # 2) 10-spoke Y-alloy machined wheels + rolled fender flares (confident European stance!)
+        # 2) Showroom 5-spoke split-star machined bright alloy wheels (`car_alloy_wheel`) + dark radial tires (`car_rubber_tire`) + rolled fender flares
         flare_mat = 8 if is_suv else 0
         for wx, z_hub, ra in wheels:
             for side in (-1.0, 1.0):
-                _add_fender_arch_lip(bm, wx, side, side * (hw + 0.015), z_hub, ra, 0.048 if is_suv else 0.035, 0.024 if is_suv else 0.016, flare_mat, segs=32)
-                _add_cad_wheel(bm, (wx, side * (hw - 0.065), z_hub), r_tire, 0.24, side, 2, 3, 10, 11, 13, style="y_spoke", segs=36)
+                _add_fender_arch_lip(bm, wx, side, side * (hw + 0.018), z_hub, ra, 0.050 if is_suv else 0.036, 0.026 if is_suv else 0.016, flare_mat, segs=32)
+                _add_cad_wheel(bm, (wx, side * (hw - 0.060), z_hub), r_tire, 0.245, side, 2, 3, 10, 11, 13, style="y_spoke", segs=36)
 
         # 3) Dark cabin interior visible through flush curved Fresnel glass
         _add_box(bm, (-0.18, 0.0, 0.32), (2.30, 1.46, 0.07), mat_idx=12)
-        _add_box(bm, (0.92, 0.0, h_waist - 0.10), (0.46, 1.44, 0.30), mat_idx=12, smooth=True)
-        _add_box(bm, (0.78, 0.0, h_waist + 0.04), (0.04, 0.28, 0.14), pitch=-0.22, mat_idx=13)
-        _add_steering_wheel(bm, 0.70, 0.38, h_waist - 0.01, 0.17, 8)
+        _add_box(bm, (0.90, 0.0, h_waist - 0.10), (0.46, 1.42, 0.30), mat_idx=12, smooth=True)
+        _add_box(bm, (0.76, 0.0, h_waist + 0.04), (0.04, 0.28, 0.14), pitch=-0.22, mat_idx=13)
+        _add_steering_wheel(bm, 0.68, 0.38, h_waist - 0.01, 0.17, 8)
         _add_car_seat(bm, 0.14,  0.38, 0.35, 0.45, 12, back_h=0.50)
         _add_car_seat(bm, 0.14, -0.38, 0.35, 0.45, 12, back_h=0.50)
         _add_car_seat(bm, -0.82,  0.38, 0.37, 0.45, 12, back_h=0.44)
         _add_car_seat(bm, -0.82, -0.38, 0.37, 0.45, 12, back_h=0.44)
 
-        # 4) Flush inset curved SubD Fresnel glass panes seated seamlessly inside real sculpted A/C-pillars
+        # 4) Flush inset curved SubD Fresnel glass panes seated seamlessly inside smooth rounded A/C-pillars
         wf_grid = [
-            [(x_wind - 0.02 + 0.045 * (1.0 - yf * yf), yf * (hw * 0.72), h_waist - 0.01),
-             (x_top_f - 0.02 + 0.035 * (1.0 - yf * yf), yf * (y_top * 0.84), h_roof - 0.03)]
+            [(x_wind - 0.01 + 0.052 * (1.0 - yf * yf), yf * (hw * 0.73), h_waist - 0.025),
+             (x_top_f - 0.01 + 0.038 * (1.0 - yf * yf), yf * (y_top * 0.85), h_roof - 0.034)]
             for yf in (-1.0, -0.5, 0.0, 0.5, 1.0)
         ]
         _add_subd_surface_grid(bm, wf_grid, 1, mat_list, levels=2, solidify=0.008)
         wr_grid = [
-            [(x_back + 0.02 - 0.04 * (1.0 - yf * yf), yf * (hw * 0.70), h_waist + 0.02),
-             (x_top_b + 0.02 - 0.03 * (1.0 - yf * yf), yf * (y_top * 0.82), h_roof - 0.03)]
+            [(x_back + 0.01 - 0.045 * (1.0 - yf * yf), yf * (hw * 0.72), h_waist + 0.00),
+             (x_top_b + 0.03 - 0.035 * (1.0 - yf * yf), yf * (y_top * 0.86), h_roof - 0.015)]
             for yf in (-1.0, -0.5, 0.0, 0.5, 1.0)
         ]
         _add_subd_surface_grid(bm, wr_grid, 1, mat_list, levels=2, solidify=0.008)
         for side in (-1.0, 1.0):
             sg_grid = [
-                [(x_back + 0.22, side * (hw * 0.84), h_waist + 0.02), (x_top_b + 0.08, side * (y_top * 0.94), h_roof - 0.05)],
-                [(-0.18, side * (hw * 0.87), h_waist + 0.01), (-0.20, side * (y_top * 0.96), h_roof - 0.045)],
-                [(x_wind - 0.14, side * (hw * 0.84), h_waist - 0.01), (x_top_f - 0.08, side * (y_top * 0.93), h_roof - 0.05)],
+                [(x_back + 0.20, side * (hw * 0.83), h_waist + 0.03), (x_top_b + 0.04, side * (y_top * 0.94), h_roof - 0.055)],
+                [(-0.18, side * (hw * 0.86), h_waist + 0.02), (-0.20, side * (y_top * 0.96), h_roof - 0.050)],
+                [(x_wind - 0.14, side * (hw * 0.83), h_waist + 0.00), (x_top_f - 0.04, side * (y_top * 0.93), h_roof - 0.055)],
             ]
             _add_subd_surface_grid(bm, sg_grid, 1, mat_list, levels=2, solidify=0.008)
-            # Glossy piano-black B-pillar divider + chrome beltline trim + teardrop mirrors + flush handles + door shutlines
-            _add_oriented_beam(bm, (-0.18, side * (hw * 0.87), h_waist), (-0.20, side * (y_top * 0.97), h_roof - 0.045), 0.088, 0.030, 13)
-            _add_oriented_beam(bm, (x_back + 0.18, side * (hw * 0.87), h_waist + 0.015), (x_wind - 0.10, side * (hw * 0.86), h_waist - 0.005), 0.016, 0.018, 3, smooth=True)
-            _add_teardrop_mirror(bm, (0.86, side * (hw * 0.86), h_waist - 0.01), (0.82, side * (hw + 0.06), h_waist + 0.05), side, 0, 8, 3)
+            # Glossy piano-black B-pillar divider + rear quarter mullion + bright alloy beltline strip + sleek wing mirrors + flush handles
+            _add_oriented_beam(bm, (-0.18, side * (hw * 0.86), h_waist + 0.01), (-0.20, side * (y_top * 0.965), h_roof - 0.050), 0.084, 0.028, 13)
+            if is_suv:
+                _add_oriented_beam(bm, (-1.02, side * (hw * 0.85), h_waist + 0.025), (-1.06, side * (y_top * 0.955), h_roof - 0.055), 0.052, 0.026, 13)
+            _add_oriented_beam(bm, (x_back + 0.22, side * (hw * 0.86), h_waist + 0.03), (x_wind - 0.14, side * (hw * 0.85), h_waist + 0.005), 0.016, 0.018, 3, smooth=True)
+            _add_teardrop_mirror(bm, (0.82, side * (hw * 0.85), h_waist - 0.02), (0.78, side * (hw + 0.055), h_waist + 0.045), side, 0, 8, 3)
             for hx_h in (0.04, -0.78):
-                _add_box(bm, (hx_h, side * (hw + 0.006), h_waist - 0.10), (0.16, 0.032, 0.028), mat_idx=0 if not is_taxi else 8, smooth=True)
+                _add_box(bm, (hx_h, side * (hw + 0.004), h_waist - 0.10), (0.16, 0.028, 0.026), mat_idx=0 if not is_taxi else 8, smooth=True)
             for sx_d in (0.72, -0.18, -1.04):
-                _add_oriented_beam(bm, (sx_d, side * (hw - 0.005), 0.28), (sx_d, side * (hw - 0.035), h_waist - 0.02), 0.009, 0.012, 8)
+                _add_oriented_beam(bm, (sx_d, side * (hw - 0.006), 0.28), (sx_d, side * (hw - 0.038), h_waist - 0.02), 0.008, 0.010, 8)
 
-        # Wiper blades, shark-fin antenna, SUV satin roof rails & tailgate spoiler, Taxi SPb livery & glowing roof box
+        # Wiper blades, shark-fin antenna, SUV satin roof rails on stanchions & tailgate spoiler, Taxi SPb livery & glowing roof box
         for wy in (-0.30, 0.30):
-            _add_oriented_beam(bm, (x_wind + 0.02, wy, h_waist + 0.01), (x_wind - 0.20, wy * 0.44, h_waist + 0.13), 0.018, 0.014, 8)
-        _add_box(bm, (-0.72 if not is_suv else -1.10, 0.0, h_roof + 0.052), (0.16, 0.036, 0.064), mat_idx=13, smooth=True)
+            _add_oriented_beam(bm, (x_wind + 0.02, wy, h_waist + 0.015), (x_wind - 0.20, wy * 0.44, h_waist + 0.14), 0.018, 0.014, 8)
+        _add_box(bm, (-0.72 if not is_suv else -1.10, 0.0, h_roof + 0.058), (0.16, 0.034, 0.062), mat_idx=13, smooth=True)
         if is_suv:
-            for ry in (-0.54, 0.54):
-                _add_oriented_beam(bm, (-1.34, ry, h_roof + 0.048), (0.28, ry, h_roof + 0.048), 0.038, 0.040, 3, smooth=True)
-            _add_box(bm, (x_top_b - 0.08, 0.0, h_roof - 0.01), (0.18, 1.24, 0.045), mat_idx=0, smooth=True)
-            _add_box(bm, (0.0, 0.0, 0.26), (2.06, hw * 2.01, 0.09), mat_idx=8)
+            for ry in (-0.52, 0.52):
+                _add_oriented_beam(bm, (-1.34, ry, h_roof + 0.058), (0.24, ry, h_roof + 0.058), 0.034, 0.036, 3, smooth=True)
+                for rx_s in (-1.26, -0.54, 0.18):
+                    _add_oriented_beam(bm, (rx_s, ry, h_roof + 0.012), (rx_s, ry, h_roof + 0.056), 0.045, 0.024, 8, smooth=True)
+            _add_box(bm, (x_top_b - 0.08, 0.0, h_roof - 0.01), (0.20, 1.22, 0.044), mat_idx=0, smooth=True)
+            _add_box(bm, (0.0, 0.0, 0.26), (2.04, hw * 2.005, 0.09), mat_idx=8)
         if is_taxi:
             # Taxi door stripe strictly between wheel arches (zero arch clipping!)
-            _add_box(bm, (-0.02, 0.0, 0.58), (2.06, hw * 2.008, 0.22), mat_idx=7)
-            _add_box(bm, (-0.02, 0.0, 0.72), (1.98, hw * 2.012, 0.050), mat_idx=13)
-            _add_box(bm, (0.04, 0.0, h_roof + 0.052), (0.26, 0.62, 0.038), mat_idx=13, smooth=True)
-            _add_box(bm, (0.04, 0.0, h_roof + 0.112), (0.22, 0.56, 0.105), mat_idx=6, smooth=True)
+            _add_box(bm, (-0.02, 0.0, 0.58), (2.04, hw * 2.006, 0.22), mat_idx=7)
+            _add_box(bm, (-0.02, 0.0, 0.72), (1.96, hw * 2.010, 0.050), mat_idx=13)
+            _add_box(bm, (0.04, 0.0, h_roof + 0.056), (0.26, 0.62, 0.038), mat_idx=13, smooth=True)
+            _add_box(bm, (0.04, 0.0, h_roof + 0.116), (0.22, 0.56, 0.105), mat_idx=6, smooth=True)
 
-        # 5) Wide confident 3D multi-slat grille + swept-back modern angular LED headlamps + wrap-around ruby LED taillights + lower air-curtains & exhausts
-        _add_recessed_multi_slat_grille(bm, hx + 0.020, 0.62 if is_suv else 0.55, 0.86, 0.22 if is_suv else 0.19, 0.05, 6, 3, 13, 3, 8)
-        _add_box(bm, (hx - 0.03, 0.0, 0.27 if is_suv else 0.23), (0.14, 1.40, 0.10), mat_idx=8, smooth=True)  # Wide lower front intake lip
-        _add_box(bm, (-hx + 0.03, 0.0, 0.27 if is_suv else 0.24), (0.16, 1.42, 0.13), mat_idx=8, smooth=True)  # Wide rear bumper diffuser
+        # 5) Recessed dark honeycomb grille + flush swept-back curved LED DRL headlamps + continuous crimson LED taillight bar (`car_taillight_red`)
+        _add_recessed_multi_slat_grille(bm, hx + 0.015, 0.60 if is_suv else 0.54, 0.82, 0.22 if is_suv else 0.19, 0.070, 6, 3, 13, 3, 8, honeycomb=True)
+        # Integrated curved lower front intake lip & rear diffuser valance (tucked cleanly inside rounded bumper corners!)
+        _add_box(bm, (hx - 0.04, 0.0, 0.28 if is_suv else 0.24), (0.14, 1.18, 0.09), mat_idx=8, smooth=True)
+        _add_box(bm, (-hx + 0.04, 0.0, 0.28 if is_suv else 0.25), (0.16, 1.26, 0.12), mat_idx=8, smooth=True)
         if is_suv:
-            _add_box(bm, (hx - 0.01, 0.0, 0.22), (0.10, 0.86, 0.045), mat_idx=3, smooth=True)
-            _add_box(bm, (-hx + 0.01, 0.0, 0.23), (0.10, 0.90, 0.055), mat_idx=3, smooth=True)
-        for ey in (-0.52, 0.52):
-            mtx_ex = Matrix.Translation((-hx - 0.015, ey, 0.26)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
-            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.044, radius2=0.042, depth=0.10, matrix=mtx_ex)["verts"], 3, smooth=True)
-        # Framed Russian license plates
-        _add_box(bm, (hx + 0.040, 0.0, 0.35 if is_suv else 0.32), (0.035, 0.52, 0.115), mat_idx=8)
-        _add_box(bm, (hx + 0.052, 0.0, 0.35 if is_suv else 0.32), (0.022, 0.48, 0.10), mat_idx=9)
-        _add_box(bm, (-hx - 0.036, 0.0, 0.58 if is_suv else 0.54), (0.035, 0.52, 0.115), mat_idx=8)
-        _add_box(bm, (-hx - 0.048, 0.0, 0.58 if is_suv else 0.54), (0.022, 0.48, 0.10), mat_idx=9)
-        # Swept-back modern angular LED headlamps (yaw=+side*0.22 sweeps outer corner BACK cleanly flush with fender!) & wrap-around horizontal ruby LED taillights
+            _add_box(bm, (hx - 0.02, 0.0, 0.23), (0.10, 0.82, 0.044), mat_idx=3, smooth=True)
+            _add_box(bm, (-hx + 0.02, 0.0, 0.24), (0.10, 0.86, 0.052), mat_idx=3, smooth=True)
+        for ey in (-0.48, 0.48):
+            mtx_ex = Matrix.Translation((-hx - 0.025, ey, 0.27)) @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
+            _assign_mat_verts(bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.042, radius2=0.040, depth=0.10, matrix=mtx_ex)["verts"], 3, smooth=True)
+        # Framed Russian license plates seated cleanly proud on front & rear center bumpers
+        _add_box(bm, (hx + 0.068, 0.0, 0.35 if is_suv else 0.32), (0.032, 0.52, 0.115), mat_idx=8)
+        _add_box(bm, (hx + 0.080, 0.0, 0.35 if is_suv else 0.32), (0.020, 0.48, 0.10), mat_idx=9)
+        _add_box(bm, (-hx - 0.062, 0.0, 0.58 if is_suv else 0.54), (0.032, 0.52, 0.115), mat_idx=8)
+        _add_box(bm, (-hx - 0.074, 0.0, 0.58 if is_suv else 0.54), (0.020, 0.48, 0.10), mat_idx=9)
+        # Flush swept-back modern dual-projector LED DRL headlamps + subtle lower intake vents + wrap-around crimson LED taillights
         for side in (-1.0, 1.0):
-            _add_optical_headlight(bm, hx + 0.010, side * 0.60, 0.70 if is_suv else 0.62, 0.40, 0.12, side * 0.22, 8, 3, 4, 6, 14)
-            _add_box(bm, (hx + 0.025, side * 0.61, 0.38 if is_suv else 0.34), (0.055, 0.26, 0.090), yaw=side * 0.20, mat_idx=13, smooth=True)
-            _add_optical_taillight(bm, -hx - 0.010, side * 0.60, 0.90 if is_suv else 0.80, 0.40, 0.12, -side * 0.20, 8, 5, 6, 15)
-        if is_suv:
-            _add_box(bm, (-hx - 0.038, 0.0, 0.90), (0.028, 1.06, 0.044), mat_idx=5, smooth=True)
-            _add_box(bm, (-hx - 0.048, 0.0, 0.90), (0.016, 1.10, 0.058), mat_idx=15, smooth=True)
-        else:
-            _add_box(bm, (-hx - 0.036, 0.0, 0.80), (0.022, 0.98, 0.028), mat_idx=5, smooth=True)
+            _add_optical_headlight(bm, hx + 0.052, side * 0.54, 0.665 if is_suv else 0.585, 0.36, 0.120, side * 0.22, 8, 3, 4, 6, 14)
+            _add_box(bm, (hx + 0.025, side * 0.54, 0.36 if is_suv else 0.33), (0.040, 0.22, 0.062), yaw=side * 0.22, mat_idx=13, smooth=True)
+            _add_optical_taillight(bm, -hx - 0.028, side * 0.56, 0.89 if is_suv else 0.79, 0.38, 0.125, -side * 0.26, 8, 5, 6, 15)
+        # Continuous sculpted full-width crimson LED taillight bar (`car_taillight_red`) bridging left & right clusters!
+        _add_box(bm, (-hx - 0.068, 0.0, 0.89 if is_suv else 0.79), (0.028, 0.94, 0.046 if is_suv else 0.038), mat_idx=5, smooth=True)
+        _add_box(bm, (-hx - 0.080, 0.0, 0.89 if is_suv else 0.79), (0.014, 0.98, 0.060 if is_suv else 0.050), mat_idx=15, smooth=True)
 
     return _finalize_vehicle_mesh_weighted(bm, mat_list, tag, flat_mats=(8, 9))
 
@@ -2086,8 +2282,9 @@ def _build_animated_road_vehicles(col, mats, total_frames: int, z_sampler, roads
         mats, [], "Mat_Activity_Headlight_White", (0.94, 0.96, 1.0, 1.0),
         roughness=0.06, emission_color=(1.0, 0.95, 0.85, 1.0), emission_strength=3.0,
     )
+    has_live_tail = bool(mats and mats.get("car_taillight_red") is not None)
     mat_tail = _resolve_mat(
-        mats, [], "Mat_Activity_Taillight_Red", (0.32, 0.015, 0.015, 1.0),
+        mats, ["car_taillight_red"], "Mat_Activity_Taillight_Red", (0.32, 0.015, 0.015, 1.0),
         roughness=0.06, coat=0.85, emission_color=(1.0, 0.04, 0.02, 1.0), emission_strength=2.2,
     )
     mat_amber = _resolve_mat(
@@ -2095,13 +2292,14 @@ def _build_animated_road_vehicles(col, mats, total_frames: int, z_sampler, roads
         roughness=0.14, emission_color=(1.0, 0.68, 0.10, 1.0), emission_strength=2.6,
     )
     _animate_emission_strength(mat_head, [(1, 3.0), (1240, 3.0), (1265, 16.0), (1300, 28.0), (total_frames, 28.0)])
-    _animate_emission_strength(mat_tail, [(1, 2.2), (1240, 2.2), (1265, 12.0), (1300, 20.0), (total_frames, 20.0)])
+    if not has_live_tail:
+        _animate_emission_strength(mat_tail, [(1, 2.2), (1240, 2.2), (1265, 12.0), (1300, 20.0), (total_frames, 20.0)])
     _animate_emission_strength(mat_amber, [(1, 2.6), (1240, 2.6), (1265, 5.5), (1300, 8.5), (total_frames, 8.5)])
 
     mat_shared = {
         "glass": _build_auto_glass_mat("Mat_Activity_Veh_Glass"),
-        "tire": _resolve_mat(mats, [], "Mat_Activity_Veh_Tire", (0.022, 0.024, 0.028, 1.0), roughness=0.82, bump_scale=320.0, bump_dist=0.0003),
-        "rim": _resolve_mat(mats, [], "Mat_Activity_Veh_Rim", (0.80, 0.83, 0.87, 1.0), metallic=0.95, roughness=0.14),
+        "tire": _resolve_mat(mats, ["car_rubber_tire"], "Mat_Activity_Veh_Tire", (0.022, 0.024, 0.028, 1.0), roughness=0.82, bump_scale=320.0, bump_dist=0.0003),
+        "rim": _resolve_mat(mats, ["car_alloy_wheel"], "Mat_Activity_Veh_Rim", (0.80, 0.83, 0.87, 1.0), metallic=0.95, roughness=0.14),
         "head": mat_head,
         "tail": mat_tail,
         "amber": mat_amber,

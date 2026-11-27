@@ -1478,65 +1478,440 @@ def _build_kz2_plaza_and_parking(col, mats):
     return obj_plaza, obj_cars
 
 
-def _add_car_bmesh(bm, cx, cy, cz, yaw, body_mat_idx, glass_mat_idx, wheel_mat_idx, head_mat_idx, tail_mat_idx, suv=False, rim_mat_idx=0):
-    """Adds a sculpted low-poly vehicle with raked greenhouse, contoured hood, alloy rims & lights (O(1) BMesh)."""
-    L = 4.70 if suv else 4.50
-    W = 1.94 if suv else 1.84
-    H_low = 0.72 if suv else 0.58
-    H_cab = 0.66 if suv else 0.52
-    rot = Matrix.Rotation(yaw, 4, 'Z')
-    base = Matrix.Translation((cx, cy, cz)) @ rot
+def _add_car_bmesh(
+    bm, cx, cy, cz, yaw,
+    body_mat_idx, glass_mat_idx, tire_mat_idx, alloy_mat_idx,
+    head_mat_idx, tail_mat_idx, trim_mat_idx, plate_mat_idx,
+    suv=False,
+):
+    """
+    Adds a sleek sculpted 3D executive sedan or crossover/SUV (O(1) direct BMesh, ZERO LEGO boxes):
+    - 10-station smooth-shaded aerodynamic lower bodywork (sloped hood, sculpted fender shoulders,
+      tapered nose & tail, recessed dark front grille w/ alloy surround & rear diffuser w/ dual exhausts)
+    - 5-station contoured aerodynamic greenhouse & arched painted roof w/ physical A/B/C pillars,
+      tapered side wing mirrors, plus rear spoiler & twin alloy roof rails on crossovers
+    - Swept LED headlamps, full-width glossy ruby-crimson LED tailbar (`car_taillight_red`),
+      front & rear license plates
+    - 4 wheel-arch fender flares, beveled 14-segment vulcanized rubber tires (`car_rubber_tire`)
+      resting flush on asphalt (Z=cz), and recessed 5-spoke machined alloy rims (`car_alloy_wheel`)
+    """
+    L = 4.78 if suv else 4.68
+    W = 1.94 if suv else 1.86
+    hw = 0.5 * W
+    r_w = 0.365 if suv else 0.325
+    wx_f = 0.302 * L
+    wx_r = -0.302 * L
+    z_sill = 0.23 if suv else 0.185
+    z_belt = 1.00 if suv else 0.87
+    z_nose = 0.82 if suv else 0.66
+    z_roof = 1.66 if suv else 1.42
 
-    def _local_box(lx, ly, lz, sx, sy, sz, mi):
-        m = base @ Matrix.Translation((lx, ly, lz)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
-        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
-        _assign_mat_verts(ret["verts"], mi)
+    ca, sa = math.cos(yaw), math.sin(yaw)
 
-    # Lower contoured chassis + molded bumpers + raked aerodynamic greenhouse cabin
-    _add_sloped_cabin(
-        bm, base,
-        -0.49 * L, 0.49 * L, 0.49 * W, 0.22,
-        -0.47 * L, 0.44 * L, 0.46 * W, 0.22 + H_low,
-        mat_side=body_mat_idx, mat_roof=body_mat_idx, mat_front=body_mat_idx,
-    )
-    _local_box(L * 0.495, 0.0, 0.28, 0.14, W * 0.94, 0.24, wheel_mat_idx)
-    _local_box(-L * 0.495, 0.0, 0.28, 0.14, W * 0.94, 0.24, wheel_mat_idx)
+    def _pt(lx, ly, lz):
+        return Vector((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca, cz + lz))
+
+    def _add_quad(p0, p1, p2, p3, mi, smooth=False):
+        try:
+            f = bm.faces.new((bm.verts.new(p0), bm.verts.new(p1), bm.verts.new(p2), bm.verts.new(p3)))
+            f.material_index = mi
+            f.smooth = smooth
+            return f
+        except ValueError:
+            return None
+
+    def _add_local_box(lx, ly, lz, sx, sy, sz, mi, pitch=0.0, roll=0.0, smooth=False):
+        hx, hy, hz = 0.5 * sx, 0.5 * sy, 0.5 * sz
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cr, sr = math.cos(roll), math.sin(roll)
+        corners = [
+            (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+            (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz),
+        ]
+        vs = []
+        for dx, dy, dz in corners:
+            # Roll around X, then Pitch around Y
+            dy1 = dy * cr - dz * sr
+            dz1 = dy * sr + dz * cr
+            dx2 = dx * cp + dz1 * sp
+            dz2 = -dx * sp + dz1 * cp
+            vs.append(bm.verts.new(_pt(lx + dx2, ly + dy1, lz + dz2)))
+        for q in (
+            (vs[0], vs[3], vs[2], vs[1]), (vs[4], vs[5], vs[6], vs[7]),
+            (vs[0], vs[1], vs[5], vs[4]), (vs[2], vs[3], vs[7], vs[6]),
+            (vs[1], vs[2], vs[6], vs[5]), (vs[3], vs[0], vs[4], vs[7]),
+        ):
+            try:
+                f = bm.faces.new(q)
+                f.material_index = mi
+                f.smooth = smooth
+            except ValueError:
+                pass
+
+    def _add_local_strut(p0_l, p1_l, r0, r1, sides, mi, smooth=True, cap=True):
+        v0 = _pt(*p0_l)
+        v1 = _pt(*p1_l)
+        d = v1 - v0
+        if d.length < 1e-4:
+            return
+        a = d.normalized()
+        ref = Vector((0.0, 0.0, 1.0)) if abs(a.z) < 0.90 else Vector((1.0, 0.0, 0.0))
+        u = ref.cross(a).normalized()
+        v = a.cross(u).normalized()
+        ring0, ring1 = [], []
+        step = 2.0 * math.pi / sides
+        for i in range(sides):
+            ci, si = math.cos(i * step), math.sin(i * step)
+            off = u * ci + v * si
+            ring0.append(bm.verts.new(v0 + off * r0))
+            ring1.append(bm.verts.new(v1 + off * r1))
+        for i in range(sides):
+            inext = (i + 1) % sides
+            try:
+                f = bm.faces.new((ring0[i], ring0[inext], ring1[inext], ring1[i]))
+                f.material_index = mi
+                f.smooth = smooth
+            except ValueError:
+                pass
+        if cap:
+            for c_verts in (tuple(reversed(ring0)), tuple(ring1)):
+                try:
+                    fc = bm.faces.new(c_verts)
+                    fc.material_index = mi
+                    fc.smooth = False
+                except ValueError:
+                    pass
+
+    # -------------------------------------------------------------------------
+    # 1. 10-Station Sculpted Aerodynamic Lower Bodywork Loft (Smooth Clearcoat)
+    #    Each station: (x_frac, w_bot, w_mid, w_top, z_bot, z_mid, z_top, z_crown)
+    # -------------------------------------------------------------------------
+    z_mid_b = z_sill + (z_belt - z_sill) * 0.44
+    z_trunk = (z_belt + 0.04) if suv else (z_belt + 0.01)
+    stations = [
+        (-0.500, 0.72, 0.80, 0.76, z_sill + 0.14, z_mid_b + 0.06, z_trunk - 0.09, z_trunk - 0.08),
+        (-0.478, 0.86, 0.94, 0.89, z_sill + 0.05, z_mid_b + 0.02, z_trunk - 0.02, z_trunk + 0.01),
+        (-0.375, 0.92, 0.99, 0.94, z_sill,        z_mid_b,        z_belt,         z_belt + 0.03),
+        (-0.270, 0.93, 1.00, 0.95, z_sill,        z_mid_b,        z_belt + 0.01,  z_belt + 0.04),
+        (-0.050, 0.91, 0.985, 0.94, z_sill,       z_mid_b,        z_belt,         z_belt + 0.03),
+        ( 0.185, 0.92, 0.995, 0.95, z_sill,       z_mid_b,        z_belt - 0.01,  z_belt + 0.025),
+        ( 0.305, 0.92, 1.00, 0.94, z_sill,        z_mid_b,        z_belt - 0.06,  z_belt - 0.02),
+        ( 0.425, 0.87, 0.95, 0.88, z_sill + 0.02, z_mid_b - 0.02, z_nose + 0.05,  z_nose + 0.09),
+        ( 0.482, 0.79, 0.87, 0.81, z_sill + 0.06, z_mid_b - 0.04, z_nose - 0.02,  z_nose + 0.01),
+        ( 0.500, 0.66, 0.74, 0.69, z_sill + 0.11, z_mid_b - 0.05, z_nose - 0.07,  z_nose - 0.05),
+    ]
+
+    body_rings = []
+    for xf, wb, wm, wt, zb, zm, zt, zc in stations:
+        lx = xf * L
+        # 8-point cross-section loop: right sill -> right bulge -> right belt -> right crown -> left crown -> left belt -> left bulge -> left sill
+        pts = [
+            _pt(lx, -wb * hw, zb),
+            _pt(lx, -wm * hw, zm),
+            _pt(lx, -wt * hw, zt),
+            _pt(lx, -wt * hw * 0.58, zc),
+            _pt(lx,  wt * hw * 0.58, zc),
+            _pt(lx,  wt * hw, zt),
+            _pt(lx,  wm * hw, zm),
+            _pt(lx,  wb * hw, zb),
+        ]
+        body_rings.append([bm.verts.new(p) for p in pts])
+
+    n_ring = 8
+    for si in range(len(body_rings) - 1):
+        r0 = body_rings[si]
+        r1 = body_rings[si + 1]
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            mi_s = trim_mat_idx if k == 7 else body_mat_idx
+            try:
+                f = bm.faces.new((r0[k], r1[k], r1[kn], r0[kn]))
+                f.material_index = mi_s
+                f.smooth = (k != 7)
+            except ValueError:
+                pass
+    # Rear & front end caps (using existing ring vertices so bodywork is watertight)
+    for cap_ring, rev in ((body_rings[0], False), (body_rings[-1], True)):
+        seq = list(reversed(cap_ring)) if rev else list(cap_ring)
+        for q_idx in ((0, 1, 6, 7), (1, 2, 5, 6), (2, 3, 4, 5)):
+            try:
+                f = bm.faces.new(tuple(seq[i] for i in q_idx))
+                f.material_index = body_mat_idx
+                f.smooth = True
+            except ValueError:
+                pass
+
+    # -------------------------------------------------------------------------
+    # 2. Contoured Aerodynamic Greenhouse, Arched Painted Roof & Physical A/B/C Pillars
+    # -------------------------------------------------------------------------
     if suv:
-        _add_sloped_cabin(
-            bm, base,
-            -0.44 * L, 0.20 * L, 0.44 * W, 0.22 + H_low,
-            -0.38 * L, 0.04 * L, 0.38 * W, 0.22 + H_low + H_cab,
-            mat_side=glass_mat_idx, mat_roof=body_mat_idx, mat_front=glass_mat_idx,
-        )
+        gh_stations = [
+            (-0.445, 0.85, z_belt - 0.02, z_belt),
+            (-0.355, 0.72, z_roof - 0.06, z_roof - 0.02),
+            (-0.140, 0.73, z_roof - 0.02, z_roof + 0.02),
+            ( 0.055, 0.71, z_roof - 0.05, z_roof - 0.015),
+            ( 0.210, 0.86, z_belt - 0.04, z_belt - 0.02),
+        ]
     else:
-        _add_sloped_cabin(
-            bm, base,
-            -0.34 * L, 0.22 * L, 0.43 * W, 0.22 + H_low,
-            -0.22 * L, 0.04 * L, 0.37 * W, 0.22 + H_low + H_cab,
-            mat_side=glass_mat_idx, mat_roof=body_mat_idx, mat_front=glass_mat_idx,
+        gh_stations = [
+            (-0.365, 0.85, z_belt - 0.02, z_belt),
+            (-0.215, 0.71, z_roof - 0.06, z_roof - 0.025),
+            (-0.055, 0.72, z_roof - 0.02, z_roof + 0.02),
+            ( 0.050, 0.70, z_roof - 0.05, z_roof - 0.015),
+            ( 0.215, 0.86, z_belt - 0.04, z_belt - 0.02),
+        ]
+
+    # Build tinted cabin glass shell (inset 0.015m) + painted arched roof cap
+    gh_rings = []
+    for xf, wf, zb_g, zc_g in gh_stations:
+        lx = xf * L
+        yw = wf * hw
+        pts = [
+            _pt(lx, -yw, zb_g),
+            _pt(lx, -yw * 0.56, zc_g),
+            _pt(lx,  yw * 0.56, zc_g),
+            _pt(lx,  yw, zb_g),
+        ]
+        gh_rings.append([bm.verts.new(p) for p in pts])
+
+    for si in range(len(gh_rings) - 1):
+        r0, r1 = gh_rings[si], gh_rings[si + 1]
+        is_roof_seg = (si in (1, 2))
+        mi_top = body_mat_idx if is_roof_seg else glass_mat_idx
+        for k in range(3):
+            try:
+                f = bm.faces.new((r0[k], r1[k], r1[k + 1], r0[k + 1]))
+                f.material_index = mi_top if k == 1 else (body_mat_idx if is_roof_seg else glass_mat_idx)
+                f.smooth = True
+            except ValueError:
+                pass
+    # Side window flanks connecting greenhouse bottom edges smoothly to beltline
+    for side_s in (-1.0, 1.0):
+        idx_e = 0 if side_s < 0 else 3
+        b_pts = [bm.verts.new(_pt(xf * L, side_s * (wf + 0.045) * hw, z_belt - 0.03)) for xf, wf, _, _ in gh_stations]
+        for si in range(len(gh_rings) - 1):
+            v_b0, v_b1 = b_pts[si], b_pts[si + 1]
+            v_t0, v_t1 = gh_rings[si][idx_e], gh_rings[si + 1][idx_e]
+            q = (v_b0, v_b1, v_t1, v_t0) if side_s < 0 else (v_b1, v_b0, v_t0, v_t1)
+            try:
+                f = bm.faces.new(q)
+                f.material_index = glass_mat_idx
+                f.smooth = True
+            except ValueError:
+                pass
+
+    # Physical 3D A-pillars, B-pillars, C-pillars & roof cant rails (tucked flush into beltline & roof!)
+    for side_s in (-1.0, 1.0):
+        xf_rb, wf_rb, zb_rb, _ = gh_stations[0]
+        xf_rt, wf_rt, zb_rt, _ = gh_stations[1]
+        xf_ft, wf_ft, zb_ft, _ = gh_stations[3]
+        xf_fb, wf_fb, zb_fb, _ = gh_stations[4]
+        # A-pillar (painted body strut buried cleanly into cowl & roof cant rail)
+        _add_local_strut(
+            ((xf_fb + 0.005) * L, side_s * (wf_fb + 0.005) * hw, z_belt - 0.045),
+            (xf_ft * L, side_s * (wf_ft - 0.005) * hw, zb_ft + 0.002),
+            0.036, 0.032, 6, body_mat_idx, smooth=True, cap=True,
         )
-    # 4 rubber tires + recessed silver alloy wheel rims
-    for wx in (-L * 0.31, L * 0.31):
-        _add_strut(bm, base @ Vector((wx, -W * 0.49, 0.31)), base @ Vector((wx, -W * 0.34, 0.31)), radius=0.31, segments=10, mat_index=wheel_mat_idx)
-        _add_strut(bm, base @ Vector((wx, W * 0.34, 0.31)), base @ Vector((wx, W * 0.49, 0.31)), radius=0.31, segments=10, mat_index=wheel_mat_idx)
-        _add_strut(bm, base @ Vector((wx, -W * 0.50, 0.31)), base @ Vector((wx, -W * 0.47, 0.31)), radius=0.18, segments=8, mat_index=rim_mat_idx)
-        _add_strut(bm, base @ Vector((wx, W * 0.47, 0.31)), base @ Vector((wx, W * 0.50, 0.31)), radius=0.18, segments=8, mat_index=rim_mat_idx)
-    # Headlights & taillights
-    for wy in (-W * 0.33, W * 0.33):
-        _local_box(L * 0.47, wy, 0.22 + H_low * 0.62, 0.07, 0.34, 0.14, head_mat_idx)
-        _local_box(-L * 0.48, wy, 0.22 + H_low * 0.65, 0.07, 0.34, 0.14, tail_mat_idx)
+        # C-pillar (sculpted painted sail pillar seamlessly anchored into rear shoulder & roof)
+        _add_local_strut(
+            ((xf_rb - 0.005) * L, side_s * (wf_rb + 0.005) * hw, z_belt - 0.045),
+            (xf_rt * L, side_s * (wf_rt - 0.005) * hw, zb_rt + 0.002),
+            0.056, 0.044, 6, body_mat_idx, smooth=True, cap=True,
+        )
+        # Roof side cant rail connecting A-pillar to C-pillar flush along roof edge
+        _add_local_strut(
+            (xf_rt * L, side_s * (wf_rt - 0.005) * hw, zb_rt + 0.002),
+            (xf_ft * L, side_s * (wf_ft - 0.005) * hw, zb_ft + 0.002),
+            0.036, 0.032, 6, body_mat_idx, smooth=True, cap=True,
+        )
+        # Gloss-dark B-pillar divider between front & rear side windows
+        _add_local_strut(
+            (-0.045 * L, side_s * 0.855 * hw, z_belt - 0.035),
+            (-0.055 * L, side_s * 0.725 * hw, z_roof - 0.025),
+            0.034, 0.030, 6, trim_mat_idx, smooth=False, cap=True,
+        )
+        # Side Wing Mirror (dark stalk + aerodynamic body-colored mirror cap)
+        mx = 0.165 * L
+        my = side_s * (hw * 0.96)
+        mz = z_belt + 0.050
+        _add_local_strut((mx, my - side_s * 0.04, mz - 0.03), (mx - 0.02, my + side_s * 0.085, mz + 0.015), 0.020, 0.018, 6, trim_mat_idx, smooth=True, cap=True)
+        _add_local_box(mx - 0.03, my + side_s * 0.13, mz + 0.022, 0.15, 0.135, 0.09, body_mat_idx, smooth=True)
+
+        # Crossover/SUV brushed-alloy longitudinal roof rails (capped smoothly)
+        if suv:
+            ry_rail = side_s * (0.63 * hw)
+            _add_local_strut((-0.33 * L, ry_rail, z_roof + 0.038), (0.04 * L, ry_rail, z_roof + 0.035), 0.021, 0.019, 6, alloy_mat_idx, smooth=True, cap=True)
+            for rx_st in (-0.31 * L, -0.14 * L, 0.02 * L):
+                _add_local_strut((rx_st, ry_rail, z_roof - 0.02), (rx_st, ry_rail, z_roof + 0.036), 0.018, 0.016, 5, trim_mat_idx, smooth=False, cap=True)
+
+    # Crossover rear roof aerodynamic spoiler lip (flush continuation of roofline)
+    if suv:
+        _add_local_box(-0.365 * L, 0.0, z_roof - 0.028, 0.19, hw * 1.34, 0.046, body_mat_idx, pitch=0.10, smooth=True)
+
+    # -------------------------------------------------------------------------
+    # 3. Front Grille, Lower Splitter, Swept LED Headlights, Full-Width Crimson Tailbar & Plates
+    # -------------------------------------------------------------------------
+    # Front recessed dark radiator grille + crisp alloy surround + lower air dam (cleanly proud of nose!)
+    z_gr = z_sill + (z_nose - z_sill) * 0.54
+    h_gr = (z_nose - z_sill) * 0.38
+    _add_local_box(0.502 * L, 0.0, z_gr, 0.065, hw * 0.88, h_gr, trim_mat_idx)
+    _add_local_box(0.506 * L, 0.0, z_gr + h_gr * 0.50, 0.036, hw * 0.94, 0.030, alloy_mat_idx)
+    _add_local_box(0.506 * L, 0.0, z_gr - h_gr * 0.50, 0.036, hw * 0.86, 0.026, alloy_mat_idx)
+    for gy_bar in (-hw * 0.45, hw * 0.45):
+        _add_local_box(0.506 * L, gy_bar, z_gr, 0.036, 0.028, h_gr, alloy_mat_idx)
+    _add_local_box(0.496 * L, 0.0, z_sill + 0.095, 0.09, hw * 1.38, 0.11, trim_mat_idx)
+
+    # Rear dark lower diffuser valance + twin bright alloy exhaust tips
+    _add_local_box(-0.492 * L, 0.0, z_sill + 0.095, 0.10, hw * 1.44, 0.13, trim_mat_idx)
+    for ey in (-hw * 0.50, hw * 0.50):
+        _add_local_strut((-0.470 * L, ey, z_sill + 0.09), (-0.508 * L, ey, z_sill + 0.09), 0.046, 0.042, 8, alloy_mat_idx, smooth=True, cap=True)
+
+    # Swept-back LED Headlamps (crisp white DRL clusters clearly visible in tapered nose corners!)
+    z_hl = z_nose - 0.068
+    for side_s in (-1.0, 1.0):
+        _add_local_box(0.488 * L, side_s * hw * 0.61, z_hl, 0.15, 0.36, 0.115, trim_mat_idx, pitch=0.10)
+        _add_local_box(0.494 * L, side_s * hw * 0.60, z_hl, 0.13, 0.33, 0.092, head_mat_idx, pitch=0.10, smooth=True)
+        _add_local_box(0.498 * L, side_s * hw * 0.61, z_hl + 0.044, 0.11, 0.33, 0.022, alloy_mat_idx, pitch=0.10)
+
+    # Full-Width Glossy Ruby-Crimson LED Tailbar (`car_taillight_red`, diurnal 0.45->4.80)
+    z_tl = z_trunk - 0.135
+    # Recessed dark bezel backing
+    _add_local_box(-0.494 * L, 0.0, z_tl, 0.055, hw * 1.54, 0.130, trim_mat_idx)
+    # Continuous full-width crimson LED lightbar + bold outer corner ruby clusters
+    _add_local_box(-0.499 * L, 0.0, z_tl, 0.042, hw * 1.48, 0.062, tail_mat_idx, smooth=True)
+    for side_s in (-1.0, 1.0):
+        _add_local_box(-0.496 * L, side_s * hw * 0.64, z_tl, 0.062, 0.34, 0.110, tail_mat_idx, smooth=True)
+
+    # Front & Rear White License Plates (0.52m x 0.11m, cleanly proud of bumper fascia)
+    _add_local_box(0.511 * L, 0.0, z_sill + 0.19, 0.022, 0.52, 0.11, plate_mat_idx)
+    _add_local_box(-0.504 * L, 0.0, z_sill + 0.33, 0.022, 0.52, 0.11, plate_mat_idx)
+
+    # -------------------------------------------------------------------------
+    # 4. 4 Smooth Wheel-Arch Fender Flares, Beveled Rubber Tires (`car_rubber_tire`)
+    #    & Recessed 5-Spoke Machined Alloy Rims (`car_alloy_wheel`)
+    # -------------------------------------------------------------------------
+    tire_w = 0.25 if suv else 0.23
+    r_rim = r_w * 0.65
+    r_hub = r_w * 0.17
+    tire_segs = 12
+
+    for wx in (wx_r, wx_f):
+        for side_s in (-1.0, 1.0):
+            y_out = side_s * (hw * 0.975)
+            y_in = y_out - side_s * tire_w
+            y_rim_lip = y_out + side_s * 0.008
+            y_disc = y_out - side_s * 0.048
+
+            # 4A. Smooth 14-segment dark wheel-arch fender eyebrow flare hugging the wheel opening
+            arch_r0 = r_w + 0.026
+            arch_r1 = r_w + 0.056
+            arch_segs = 14
+            y_a0 = y_out - side_s * 0.042
+            y_a1 = y_out + side_s * 0.016
+            for ai in range(arch_segs):
+                a0 = -0.05 * math.pi + (ai / arch_segs) * (1.10 * math.pi)
+                a1 = -0.05 * math.pi + ((ai + 1) / arch_segs) * (1.10 * math.pi)
+                c0, s0 = math.cos(a0), math.sin(a0)
+                c1, s1 = math.cos(a1), math.sin(a1)
+                p_in0 = _pt(wx + arch_r0 * c0, y_a1, r_w + arch_r0 * s0)
+                p_in1 = _pt(wx + arch_r0 * c1, y_a1, r_w + arch_r0 * s1)
+                p_ex0 = _pt(wx + arch_r1 * c0, y_a0, r_w + arch_r1 * s0)
+                p_ex1 = _pt(wx + arch_r1 * c1, y_a0, r_w + arch_r1 * s1)
+                if side_s > 0:
+                    _add_quad(p_in0, p_in1, p_ex1, p_ex0, trim_mat_idx, smooth=True)
+                else:
+                    _add_quad(p_in1, p_in0, p_ex0, p_ex1, trim_mat_idx, smooth=True)
+
+            # 4B. Profiled 14-segment vulcanized rubber tire (beveled tread shoulders, bottom at Z=0.0!)
+            # 4 axial rings: inner sidewall -> inner tread -> outer tread -> outer sidewall
+            y_sh_in = y_in + side_s * 0.035
+            y_sh_out = y_out - side_s * 0.035
+            t_profile = [
+                (y_in,      r_rim * 0.96),
+                (y_sh_in,   r_w),
+                (y_sh_out,  r_w),
+                (y_out,     r_rim * 1.02),
+            ]
+            t_rings = []
+            for ty, tr in t_profile:
+                ring = []
+                for k in range(tire_segs):
+                    ang = k * (2.0 * math.pi / tire_segs)
+                    ring.append(bm.verts.new(_pt(wx + tr * math.cos(ang), ty, r_w + tr * math.sin(ang))))
+                t_rings.append(ring)
+            for ri in range(len(t_rings) - 1):
+                ra, rb = t_rings[ri], t_rings[ri + 1]
+                for k in range(tire_segs):
+                    kn = (k + 1) % tire_segs
+                    q = (ra[k], ra[kn], rb[kn], rb[k]) if side_s < 0 else (ra[kn], ra[k], rb[k], rb[kn])
+                    try:
+                        f = bm.faces.new(q)
+                        f.material_index = tire_mat_idx
+                        f.smooth = True
+                    except ValueError:
+                        pass
+
+            # 4C. Recessed dark brake rotor disc + machined alloy outer rim ring + central hub cap
+            disc_ring = []
+            rim_in_ring = []
+            rim_out_ring = []
+            for k in range(tire_segs):
+                ang = k * (2.0 * math.pi / tire_segs)
+                ck, sk = math.cos(ang), math.sin(ang)
+                disc_ring.append(bm.verts.new(_pt(wx + (r_rim * 0.92) * ck, y_disc, r_w + (r_rim * 0.92) * sk)))
+                rim_in_ring.append(bm.verts.new(_pt(wx + (r_rim * 0.86) * ck, y_rim_lip - side_s * 0.008, r_w + (r_rim * 0.86) * sk)))
+                rim_out_ring.append(bm.verts.new(_pt(wx + (r_rim * 1.03) * ck, y_rim_lip, r_w + (r_rim * 1.03) * sk)))
+            try:
+                f_disc = bm.faces.new(tuple(disc_ring) if side_s < 0 else tuple(reversed(disc_ring)))
+                f_disc.material_index = trim_mat_idx
+                f_disc.smooth = False
+            except ValueError:
+                pass
+            for k in range(tire_segs):
+                kn = (k + 1) % tire_segs
+                q_lip = (rim_in_ring[k], rim_in_ring[kn], rim_out_ring[kn], rim_out_ring[k]) if side_s > 0 else (rim_in_ring[kn], rim_in_ring[k], rim_out_ring[k], rim_out_ring[kn])
+                try:
+                    f_lip = bm.faces.new(q_lip)
+                    f_lip.material_index = alloy_mat_idx
+                    f_lip.smooth = True
+                except ValueError:
+                    pass
+
+            # Central machined alloy hub cap + 5 crisp 3D radial alloy spokes!
+            _add_local_strut((wx, y_disc, r_w), (wx, y_rim_lip + side_s * 0.006, r_w), r_hub, r_hub * 0.88, 8, alloy_mat_idx, smooth=True)
+            for sp_i in range(5):
+                sp_ang = sp_i * (2.0 * math.pi / 5.0) + (0.35 if wx > 0 else 0.0)
+                cs, ss = math.cos(sp_ang), math.sin(sp_ang)
+                _add_local_strut(
+                    (wx + r_hub * 0.8 * cs, y_rim_lip - side_s * 0.010, r_w + r_hub * 0.8 * ss),
+                    (wx + r_rim * 0.92 * cs, y_rim_lip - side_s * 0.018, r_w + r_rim * 0.92 * ss),
+                    0.024, 0.018, 5, alloy_mat_idx, smooth=True,
+                )
 
 
 def _build_parked_cars(col, mats):
-    """Populates KZ-2 parking lot, North Tech Yard, Hercules Marina Parking (20+ cars) & Viaduct."""
-    mat_silver = _resolve_mat(mats, ["brushed_stainless"], "Car_Silver", (0.62, 0.64, 0.67, 1.0), metallic=0.85, roughness=0.25)
-    mat_charcoal = _resolve_mat(mats, ["crane_dark"], "Car_Charcoal", (0.12, 0.13, 0.15, 1.0), metallic=0.75, roughness=0.28)
-    mat_white = _resolve_mat(mats, ["visitor_white_sculpt"], "Car_White", (0.82, 0.83, 0.85, 1.0), metallic=0.15, roughness=0.22)
-    mat_navy = _resolve_mat(mats, ["acs_blue"], "Car_Navy", (0.06, 0.14, 0.28, 1.0), metallic=0.70, roughness=0.24)
-    mat_glass = _resolve_mat(mats, ["kz2_curtain_wall"], "Car_Glass", (0.04, 0.08, 0.14, 1.0), metallic=0.25, roughness=0.05)
-    mat_wheel = _resolve_mat(mats, ["visitor_dark_slot"], "Car_Tire", (0.05, 0.05, 0.05, 1.0), roughness=0.85)
-    mat_head = _resolve_mat(mats, ["street_lamp_warm"], "Car_Headlight", (1.0, 0.92, 0.78, 1.0), emission_color=(1.0, 0.92, 0.78, 1.0), emission_strength=4.5)
-    mat_tail = _resolve_mat(mats, ["beacon"], "Car_Taillight", (0.95, 0.12, 0.06, 1.0), emission_color=(0.95, 0.12, 0.06, 1.0), emission_strength=3.5)
+    """Populates KZ-2 parking lot, North Tech Yard, Hercules Marina Parking (20+ cars) & Viaduct with sculpted 3D sedans & crossovers."""
+    # Realistic clearcoat St. Petersburg automotive paint palette (6 colors, Coat 0.90+, 0 TEX_IMAGE)
+    mat_pearl_white = _resolve_mat(mats, [], "Mat_KZ2_Car_PearlWhite",    (0.76, 0.78, 0.80, 1.0), metallic=0.18, roughness=0.18, coat_weight=0.95)
+    mat_silver      = _resolve_mat(mats, [], "Mat_KZ2_Car_LiquidSilver",  (0.54, 0.57, 0.61, 1.0), metallic=0.82, roughness=0.20, coat_weight=0.90)
+    mat_obsidian    = _resolve_mat(mats, [], "Mat_KZ2_Car_ObsidianBlack", (0.035, 0.038, 0.044, 1.0), metallic=0.72, roughness=0.16, coat_weight=0.98)
+    mat_graphite    = _resolve_mat(mats, [], "Mat_KZ2_Car_GraphiteGrey",  (0.16, 0.18, 0.21, 1.0), metallic=0.78, roughness=0.20, coat_weight=0.92)
+    mat_navy        = _resolve_mat(mats, [], "Mat_KZ2_Car_BalticNavy",    (0.035, 0.075, 0.175, 1.0), metallic=0.75, roughness=0.18, coat_weight=0.95)
+    mat_burgundy    = _resolve_mat(mats, [], "Mat_KZ2_Car_Burgundy",      (0.24, 0.032, 0.042, 1.0), metallic=0.72, roughness=0.18, coat_weight=0.95)
+    # Tinted automotive glass, Sprint 41 tire/alloy/taillight shaders, crisp DRL headlamps, satin trim & white plates
+    mat_glass = _resolve_mat(mats, [], "Mat_KZ2_Car_Glass",     (0.025, 0.042, 0.068, 1.0), metallic=0.15, roughness=0.04, coat_weight=1.0)
+    mat_tire  = _resolve_mat(mats, ["car_rubber_tire", "visitor_dark_slot"], "Mat_KZ2_Car_Tire", (0.04, 0.042, 0.046, 1.0), roughness=0.84)
+    mat_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Mat_KZ2_Car_Alloy", (0.68, 0.71, 0.75, 1.0), metallic=0.92, roughness=0.20, coat_weight=0.35)
+    mat_head  = _resolve_mat(mats, [], "Mat_KZ2_Car_Headlight", (0.92, 0.95, 1.0, 1.0), roughness=0.06, emission_color=(0.95, 0.97, 1.0, 1.0), emission_strength=1.8, coat_weight=1.0)
+    mat_tail  = _resolve_mat(mats, ["car_taillight_red", "beacon"], "Mat_KZ2_Car_Taillight", (0.72, 0.025, 0.032, 1.0), roughness=0.06, emission_color=(0.95, 0.05, 0.04, 1.0), emission_strength=0.45, coat_weight=1.0)
+    mat_trim  = _resolve_mat(mats, [], "Mat_KZ2_Car_Trim",      (0.045, 0.048, 0.054, 1.0), metallic=0.12, roughness=0.48)
+    mat_plate = _resolve_mat(mats, [], "Mat_KZ2_Car_Plate",     (0.84, 0.85, 0.86, 1.0), metallic=0.05, roughness=0.35)
+
+    mat_list = [
+        mat_pearl_white, mat_silver, mat_obsidian, mat_graphite, mat_navy, mat_burgundy,
+        mat_glass, mat_tire, mat_alloy, mat_head, mat_tail, mat_trim, mat_plate,
+    ]
+    n_paints = 6
 
     bm = bmesh.new()
     rows = [
@@ -1552,16 +1927,17 @@ def _build_parked_cars(col, mats):
             cx = -402.5 + slot * 2.75
             if cx > -288.0:
                 continue
-            body_mi = (car_idx * 7 + r_i) % 4
-            yaw_jit = (((car_idx * 13) % 7) - 3) * 0.018
+            body_mi = (car_idx * 5 + r_i * 2) % n_paints
+            yaw_jit = (((car_idx * 13) % 7) - 3) * 0.016
             _add_car_bmesh(
                 bm, cx, ry, 0.29, base_yaw + yaw_jit,
-                body_mat_idx=body_mi, glass_mat_idx=4, wheel_mat_idx=5,
-                head_mat_idx=6, tail_mat_idx=7, suv=(car_idx % 3 == 0), rim_mat_idx=0,
+                body_mat_idx=body_mi, glass_mat_idx=6, tire_mat_idx=7, alloy_mat_idx=8,
+                head_mat_idx=9, tail_mat_idx=10, trim_mat_idx=11, plate_mat_idx=12,
+                suv=(car_idx % 3 == 0),
             )
             car_idx += 1
 
-    # 20 neatly lined marina visitor cars on Hercules Marina Parking Apron (-668, -138, yaw=-0.22)
+    # 19 neatly lined marina visitor sedans & crossovers on Hercules Marina Parking Apron (-668, -138, yaw=-0.22)
     extra_vehicles = []
     ca_p, sa_p = math.cos(-0.22), math.sin(-0.22)
     for row_s, row_off, row_yaw in ((-1, -6.4, -0.22 + 0.5 * math.pi), (1, 6.4, -0.22 - 0.5 * math.pi)):
@@ -1572,23 +1948,23 @@ def _build_parked_cars(col, mats):
             ly = row_off
             vx = -668.0 + lx * ca_p - ly * sa_p
             vy = -138.0 + lx * sa_p + ly * ca_p
-            vz = _harbor_mole_z(vx) + 0.10
-            extra_vehicles.append((vx, vy, vz, row_yaw + ((st_i * 7) % 5 - 2) * 0.018, (st_i + row_s) % 3 == 0))
-    # Plus 3 yacht-club VIP cars beside Hercules Clubhouse (-722..-710, -130)
+            vz = _harbor_mole_z(vx) + 0.06
+            extra_vehicles.append((vx, vy, vz, row_yaw + ((st_i * 7) % 5 - 2) * 0.016, (st_i + row_s) % 3 == 0))
+    # Plus 3 yacht-club VIP crossovers & sedan beside Hercules Clubhouse (-714..-707, -133, directly on concrete mole deck!)
     for k_v, (vx, vy, vyaw, suv) in enumerate((
         (-714.0, -132.0, 1.35, True),
         (-710.5, -132.8, 1.35, False),
         (-707.0, -133.6, 1.35, True),
     )):
-        extra_vehicles.append((vx, vy, _harbor_mole_z(vx) + 0.08, vyaw, suv))
+        extra_vehicles.append((vx, vy, _harbor_mole_z(vx) - 0.01, vyaw, suv))
 
     # Harbor access road, West Mole boatyard, KZ-2 Tech Yard & Viaduct traffic
     extra_vehicles.extend([
-        (-615.0, -101.0, _harbor_mole_z(-615.0) + 0.08, 3.00, False),
-        (-712.0, -112.0, _harbor_mole_z(-712.0) + 0.08, -0.12, True),
-        (-810.0, -108.0, _harbor_mole_z(-810.0) + 0.08, 2.95, False),
-        (-898.0, -245.0, _harbor_mole_z(-898.0) + 0.08, 1.341, True),
-        (-888.0, -162.0, _harbor_mole_z(-888.0) + 0.08, -1.801, False),
+        (-615.0, -101.0, _harbor_mole_z(-615.0) + 0.06, 3.00, False),
+        (-712.0, -112.0, _harbor_mole_z(-712.0) + 0.06, -0.12, True),
+        (-810.0, -108.0, _harbor_mole_z(-810.0) + 0.06, 2.95, False),
+        (-898.0, -245.0, _harbor_mole_z(-898.0) + 0.06, 1.341, True),
+        (-888.0, -162.0, _harbor_mole_z(-888.0) + 0.06, -1.801, False),
         # KZ-2 North service road & Technical Yard parking
         (-312.0, 62.0, 0.29, 3.00, False), (-388.0, 73.0, 0.29, -0.15, True),
         (-458.0, 83.0, 0.29, 3.00, False), (-524.0, 93.0, 0.29, -0.14, True),
@@ -1602,14 +1978,14 @@ def _build_parked_cars(col, mats):
     for ei, (vx, vy, vz, vyaw, is_suv) in enumerate(extra_vehicles):
         _add_car_bmesh(
             bm, vx, vy, vz, vyaw,
-            body_mat_idx=(ei * 3 + 1) % 4, glass_mat_idx=4, wheel_mat_idx=5,
-            head_mat_idx=6, tail_mat_idx=7, suv=is_suv, rim_mat_idx=0,
+            body_mat_idx=(ei * 5 + 1) % n_paints, glass_mat_idx=6, tire_mat_idx=7, alloy_mat_idx=8,
+            head_mat_idx=9, tail_mat_idx=10, trim_mat_idx=11, plate_mat_idx=12,
+            suv=is_suv,
         )
 
     return _finalize_bmesh_obj(
         bm, "Mesh_Lakhta_KZ2_Parked_Cars", "Lakhta_KZ2_Parked_Cars",
-        col, [mat_silver, mat_charcoal, mat_white, mat_navy, mat_glass, mat_wheel, mat_head, mat_tail],
-        stage=5,
+        col, mat_list, stage=5,
     )
 
 
@@ -2038,8 +2414,19 @@ def _build_harbor_mole_and_quays(col, mats, harbor_pts):
         lambda x, y, zt, k: _mole_z(x, y) - 0.14,
         mat_top=6, mat_side=2, cap_ends=True,
     )
-    # Turnaround & expanded marina parking apron on the reclamation neck (-668, -138, 20 stalls)
-    _add_box(bm_mole, -668.0, -138.0, _mole_z(-668.0, -138.0) + 0.02, 48.0, 28.0, 0.16, yaw=-0.22, mat_index=6)
+    # Turnaround & expanded marina parking apron conforming smoothly to mole slope (-668, -138, yaw=-0.22, 20 stalls)
+    ca_ap, sa_ap = math.cos(-0.22), math.sin(-0.22)
+    apron_axis = [
+        (-668.0 - 24.0 * ca_ap, -138.0 - 24.0 * sa_ap),
+        (-668.0, -138.0),
+        (-668.0 + 24.0 * ca_ap, -138.0 + 24.0 * sa_ap),
+    ]
+    _add_extruded_strip(
+        bm_mole, apron_axis, 14.0,
+        lambda x, y, k: _mole_z(x, y) + 0.06,
+        lambda x, y, zt, k: _mole_z(x, y) - 0.16,
+        mat_top=6, mat_side=2, cap_ends=True,
+    )
     _add_extruded_strip(
         bm_mole, [(-645.0, -106.0), (-665.0, -138.0)], 3.6,
         lambda x, y, k: _mole_z(x, y) + 0.06,

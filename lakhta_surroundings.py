@@ -2231,6 +2231,19 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
         mats, ["tree_trunk_bark", "visitor_wood_slat", "embankment"],
         "Fallback_Boreal_Bark", (0.28, 0.19, 0.13, 1.0), roughness=0.88,
     )
+    mat_birch_bark = _resolve_mat(
+        mats, ["nordic_birch_bark", "visitor_white_sculpt", "podium"],
+        "Fallback_Nordic_Birch_Bark", (0.82, 0.80, 0.76, 1.0), roughness=0.74,
+    )
+    mat_canopy = _resolve_mat(
+        mats, ["yuntolovo_forest_canopy", "baltic_pine_foliage", "foliage_pine"],
+        "Mat_Fallback_Yuntolovo_Canopy", (0.05, 0.13, 0.04, 1.0), roughness=0.78,
+    )
+    if "Fallback" in mat_canopy.name:
+        mat_canopy = _create_foliage_material(
+            "Mat_Lakhta_Yuntolovo_Canopy_Fallback",
+            (0.025, 0.068, 0.022, 1.0), (0.058, 0.135, 0.042, 1.0), (0.115, 0.210, 0.064, 1.0),
+        )
     mat_pine = _resolve_mat(
         mats, ["baltic_pine_foliage", "foliage_pine", "park300_pine"], "Mat_Fallback_Baltic_Pine_Foliage",
         (0.05, 0.14, 0.05, 1.0), roughness=0.62,
@@ -2554,6 +2567,39 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
                 smul = (0.48 + (s_max - 0.48) * _halton(seed_i + 19, 5))
             _try_add_tree(px, py, seed_i, kind_pref=kpref, scale_mul=smul, cell_sz=csz, road_clear_sq=rsq)
 
+    # 2d. Leafy Olgino & Historic Lakhta village garden trees & low ruffled hedges cleanly between cottages
+    #     (blockv_01, blockv_02 — strictly clear of buildings, roads, Primorskoye/rail corridor & water)
+    hedge_specs = []
+    hedge_cells = set()
+    for k in range(420):
+        seed_i += 1
+        gx_v = -2410.0 + 1940.0 * _halton(k + 2111, 2)
+        gy_v = 165.0 + 1320.0 * _halton(k + 2111, 3)
+        if 242.0 <= gy_v <= 398.0:
+            continue  # Primorskoye Shosse & railway corridor
+        if -980.0 <= gx_v <= -240.0 and gy_v < 245.0:
+            continue  # KZ-2 & Hercules Marina
+        if k % 5 < 3:
+            sp_v = "pine" if (k % 7 == 0) else "birch"
+            sc_v = 0.56 + 0.36 * _halton(k + 2141, 5)
+            _try_add_tree(gx_v, gy_v, seed_i, kind_pref=sp_v, scale_mul=sc_v, cell_sz=11.0, road_clear_sq=64.0)
+        else:
+            # Low leafy village garden hedge (4.5..7.5m long, 1.5..2.0m tall) between cottage plots
+            hck = (int(round(gx_v / 14.0)), int(round(gy_v / 14.0)))
+            if hck in hedge_cells or not _is_clear_land(gx_v, gy_v, road_clear_sq=72.0):
+                continue
+            if _pt_in_poly_list(gx_v, gy_v, water_polys):
+                continue
+            zt_h = _terrain_z_at(gx_v, gy_v, z_sampler)
+            if zt_h < 0.02:
+                continue
+            hedge_cells.add(hck)
+            hyaw = (math.pi * 0.5) if (k % 2 == 0) else 0.0
+            hyaw += 0.18 * math.sin(k * 1.3)
+            hlen = 4.6 + 2.8 * _halton(k + 2179, 5)
+            hh = 1.45 + 0.55 * _halton(k + 2203, 5)
+            hedge_specs.append((gx_v, gy_v, zt_h, hlen, hh, hyaw))
+
     # 3. Outer regional coastal & Yuntolovo/Olgino/Lisiy Nos forest belt (2.0km .. 6.2km)
     for k in range(1600):
         seed_i += 1
@@ -2692,24 +2738,28 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
 
         if is_near:
             species = "pine" if kind == "pine" else ("linden" if (idx_t % 3 == 1) else ("maple" if (idx_t % 3 == 2) else "birch"))
+            bark_slot = 4 if species == "birch" else 0
+            dark_slot = 5 if (idx_t % 2 == 0) else 1
             _add_photorealistic_tree(
                 bm, (tx, ty, tz), max(4.5, h * 1.05), species=species, yaw=yaw, seed=idx_t + 3,
-                mat_bark=0, mat_dark=1, mat_mid=2, mat_light=2,
+                mat_bark=bark_slot, mat_dark=dark_slot, mat_mid=2, mat_light=2,
             )
         else:
             # Horizon belt (> 2.2 km): crisp layered irregular leafy bough sprays (ZERO rigid cones!)
-            _add_strut(bm, (tx, ty, tz - 0.3), (tx, ty, tz + h * 0.78), radius=max(0.14, h * 0.022), segments=4, mat_index=0)
+            bark_slot = 4 if (kind != "pine" and idx_t % 2 == 0) else 0
+            _add_strut(bm, (tx, ty, tz - 0.3), (tx, ty, tz + h * 0.78), radius=max(0.14, h * 0.022), segments=4, mat_index=bark_slot)
             if kind == "pine":
+                fol_slot = 5 if (idx_t % 2 == 0) else 1
                 for tier_i, (tier_f, r_f, ang_off) in enumerate(((0.48, 0.30, 0.0), (0.68, 0.25, 1.1), (0.86, 0.19, 2.2))):
                     _add_ruffled_leaf_spray(
                         bm, (tx, ty, tz + h * tier_f),
                         rx=h * r_f, ry=h * r_f * 0.92, rz=h * r_f * 0.58,
-                        yaw=yaw + ang_off, pitch=0.22, roll=0.12, mat_index=1, seed=idx_t * 7 + tier_i,
+                        yaw=yaw + ang_off, pitch=0.22, roll=0.12, mat_index=fol_slot, seed=idx_t * 7 + tier_i,
                     )
                     _add_ruffled_leaf_spray(
                         bm, (tx, ty, tz + h * (tier_f + 0.05)),
                         rx=h * r_f * 0.92, ry=h * r_f * 0.85, rz=h * r_f * 0.62,
-                        yaw=yaw + ang_off + 1.55, pitch=0.88, roll=-0.16, mat_index=1, seed=idx_t * 7 + tier_i + 11,
+                        yaw=yaw + ang_off + 1.55, pitch=0.88, roll=-0.16, mat_index=fol_slot, seed=idx_t * 7 + tier_i + 11,
                     )
             else:
                 for b_i, (ox_f, oy_f, oz_f, r_f, pt_b) in enumerate((
@@ -2722,8 +2772,28 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
                         bm, (tx + h * ox_f, ty + h * oy_f, tz + h * oz_f),
                         rx=h * r_f * 1.12, ry=h * r_f * 0.95, rz=h * r_f * 0.65,
                         yaw=yaw + b_i * 1.65, pitch=pt_b, roll=0.14 * (1 if b_i % 2 == 0 else -1),
-                        mat_index=2, seed=idx_t * 9 + b_i,
+                        mat_index=(2 if b_i % 2 == 0 else 5), seed=idx_t * 9 + b_i,
                     )
+
+    # Leafy Olgino village garden hedges (overlapping ruffled foliage sprays — zero boxy slabs!)
+    for idx_h, (hx, hy, hz, hlen, hh, hyaw) in enumerate(hedge_specs):
+        ca_h, sa_h = math.cos(hyaw), math.sin(hyaw)
+        n_seg = max(3, int(round(hlen / 1.45)))
+        for si in range(n_seg):
+            t_s = ((si + 0.5) / n_seg) - 0.5
+            px_h = hx + ca_h * (t_s * hlen)
+            py_h = hy + sa_h * (t_s * hlen)
+            m_h = 2 if (si + idx_h) % 2 == 0 else 5
+            _add_ruffled_leaf_spray(
+                bm, (px_h, py_h, hz + hh * 0.58),
+                rx=0.95, ry=0.78, rz=hh * 0.52,
+                yaw=hyaw + si * 0.7, pitch=0.22, roll=0.10, mat_index=m_h, seed=idx_h * 13 + si,
+            )
+            _add_ruffled_leaf_spray(
+                bm, (px_h, py_h, hz + hh * 0.42),
+                rx=0.88, ry=0.76, rz=hh * 0.48,
+                yaw=hyaw + 1.55 + si * 0.4, pitch=0.98, roll=-0.12, mat_index=1, seed=idx_h * 17 + si,
+            )
 
     # Organic arched coastal reed/sedge tussocks (Yuntolovo marsh islands & sheltered Razliv shoreline)
     for idx_r, (rx, ry, rz, rh, ryaw) in enumerate(reed_specs):
@@ -2731,11 +2801,254 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
 
     obj = _finalize_bmesh_obj(
         bm, "Mesh_Lakhta_Yuntolovo_Olgino_Forests", "Lakhta_Yuntolovo_Olgino_Forests",
-        parent_col, [mat_bark, mat_pine, mat_birch, mat_reed], stage=1,
+        parent_col, [mat_bark, mat_pine, mat_birch, mat_reed, mat_birch_bark, mat_canopy], stage=1,
     )
     if obj:
         obj["boreal_trees_count"] = len(tree_specs)
         obj["wetland_reeds_count"] = len(reed_specs)
+        obj["village_hedges_count"] = len(hedge_specs)
+    return obj
+
+
+def build_yuntolovo_olgino_forest_massing(parent_col, osm_data, wf_data, mats, z_sampler=None):
+    """
+    Constructs rich multi-layered Baltic mixed coniferous & birch forest groves across
+    Yuntolovo Nature Reserve, Olgino Forest Park, Lisiy Nos & Northern Primorsky Taiga
+    (`Lakhta_Yuntolovo_Olgino_Forest_Massing`, stage=1, 0 None, 0 TEX_IMAGE):
+    - Undulating multi-octave sculpted canopy groves (`yuntolovo_forest_canopy`) eliminating
+      the bare flat green horizon plain in `blockd3_01`, `blockv_01`, and `blockv_02`.
+    - ~1,500 emergent multi-tier ruffled spruce/pine/birch crown clusters breaking up the canopy
+      surface into crisp jagged taiga silhouettes (ZERO clay spheres!).
+    - ~220 detailed branching perimeter spruce/pine/birch trees (`nordic_birch_bark` & dark bark)
+      along the visible northern Razliv, Olgino Forest Park & Northern Primorsky rims.
+    Strictly clear of Lakhta Razliv water, Gulf of Finland, Primorskoye Shosse, railways,
+    Olgino cottages, Primorsky residential blocks & Komendantsky skyline blocks.
+    """
+    mat_canopy = _resolve_mat(
+        mats, ["yuntolovo_forest_canopy", "baltic_pine_foliage", "foliage_pine"],
+        "Mat_Fallback_Yuntolovo_Massing_Canopy", (0.048, 0.125, 0.038, 1.0), roughness=0.78,
+    )
+    if "Fallback" in mat_canopy.name:
+        mat_canopy = _create_foliage_material(
+            "Mat_Lakhta_Yuntolovo_Canopy_Fallback",
+            (0.025, 0.068, 0.022, 1.0), (0.058, 0.135, 0.042, 1.0), (0.115, 0.210, 0.064, 1.0),
+        )
+    mat_pine = _resolve_mat(
+        mats, ["baltic_pine_foliage", "yuntolovo_forest_canopy"],
+        "Mat_Fallback_Yuntolovo_Massing_Pine", (0.04, 0.11, 0.04, 1.0), roughness=0.64,
+    )
+    if "Fallback" in mat_pine.name:
+        mat_pine = _create_foliage_material(
+            "Mat_Lakhta_Boreal_Pine_Foliage",
+            (0.04, 0.11, 0.04, 1.0), (0.08, 0.19, 0.07, 1.0), (0.14, 0.26, 0.11, 1.0),
+        )
+    mat_birch = _resolve_mat(
+        mats, ["baltic_birch_foliage", "yuntolovo_forest_canopy"],
+        "Mat_Fallback_Yuntolovo_Massing_Birch", (0.16, 0.30, 0.09, 1.0), roughness=0.60,
+    )
+    if "Fallback" in mat_birch.name:
+        mat_birch = _create_foliage_material(
+            "Mat_Lakhta_Boreal_Birch_Foliage",
+            (0.09, 0.20, 0.05, 1.0), (0.18, 0.33, 0.09, 1.0), (0.28, 0.43, 0.13, 1.0),
+        )
+    mat_bark_dark = _resolve_mat(
+        mats, ["tree_trunk_bark", "visitor_wood_slat"],
+        "Fallback_Yuntolovo_Dark_Bark", (0.26, 0.18, 0.12, 1.0), roughness=0.88,
+    )
+    mat_bark_birch = _resolve_mat(
+        mats, ["nordic_birch_bark", "visitor_white_sculpt"],
+        "Fallback_Yuntolovo_Birch_Bark", (0.82, 0.80, 0.76, 1.0), roughness=0.74,
+    )
+
+    geo_water = _extract_razliv_bobylka_and_islands(osm_data, wf_data)
+    water_polys = geo_water["water_polys"]
+
+    def _smoothstep(v, e0, e1):
+        t = min(1.0, max(0.0, (v - e0) / max(1e-6, e1 - e0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def _halton(i, base):
+        f, r, n = 1.0, 0.0, i
+        while n > 0:
+            f /= base
+            r += f * (n % base)
+            n //= base
+        return r
+
+    def _z_ground(x, y):
+        if z_sampler is not None and abs(x) <= 2500.0 and abs(y) <= 2500.0:
+            return _terrain_z_at(x, y, z_sampler)
+        return _regional_z_eval(x, y)
+
+    def _forest_mask(x, y):
+        """Continuous [0..1] Baltic taiga mask strictly carving water, roads, Primorsky & Olgino cottages."""
+        if y < 520.0:
+            return 0.0
+        shore_n = _northern_gulf_shore_y(x)
+        if y < shore_n + 65.0:
+            return 0.0
+        if abs(x) <= 2650.0 and abs(y) <= 2650.0 and _pt_in_poly_list(x, y, water_polys):
+            return 0.0
+
+        # Strictly exclude Primorsky Residential District + Courtyards (with 25m crown buffer)
+        if 605.0 <= x <= 4515.0 and y <= 2105.0:
+            return 0.0
+        # Strictly exclude Komendantsky / Kalininsky Horizon Urban Belt (with 50m crown/grid buffer)
+        if 4410.0 <= x <= 8820.0 and y <= 3395.0:
+            return 0.0
+        # Strictly exclude Olgino & Historic Lakhta Cottages (with 45m crown buffer)
+        if -2515.0 <= x <= 680.0 and y <= 1815.0:
+            # Allow lush Yuntolovo Reserve forest finger along far-north Razliv bank (Y=1630..1815, X=-1120..540)
+            if not (-1120.0 <= x <= 540.0 and y >= 1630.0):
+                return 0.0
+
+        # Crisp natural perimeter feathering (55-80m) so tall taiga groves hug the Primorsky/Olgino urban edge cleanly
+        m = _smoothstep(y, shore_n + 65.0, shore_n + 165.0)
+        if 605.0 <= x <= 4515.0:
+            m = min(m, _smoothstep(y, 2105.0, 2170.0))
+        if 4410.0 <= x <= 8820.0:
+            m = min(m, _smoothstep(y, 3395.0, 3495.0))
+        if -2515.0 <= x <= 680.0:
+            m = min(m, _smoothstep(y, 1815.0, 1895.0) if not (-1120.0 <= x <= 540.0 and y >= 1630.0) else _smoothstep(y, 1630.0, 1710.0))
+        # Subtle organic Yuntolovo height modulation (never drops into artificial circular holes)
+        bog_n = 0.5 + 0.5 * math.sin(x * 0.0014 + 0.5) * math.cos(y * 0.0016 - 0.3)
+        m *= (0.72 + 0.28 * bog_n)
+        return m
+
+    bm = bmesh.new()
+
+    def _emit_canopy_grid(x0, x1, y0, y1, step_m, skip_inner=None):
+        nx = max(2, int(round((x1 - x0) / step_m)))
+        ny = max(2, int(round((y1 - y0) / step_m)))
+        dx = (x1 - x0) / nx
+        dy = (y1 - y0) / ny
+        masks = [[0.0] * (nx + 1) for _ in range(ny + 1)]
+        pts = [[None] * (nx + 1) for _ in range(ny + 1)]
+        for iy in range(ny + 1):
+            y_raw = y0 + iy * dy
+            for ix in range(nx + 1):
+                x_raw = x0 + ix * dx
+                # Organic vertex jitter breaks any rectangular grid appearance
+                jx = x_raw + (dx * 0.26) * math.sin(ix * 1.7 + iy * 2.3)
+                jy = y_raw + (dy * 0.26) * math.cos(ix * 2.1 - iy * 1.4)
+                m = _forest_mask(jx, jy)
+                if skip_inner is not None:
+                    sx0, sx1, sy0, sy1 = skip_inner
+                    if sx0 < jx < sx1 and sy0 < jy < sy1:
+                        m = 0.0
+                masks[iy][ix] = m
+                pts[iy][ix] = (jx, jy)
+
+        v_cache = {}
+
+        def _get_v(ix, iy):
+            k = (ix, iy)
+            v = v_cache.get(k)
+            if v is not None:
+                return v
+            x, y = pts[iy][ix]
+            m = masks[iy][ix]
+            zg = _z_ground(x, y)
+            if m <= 0.01:
+                z = zg - 0.85
+            else:
+                # High-relief multi-octave Baltic spruce/pine/birch crown undulation (12..26m tall)
+                relief = (
+                    16.0
+                    + 6.8 * math.sin(x * 0.047 + y * 0.041) * math.cos(x * 0.033 - y * 0.059)
+                    + 4.4 * math.sin(x * 0.105 - y * 0.091)
+                    + 2.8 * math.cos(x * 0.185 + y * 0.165)
+                )
+                z = zg + m * max(5.0, relief)
+            v = bm.verts.new((x, y, z))
+            v_cache[k] = v
+            return v
+
+        for iy in range(ny):
+            for ix in range(nx):
+                if (
+                    masks[iy][ix] <= 0.01
+                    and masks[iy][ix + 1] <= 0.01
+                    and masks[iy + 1][ix + 1] <= 0.01
+                    and masks[iy + 1][ix] <= 0.01
+                ):
+                    continue
+                try:
+                    f = bm.faces.new((_get_v(ix, iy), _get_v(ix + 1, iy), _get_v(ix + 1, iy + 1), _get_v(ix, iy + 1)))
+                    # Subtle mixed-taiga grove tint variation across canopy quads
+                    f.material_index = 0
+                    f.smooth = False
+                except ValueError:
+                    pass
+
+    # 1. Near/Mid Yuntolovo Reserve, Olgino Forest Park & Northern Primorsky Taiga Rim (38m high-relief canopy)
+    _emit_canopy_grid(-4200.0, 4650.0, 900.0, 5200.0, step_m=38.0)
+
+    # 2. Far Yuntolovo, Lisiy Nos & Karelian Horizon Taiga (120m canopy out to 11.4km N horizon for blockd3_01!)
+    _emit_canopy_grid(
+        -7400.0, 9400.0, 1200.0, 11400.0, step_m=120.0,
+        skip_inner=(-4120.0, 4570.0, 940.0, 5120.0),
+    )
+
+    # 3. ~3,800 Dense Emergent Multi-Tier Ruffled Spruce / Pine / Birch Grove Crowns casting real 3D taiga shadow texture
+    em_count = 0
+    for k in range(6200):
+        ex = -4400.0 + 11400.0 * _halton(k + 3001, 2)
+        ey = 1150.0 + 6800.0 * _halton(k + 3001, 3)
+        m_e = _forest_mask(ex, ey)
+        if m_e < 0.45:
+            continue
+        zg = _z_ground(ex, ey)
+        if zg < 0.0:
+            continue
+        em_h = 18.0 + 9.5 * _halton(k + 3049, 5)
+        em_r = 14.0 + 16.0 * _halton(k + 3083, 7)
+        eyaw = _halton(k + 3109, 3) * math.tau
+        # Mix dark spruce (1), taiga canopy (0) & sunlit golden-green birch groves (2) for authentic aerial canopy patchwork
+        m_slot = 0 if (k % 5 < 2) else (1 if (k % 5 < 4) else 2)
+        for ti, (zf, rf, pt) in enumerate(((0.82, 1.05, 0.24), (1.02, 0.72, 0.68))):
+            _add_ruffled_leaf_spray(
+                bm, (ex, ey, zg + m_e * em_h * zf),
+                rx=em_r * rf, ry=em_r * rf * 0.90, rz=em_h * 0.34 * rf,
+                yaw=eyaw + ti * 2.1, pitch=pt, roll=0.14 * (1 if ti % 2 == 0 else -1),
+                mat_index=m_slot, seed=k * 11 + ti,
+            )
+        em_count += 1
+        if em_count >= 3800:
+            break
+
+    # 4. ~220 Branching Perimeter Spruce / Pine / Birch Treeline framing Razliv N shore, Olgino Park & Primorsky N edge
+    perim_zones = [
+        (-1350.0, 620.0, 1640.0, 2060.0, 85),    # Northern Razliv Yuntolovo shoreline rim (blockv_01, blockv_02)
+        (-2880.0, -2515.0, 640.0, 1920.0, 65),   # Olgino Forest Park western edge (blockv_02)
+        (650.0, 4400.0, 2120.0, 2340.0, 95),     # Northern Primorsky taiga backdrop (blockd3_01)
+    ]
+    perim_count = 0
+    for px0, px1, py0, py1, cnt in perim_zones:
+        for k in range(cnt):
+            tx = px0 + (px1 - px0) * _halton(k + 4001 + perim_count, 2)
+            ty = py0 + (py1 - py0) * _halton(k + 4001 + perim_count, 3)
+            if _forest_mask(tx, ty) < 0.12:
+                continue
+            zt = _z_ground(tx, ty)
+            if zt < 0.05:
+                continue
+            sp = "pine" if (k % 3 != 0) else ("birch" if (k % 6 == 0) else "linden")
+            bark_s = 4 if sp == "birch" else 3
+            th = 13.5 + 6.5 * _halton(k + 4073, 5)
+            _add_photorealistic_tree(
+                bm, (tx, ty, zt), th, species=sp, yaw=_halton(k + 4111, 5) * math.tau, seed=k * 13 + perim_count,
+                mat_bark=bark_s, mat_dark=0, mat_mid=1, mat_light=2,
+            )
+            perim_count += 1
+
+    obj = _finalize_bmesh_obj(
+        bm, "Mesh_Lakhta_Yuntolovo_Olgino_Forest_Massing", "Lakhta_Yuntolovo_Olgino_Forest_Massing",
+        parent_col, [mat_canopy, mat_pine, mat_birch, mat_bark_dark, mat_bark_birch], stage=1,
+    )
+    if obj:
+        obj["emergent_crowns_count"] = em_count
+        obj["perimeter_trees_count"] = perim_count
     return obj
 
 
@@ -3025,7 +3338,7 @@ def build_east_cape_trees(parent_col, mats):
     birch & Baltic pine trees with textured organic foliage tufts strictly inside East Promenade
     lawn zones (auto-gated Stage 3+ by 'Promenade' naming in lakhta_animation.py).
     """
-    mat_birch_bark = _resolve_mat(mats, ["visitor_white_sculpt", "podium"], "Fallback_Birch_Bark", (0.82, 0.80, 0.77, 1.0), roughness=0.72)
+    mat_birch_bark = _resolve_mat(mats, ["nordic_birch_bark", "visitor_white_sculpt", "podium"], "Fallback_Birch_Bark", (0.82, 0.80, 0.77, 1.0), roughness=0.72)
     mat_pine_bark = _resolve_mat(mats, ["tree_trunk_bark", "visitor_wood_slat", "embankment"], "Fallback_Pine_Bark", (0.34, 0.22, 0.14, 1.0), roughness=0.85)
     mat_fol_birch = _resolve_mat(mats, ["baltic_birch_foliage", "foliage_birch", "park300_birch", "foliage_park"], "Fallback_EastCape_Birch_Fol", (0.18, 0.34, 0.09, 1.0), roughness=0.58)
     if "Fallback" in mat_fol_birch.name:
@@ -3614,6 +3927,7 @@ def build_surroundings(parent_col=None, mats=None):
     razliv_objs = build_razliv_and_bobylka_water(col, osm_data, wf_data, mats)
     local_streets_objs = build_local_osm_streets(col, osm_data, wf_data, mats, z_sampler=z_sampler)
     forest_obj = build_boreal_forest_and_wetlands(col, osm_data, wf_data, mats, z_sampler=z_sampler)
+    forest_massing_obj = build_yuntolovo_olgino_forest_massing(col, osm_data, wf_data, mats, z_sampler=z_sampler)
     east_trees_obj = build_east_cape_trees(col, mats)
 
     peninsula_paving_res = {}
@@ -3656,6 +3970,7 @@ def build_surroundings(parent_col=None, mats=None):
         "razliv_water_objects": razliv_objs,
         "local_streets_objects": local_streets_objs,
         "boreal_forest": forest_obj,
+        "yuntolovo_forest_massing": forest_massing_obj,
         "east_cape_trees": east_trees_obj,
         "peninsula_paving": peninsula_paving_res,
         "kz2_harbor": kz2_harbor_res,

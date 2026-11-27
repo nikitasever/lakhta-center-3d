@@ -1105,15 +1105,214 @@ def _add_pitched_cottage(
     return True
 
 
-def _add_parked_car(bm, cx, cy, cz, yaw, mat_body=0, mat_glass=1, mat_wheel=2, mat_lamp=3, scale=1.0):
-    """O(1) direct BMesh parked/street car or SUV (chassis, tapered cabin, 4 wheels, headlights)."""
+def _add_sculpted_parked_car(
+    bm, cx, cy, cz, yaw,
+    mat_body=0, mat_glass=1, mat_wheel=2, mat_lamp=3,
+    scale=1.0, mat_alloy=None, mat_tail=None, mat_trim=None, style="auto",
+):
+    """Sprint 41 Fast O(1) Sculpted 3D Modern European Sedan / Crossover (ZERO LEGO boxes!).
+    Multi-station tapered aerodynamic bodywork, raked windshield & rear glass, painted roofline,
+    recessed dark grille, LED DRL headlights, crimson LED tailbar (`car_taillight_red`), wing mirrors,
+    and 4 recessed round wheels (`car_rubber_tire` + bright `car_alloy_wheel` rims).
+    """
+    if mat_alloy is None:
+        mat_alloy = mat_lamp
+    if mat_tail is None:
+        mat_tail = mat_lamp
+    if mat_trim is None:
+        mat_trim = mat_wheel
+
+    h_var = _det_hash(cx * 1.17 + yaw * 3.1, cy * 0.93, salt=741)
+    is_suv = (style == "suv") or (style == "auto" and h_var > 0.52)
+    sc = scale * (0.97 + 0.08 * _det_hash(cx, cy, salt=742))
     c_y, s_y = math.cos(yaw), math.sin(yaw)
-    _add_box_prim(bm, (cx, cy, cz + 0.48 * scale), (4.55 * scale, 1.88 * scale, 0.68 * scale), yaw=yaw, mat_index=mat_body)
-    _add_box_prim(bm, (cx - c_y * 0.28 * scale, cy - s_y * 0.28 * scale, cz + 1.04 * scale), (2.40 * scale, 1.58 * scale, 0.54 * scale), yaw=yaw, mat_index=mat_glass)
-    for wx_o in (-1.32 * scale, 1.32 * scale):
-        for wy_o in (-0.88 * scale, 0.88 * scale):
-            _add_box_prim(bm, (cx + wx_o * c_y - wy_o * s_y, cy + wx_o * s_y + wy_o * c_y, cz + 0.28 * scale), (0.64 * scale, 0.22 * scale, 0.56 * scale), yaw=yaw, mat_index=mat_wheel)
-    _add_box_prim(bm, (cx + c_y * 2.28 * scale, cy + s_y * 2.28 * scale, cz + 0.50 * scale), (0.08 * scale, 1.50 * scale, 0.18 * scale), yaw=yaw, mat_index=mat_lamp)
+
+    def _cp(lx, ly, lz):
+        x = lx * sc
+        y = ly * sc
+        z = lz * sc
+        return (cx + x * c_y - y * s_y, cy + x * s_y + y * c_y, cz + z)
+
+    def _add_loft(stations_xyz, mat_idx, smooth=True, cap_front=True, cap_rear=True):
+        """Lofts closed 4-point cross-sections [(p_bl, p_br, p_tr, p_tl), ...] cleanly."""
+        rings = [[bm.verts.new(_cp(*pt)) for pt in st] for st in stations_xyz]
+        n_st = len(rings)
+        for i in range(n_st - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            for k in range(4):
+                kn = (k + 1) % 4
+                try:
+                    f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                    f.material_index = mat_idx
+                    f.smooth = smooth
+                except ValueError:
+                    pass
+        if cap_front:
+            try:
+                f0 = bm.faces.new((rings[0][0], rings[0][3], rings[0][2], rings[0][1]))
+                f0.material_index = mat_idx
+                f0.smooth = False
+            except ValueError:
+                pass
+        if cap_rear:
+            try:
+                fn = bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3]))
+                fn.material_index = mat_idx
+                fn.smooth = False
+            except ValueError:
+                pass
+
+    # 1) Multi-station aerodynamic lower body hull (+X forward nose -> -X rear tail)
+    z_cl = 0.24 if is_suv else 0.19
+    if is_suv:
+        body_st = [
+            # (x, hw_bot, hw_belt, z_bot, z_belt)
+            (2.26, 0.72, 0.76, z_cl + 0.14, 0.76),
+            (2.06, 0.88, 0.88, z_cl + 0.03, 0.90),
+            (1.42, 0.94, 0.91, z_cl,        0.97),
+            (0.76, 0.95, 0.91, z_cl,        1.03),
+            (-0.28, 0.95, 0.91, z_cl,       1.05),
+            (-1.42, 0.94, 0.90, z_cl,       1.07),
+            (-2.08, 0.87, 0.84, z_cl + 0.05, 1.02),
+            (-2.24, 0.74, 0.73, z_cl + 0.16, 0.84),
+        ]
+    else:
+        body_st = [
+            (2.32, 0.70, 0.74, z_cl + 0.10, 0.63),
+            (2.10, 0.87, 0.86, z_cl + 0.02, 0.77),
+            (1.42, 0.93, 0.89, z_cl,        0.86),
+            (0.74, 0.94, 0.89, z_cl,        0.92),
+            (-0.24, 0.94, 0.89, z_cl,       0.94),
+            (-1.38, 0.93, 0.88, z_cl,       0.96),
+            (-2.14, 0.85, 0.82, z_cl + 0.04, 0.90),
+            (-2.28, 0.71, 0.70, z_cl + 0.12, 0.73),
+        ]
+
+    body_quads = [
+        ((x, -hwb, zb), (x, hwb, zb), (x, hwt, zt), (x, -hwt, zt))
+        for (x, hwb, hwt, zb, zt) in body_st
+    ]
+    _add_loft(body_quads, mat_body, smooth=True)
+
+    # Dark lower rocker sill / front splitter & rear bumper diffuser trim
+    _add_box_prim(bm, _cp(0.0, 0.0, z_cl - 0.02), (4.10 * sc, 1.78 * sc, 0.10 * sc), yaw=yaw, mat_index=mat_trim)
+    # Recessed dark front radiator grille + lower intake
+    x_gr = 2.25 if is_suv else 2.31
+    z_gr = 0.60 if is_suv else 0.50
+    _add_box_prim(bm, _cp(x_gr, 0.0, z_gr), (0.08 * sc, 0.96 * sc, 0.24 * sc), yaw=yaw, mat_index=mat_trim)
+    # Crisp twin angled LED DRL headlights (left & right)
+    for sy_h in (-0.64, 0.64):
+        _add_box_prim(bm, _cp(x_gr - 0.06, sy_h, z_gr + 0.10), (0.14 * sc, 0.34 * sc, 0.11 * sc), yaw=yaw, mat_index=mat_lamp)
+    # Full-width ruby-crimson LED tailbar (`car_taillight_red`) + crisp white rear/front license plates
+    x_tl = -2.23 if is_suv else -2.27
+    z_tl = 0.86 if is_suv else 0.76
+    _add_box_prim(bm, _cp(x_tl, 0.0, z_tl), (0.07 * sc, 1.46 * sc, 0.11 * sc), yaw=yaw, mat_index=mat_tail)
+    for sy_t in (-0.66, 0.66):
+        _add_box_prim(bm, _cp(x_tl + 0.08, sy_t, z_tl), (0.18 * sc, 0.22 * sc, 0.12 * sc), yaw=yaw, mat_index=mat_tail)
+    # Recessed rear license plate & front bumper plate (alloy/bright accent)
+    _add_box_prim(bm, _cp(x_tl - 0.01, 0.0, z_tl - 0.22), (0.04 * sc, 0.46 * sc, 0.11 * sc), yaw=yaw, mat_index=mat_alloy)
+    _add_box_prim(bm, _cp(x_gr + 0.03, 0.0, z_gr - 0.17), (0.04 * sc, 0.44 * sc, 0.10 * sc), yaw=yaw, mat_index=mat_alloy)
+
+    # 2) Sculpted Tapered Greenhouse Cabin (raked windshield, side glazing, rear glass) + Painted Roof Cap
+    if is_suv:
+        gh_st = [
+            (0.80, 0.84, 1.00),
+            (0.24, 0.69, 1.56),
+            (-1.38, 0.67, 1.55),
+            (-1.98, 0.80, 1.00),
+        ]
+    else:
+        gh_st = [
+            (0.76, 0.83, 0.90),
+            (0.16, 0.66, 1.41),
+            (-0.78, 0.64, 1.41),
+            (-1.54, 0.81, 0.93),
+        ]
+    # Build greenhouse glazing loft (4-station smooth tapered greenhouse prism)
+    gh_quads = [
+        ((gh_st[0][0], -gh_st[0][1], gh_st[0][2]), (gh_st[0][0], gh_st[0][1], gh_st[0][2]),
+         (gh_st[0][0] - 0.02, gh_st[0][1] - 0.02, gh_st[0][2] + 0.04), (gh_st[0][0] - 0.02, -(gh_st[0][1] - 0.02), gh_st[0][2] + 0.04)),
+        ((gh_st[1][0], -0.84, gh_st[0][2] + 0.02), (gh_st[1][0], 0.84, gh_st[0][2] + 0.02),
+         (gh_st[1][0], gh_st[1][1], gh_st[1][2]), (gh_st[1][0], -gh_st[1][1], gh_st[1][2])),
+        ((gh_st[2][0], -0.83, gh_st[3][2] + 0.02), (gh_st[2][0], 0.83, gh_st[3][2] + 0.02),
+         (gh_st[2][0], gh_st[2][1], gh_st[2][2]), (gh_st[2][0], -gh_st[2][1], gh_st[2][2])),
+        ((gh_st[3][0], -gh_st[3][1], gh_st[3][2]), (gh_st[3][0], gh_st[3][1], gh_st[3][2]),
+         (gh_st[3][0] + 0.02, gh_st[3][1] - 0.02, gh_st[3][2] + 0.04), (gh_st[3][0] + 0.02, -(gh_st[3][1] - 0.02), gh_st[3][2] + 0.04)),
+    ]
+    _add_loft(gh_quads, mat_glass, smooth=True, cap_front=False, cap_rear=False)
+
+    # Painted body-colored roof panel cap flush with greenhouse crown + optional SUV roof rails
+    r_x0, r_hw0, r_z0 = gh_st[1]
+    r_x1, r_hw1, r_z1 = gh_st[2]
+    _add_box_prim(
+        bm,
+        _cp(0.5 * (r_x0 + r_x1), 0.0, 0.5 * (r_z0 + r_z1) + 0.008),
+        ((r_x0 - r_x1 - 0.04) * sc, (r_hw0 + r_hw1 - 0.14) * sc, 0.048 * sc),
+        yaw=yaw, mat_index=mat_body,
+    )
+    if is_suv:
+        for sy_r in (-0.54, 0.54):
+            _add_box_prim(bm, _cp(0.5 * (r_x0 + r_x1), sy_r, r_z0 + 0.052), ((r_x0 - r_x1 - 0.18) * sc, 0.038 * sc, 0.038 * sc), yaw=yaw, mat_index=mat_alloy)
+
+    # Aerodynamic twin side wing mirrors (body-colored caps on slim dark stalks)
+    z_mir = 1.06 if is_suv else 0.96
+    for sy_m in (-1.01, 1.01):
+        _add_box_prim(bm, _cp(0.52, sy_m * 0.92, z_mir - 0.03), (0.10 * sc, 0.14 * sc, 0.05 * sc), yaw=yaw, mat_index=mat_trim)
+        _add_box_prim(bm, _cp(0.49, sy_m, z_mir), (0.17 * sc, 0.18 * sc, 0.11 * sc), yaw=yaw, mat_index=mat_body)
+
+    # 3) 4 True Cylindrical Sculpted Rubber Tires (`car_rubber_tire`) + Recessed Bright Alloy Rims (`car_alloy_wheel`)
+    r_tire = 0.355 if is_suv else 0.325
+    r_rim = r_tire * 0.64
+    w_tire = 0.24
+    n_wseg = 10
+    for wx_o in (-1.36, 1.38):
+        for sy_w in (-1.0, 1.0):
+            wy_in = sy_w * (0.91 - w_tire)
+            wy_out = sy_w * 0.93
+            wy_rim = sy_w * 0.938
+            v_in = []
+            v_out = []
+            v_rim = []
+            for k in range(n_wseg):
+                a_w = 2.0 * math.pi * k / n_wseg
+                dx_w = r_tire * math.cos(a_w)
+                dz_w = r_tire * math.sin(a_w)
+                dx_r = r_rim * math.cos(a_w)
+                dz_r = r_rim * math.sin(a_w)
+                v_in.append(bm.verts.new(_cp(wx_o + dx_w, wy_in, r_tire + dz_w)))
+                v_out.append(bm.verts.new(_cp(wx_o + dx_w, wy_out, r_tire + dz_w)))
+                v_rim.append(bm.verts.new(_cp(wx_o + dx_r, wy_rim, r_tire + dz_r)))
+            for k in range(n_wseg):
+                kn = (k + 1) % n_wseg
+                try:
+                    q_tr = (v_in[k], v_in[kn], v_out[kn], v_out[k]) if sy_w > 0 else (v_out[k], v_out[kn], v_in[kn], v_in[k])
+                    ft = bm.faces.new(q_tr)
+                    ft.material_index = mat_wheel
+                    ft.smooth = True
+                except ValueError:
+                    pass
+                try:
+                    q_sw = (v_out[k], v_out[kn], v_rim[kn], v_rim[k]) if sy_w > 0 else (v_rim[k], v_rim[kn], v_out[kn], v_out[k])
+                    fs = bm.faces.new(q_sw)
+                    fs.material_index = mat_wheel
+                    fs.smooth = False
+                except ValueError:
+                    pass
+            try:
+                f_rim = bm.faces.new(v_rim if sy_w > 0 else list(reversed(v_rim)))
+                f_rim.material_index = mat_alloy
+                f_rim.smooth = False
+            except ValueError:
+                pass
+
+
+def _add_parked_car(bm, cx, cy, cz, yaw, mat_body=0, mat_glass=1, mat_wheel=2, mat_lamp=3, scale=1.0, mat_alloy=None, mat_tail=None, mat_trim=None, style="auto"):
+    """Delegates all static parked/street cars cleanly to Sprint 41 sculpted multi-station helper (ZERO LEGO boxes!)."""
+    _add_sculpted_parked_car(
+        bm, cx, cy, cz, yaw,
+        mat_body=mat_body, mat_glass=mat_glass, mat_wheel=mat_wheel, mat_lamp=mat_lamp,
+        scale=scale, mat_alloy=mat_alloy, mat_tail=mat_tail, mat_trim=mat_trim, style=style,
+    )
 
 
 # ==============================================================================
@@ -1155,8 +1354,13 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
     mat_pine = _resolve_mat(mats, ["baltic_pine_foliage"], "Fallback_Hero_Pine", (0.06, 0.15, 0.07, 1.0), roughness=0.82)
     mat_foliage = _resolve_mat(mats, ["baltic_birch_foliage"], "Fallback_Hero_Foliage", (0.12, 0.24, 0.09, 1.0), roughness=0.78)
     mat_bark = _resolve_mat(mats, ["tree_trunk_bark"], "Fallback_Hero_Bark", (0.20, 0.14, 0.10, 1.0), roughness=0.90)
-    mat_car_silver = _resolve_mat(None, [], "Mat_Hero_Car_Silver", (0.64, 0.67, 0.72, 1.0), metallic=0.78, roughness=0.22)
-    mat_car_cobalt = _resolve_mat(None, [], "Mat_Hero_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.22)
+    mat_car_silver = _resolve_mat(None, [], "Mat_Hero_Car_Silver", (0.64, 0.67, 0.72, 1.0), metallic=0.78, roughness=0.20)
+    mat_car_cobalt = _resolve_mat(None, [], "Mat_Hero_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.20)
+    mat_car_pearl = _resolve_mat(None, [], "Mat_Hero_Car_PearlWhite", (0.76, 0.77, 0.79, 1.0), metallic=0.32, roughness=0.18)
+    mat_car_graphite = _resolve_mat(None, [], "Mat_Hero_Car_Graphite", (0.14, 0.15, 0.17, 1.0), metallic=0.72, roughness=0.22)
+    mat_car_tire = _resolve_mat(mats, ["car_rubber_tire", "mullion"], "Fallback_Hero_CarTire", (0.04, 0.045, 0.05, 1.0), roughness=0.84)
+    mat_car_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Fallback_Hero_CarAlloy", (0.68, 0.70, 0.74, 1.0), metallic=0.92, roughness=0.20)
+    mat_car_tail = _resolve_mat(mats, ["car_taillight_red", "aviation_red"], "Fallback_Hero_CarTailRed", (0.68, 0.04, 0.06, 1.0), roughness=0.08, emission_color=(0.82, 0.04, 0.05, 1.0), emission_strength=0.45)
     mat_pit_ribbed = _resolve_mat(mats, ["piterland_cladding_ribbed", "aluminum_louver"], "Fallback_Piterland_Ribbed", (0.50, 0.54, 0.60, 1.0), metallic=0.72, roughness=0.32)
     mat_umbrella = _resolve_mat(mats, ["courtyard_playground_warm", "travertine_warm"], "Fallback_Cafe_Canopy", (0.86, 0.76, 0.58, 1.0), roughness=0.58)
     mat_silver_roof = _resolve_mat(mats, ["brushed_stainless", "mfb_perforated_roof", "steel_spire"], "Fallback_Hero_SilverRoof", (0.64, 0.67, 0.72, 1.0), metallic=0.80, roughness=0.28)
@@ -1442,12 +1646,13 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         _add_lamp_unit(bm_plaza, lx_p + lw_p * 0.45, ly_p - ld_p * 0.45, 0.30, pole_h=4.5, bulb_r=0.24, mat_pole=3, mat_bulb=8)
 
     # 24 Multi-Branch Nordic White-Barked Silver Birches (`nordic_birch_bark` slot 23!) & Baltic Scots Pines (ZERO clay spheres!)
+    # Sprint 41 Cosmetic Fix (blockd1_02): shifted south-frontage birches laterally to flanks so "ЛАХТА ХОЛЛ" is 100% unobstructed!
     plaza_tree_pts = [
         (430.0, 136.0), (438.0, 84.0), (450.0, 28.0), (464.0, 142.0), (484.0, 152.0),
         (498.0, 92.0), (512.0, 38.0), (518.0, 134.0), (558.0, 138.0), (566.0, 18.0),
         (578.0, 114.0), (584.0, 68.0), (596.0, 56.0), (618.0, 24.0), (632.0, 96.0),
         (648.0, 138.0), (664.0, 124.0), (682.0, 114.0), (498.0, 174.0), (528.0, 178.0),
-        (556.0, 168.0), (592.0, 162.0), (626.0, 154.0), (610.0, 14.0),
+        (540.5, 170.0), (606.0, 160.0), (626.0, 154.0), (610.0, 14.0),
     ]
     for pti, (tx_p, ty_p) in enumerate(plaza_tree_pts):
         is_pine_lp = (pti % 3 == 0)
@@ -1457,7 +1662,7 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
             mat_pine=13, mat_birch=11, mat_bark=14 if is_pine_lp else 23,  # Authentic white-barked Nordic Silver Birches!
         )
 
-    # Off-lane Lined Asphalt Parking Bays w/ 24 Parked Procedural Cars along South & East Lakhta Plaza Aprons
+    # Off-lane Lined Asphalt Parking Bays w/ 24 Sculpted 3D Parked Sedans/Crossovers along South & East Lakhta Plaza Aprons
     _add_box_prim(bm_plaza, (578.0, -3.5, 0.30), (195.0, 8.2, 0.08), yaw=0.01, mat_index=27)
     _add_box_prim(bm_plaza, (615.0, 146.0, 0.30), (145.0, 8.2, 0.08), yaw=0.0, mat_index=27)
     for ci in range(24):
@@ -1470,7 +1675,11 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
             cy_v = 146.0
             yaw_v = math.pi * 0.5
         _add_box_prim(bm_plaza, (cx_v + 1.5, cy_v, 0.35), (0.12, 4.8, 0.03), yaw=0.0, mat_index=28)
-        _add_parked_car(bm_plaza, cx_v, cy_v, 0.34, yaw_v, mat_body=15 if ci % 3 == 0 else (16 if ci % 3 == 1 else 21), mat_glass=0, mat_wheel=3, mat_lamp=8)
+        _add_sculpted_parked_car(
+            bm_plaza, cx_v, cy_v, 0.34, yaw_v,
+            mat_body=(15, 16, 32, 33)[ci % 4], mat_glass=0, mat_wheel=29, mat_lamp=8,
+            mat_alloy=30, mat_tail=31, mat_trim=3,
+        )
 
     # Sculpted Low Waterfront Yacht-Club / Cape Pavilion (way/1133484837: X[378.4..516.0], Y[-172.5..-25.2])
     cape_b = bldg_by_id.get("way/1133484837")
@@ -1555,7 +1764,8 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         [mat_dark_glass, mat_travertine, mat_louver, mat_mullion, mat_warm_cove, mat_wood, mat_granite_pave, mat_grass,
          mat_lamp, mat_lp_boulder, mat_granite_dark, mat_foliage, mat_hull, mat_pine, mat_bark, mat_car_silver,
          mat_car_cobalt, mat_umbrella, mat_silver_roof, mat_cream, mat_lp_white, mat_lp_charcoal, mat_lp_grey,
-         mat_lp_birch_bark, mat_lp_smoke, mat_atlantic_blue, mat_lp_sign_glow, mat_asphalt, mat_ac_paint],
+         mat_lp_birch_bark, mat_lp_smoke, mat_atlantic_blue, mat_lp_sign_glow, mat_asphalt, mat_ac_paint,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl, mat_car_graphite],
         stage=1,
     )
 
@@ -1778,7 +1988,11 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         cx_v = ax + (-52.0 + ci * 4.6) * ct - (-47.0) * st
         cy_v = ay + (-52.0 + ci * 4.6) * st + (-47.0) * ct
         _add_box_prim(bm_arena, (cx_v + 1.5 * ct, cy_v + 1.5 * st, 0.39), (0.12, 4.8, 0.03), yaw=yaw_t, mat_index=19)
-        _add_parked_car(bm_arena, cx_v, cy_v, 0.38, yaw_t + math.pi * 0.5, mat_body=13 if ci % 3 == 0 else (14 if ci % 3 == 1 else 2), mat_glass=1, mat_wheel=3, mat_lamp=8)
+        _add_sculpted_parked_car(
+            bm_arena, cx_v, cy_v, 0.38, yaw_t + math.pi * 0.5 + (math.pi if ci % 5 == 0 else 0.0),
+            mat_body=(13, 14, 24, 25)[ci % 4], mat_glass=1, mat_wheel=21, mat_lamp=8,
+            mat_alloy=22, mat_tail=23, mat_trim=3,
+        )
 
     obj_arena = _finalize_bmesh_obj(
         bm_arena,
@@ -1787,7 +2001,8 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         parent_col,
         [mat_tk_drum, mat_atlantic_blue, mat_tk_visor, mat_mullion, mat_warm_cove, mat_louver, mat_granite_pave, mat_asphalt,
          mat_lamp, mat_pine, mat_foliage, mat_lp_birch_bark, mat_wood, mat_car_silver, mat_car_cobalt, mat_tk_marquee,
-         mat_ac_red, mat_bollard_yellow, mat_silver_roof, mat_ac_paint, mat_bark],
+         mat_ac_red, mat_bollard_yellow, mat_silver_roof, mat_ac_paint, mat_bark,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl, mat_car_graphite],
         stage=1,
     )
 
@@ -2037,7 +2252,11 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
     for ci in range(16):
         cx_v = 1715.0 + ci * 10.5
         cy_v = -532.0 - (ci % 2) * 7.5
-        _add_parked_car(bm_pit, cx_v, cy_v, 0.25, 0.15, mat_body=12 if ci % 2 == 0 else 13, mat_glass=1, mat_wheel=4, mat_lamp=7)
+        _add_sculpted_parked_car(
+            bm_pit, cx_v, cy_v, 0.25, 0.15,
+            mat_body=(12, 13, 23, 24)[ci % 4], mat_glass=1, mat_wheel=20, mat_lamp=7,
+            mat_alloy=21, mat_tail=22, mat_trim=4,
+        )
 
     obj_pit = _finalize_bmesh_obj(
         bm_pit,
@@ -2046,7 +2265,8 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         parent_col,
         [mat_piterland, mat_dark_glass, mat_stone, mat_silver_dome, mat_mullion, mat_wood, mat_granite_pave, mat_lamp,
          mat_piterland_sky, mat_pine, mat_foliage, mat_bark, mat_car_silver, mat_car_cobalt, mat_pit_ribbed, mat_warm_cove,
-         mat_grass, mat_umbrella, mat_piterland_pillow, mat_atlantic_blue],
+         mat_grass, mat_umbrella, mat_piterland_pillow, mat_atlantic_blue,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl, mat_car_graphite],
         stage=1,
     )
 
@@ -2214,10 +2434,11 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
                     vy_c = pk_y - (pk_d * 0.42) + col_i * (pk_d * 0.84 / max(1, per_row - 1))
                     # Crisp white parking stall stripe
                     _add_box_prim(bm_hero_e, (vx_c, vy_c + 1.55, 0.29), (4.6, 0.12, 0.02), yaw=0.12, mat_index=22)
-                    _add_parked_car(
+                    _add_sculpted_parked_car(
                         bm_hero_e, vx_c, vy_c, 0.28, 0.12 + (math.pi if row_i == 1 else 0.0),
-                        mat_body=11 if (ci_k % 3 == 0) else (12 if ci_k % 3 == 1 else 15),
-                        mat_glass=0, mat_wheel=3, mat_lamp=13,
+                        mat_body=(11, 12, 34, 35)[ci_k % 4],
+                        mat_glass=0, mat_wheel=31, mat_lamp=13,
+                        mat_alloy=32, mat_tail=33, mat_trim=3,
                     )
             # 16 Botanical Branching Birch & Pine Trees + 14 Streetlamps across Atlantic City Forecourt Plaza!
             for ti_a, (tx_a, ty_a, tm_a) in enumerate((
@@ -2517,7 +2738,11 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         if ti_t % 3 == 0:
             _add_organic_foliage_cluster(bm_hero_e, tx_t + 3.2, ty_t - 1.8, 0.38, _det_hash(tx_t, ty_t, salt=265 + ti_t), mode="shrub", mat_pine=8, mat_birch=9, mat_bark=10)
     for ci in range(14):
-        _add_parked_car(bm_hero_e, 1958.0 + ci * 10.2, -527.0, 0.38, 0.04, mat_body=11 if ci % 3 == 0 else (12 if ci % 3 == 1 else 28), mat_glass=0, mat_wheel=3, mat_lamp=13)
+        _add_sculpted_parked_car(
+            bm_hero_e, 1958.0 + ci * 10.2, -527.0, 0.38, 0.04,
+            mat_body=(11, 12, 34, 35)[ci % 4], mat_glass=0, mat_wheel=31, mat_lamp=13,
+            mat_alloy=32, mat_tail=33, mat_trim=3,
+        )
 
     obj_hero_e = _finalize_bmesh_obj(
         bm_hero_e,
@@ -2527,7 +2752,8 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
         [mat_atlantic_blue, mat_louver, mat_travertine, mat_mullion, mat_warm_cove, mat_granite_pave, mat_grass, mat_cream,
          mat_pine, mat_foliage, mat_bark, mat_car_silver, mat_car_cobalt, mat_lamp, mat_silver_roof, mat_granite_dark,
          mat_ac_cream, mat_ac_crown, mat_ac_red, mat_ac_green, mat_ac_beacon, mat_asphalt, mat_ac_paint, mat_wood,
-         mat_tv_ivory, mat_tv_sage, mat_tv_greige, mat_tv_gabion, mat_lp_charcoal, mat_terracotta, mat_lp_birch_bark],
+         mat_tv_ivory, mat_tv_sage, mat_tv_greige, mat_tv_gabion, mat_lp_charcoal, mat_terracotta, mat_lp_birch_bark,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl, mat_car_graphite],
         stage=1,
     )
 
@@ -2570,8 +2796,12 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
     mat_bark = _resolve_mat(mats, ["tree_trunk_bark"], "Fallback_District_Bark", (0.20, 0.14, 0.10, 1.0), roughness=0.90)
     mat_playground = _resolve_mat(mats, ["courtyard_playground_warm", "visitor_wood_slat"], "Fallback_Courtyard_Playground", (0.78, 0.42, 0.14, 1.0), roughness=0.58)
     mat_lamp = _resolve_mat(mats, ["street_lamp_warm"], "Fallback_District_Lamp", (1.0, 0.80, 0.42, 1.0), emission_color=(1.0, 0.72, 0.28, 1.0), emission_strength=12.0)
-    mat_car_silver = _resolve_mat(None, [], "Mat_District_Car_Silver", (0.64, 0.67, 0.72, 1.0), metallic=0.78, roughness=0.22)
-    mat_car_cobalt = _resolve_mat(None, [], "Mat_District_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.22)
+    mat_car_silver = _resolve_mat(None, [], "Mat_District_Car_Silver", (0.64, 0.67, 0.72, 1.0), metallic=0.78, roughness=0.20)
+    mat_car_cobalt = _resolve_mat(None, [], "Mat_District_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.20)
+    mat_car_pearl = _resolve_mat(None, [], "Mat_District_Car_PearlWhite", (0.76, 0.77, 0.79, 1.0), metallic=0.32, roughness=0.18)
+    mat_car_tire = _resolve_mat(mats, ["car_rubber_tire", "mullion"], "Fallback_District_CarTire", (0.04, 0.045, 0.05, 1.0), roughness=0.84)
+    mat_car_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Fallback_District_CarAlloy", (0.68, 0.70, 0.74, 1.0), metallic=0.92, roughness=0.20)
+    mat_car_tail = _resolve_mat(mats, ["car_taillight_red", "aviation_red"], "Fallback_District_CarTailRed", (0.68, 0.04, 0.06, 1.0), roughness=0.08, emission_color=(0.82, 0.04, 0.05, 1.0), emission_strength=0.45)
     mat_greenhouse = _resolve_mat(mats, ["begovaya_metro_glass", "kz2_curtain_wall"], "Fallback_Olgino_Greenhouse", (0.72, 0.86, 0.88, 1.0), metallic=0.10, roughness=0.08)
     mat_epdm_red = _resolve_mat(mats, ["courtyard_epdm_red", "yakhtenny_red_bikelane"], "Fallback_Yard_EPDM_Red", (0.64, 0.24, 0.18, 1.0), roughness=0.80)
     mat_epdm_green = _resolve_mat(mats, ["courtyard_epdm_green"], "Fallback_Yard_EPDM_Green", (0.16, 0.40, 0.24, 1.0), roughness=0.80)
@@ -2744,7 +2974,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                             dry = ccy + dr_u * cuy + front_s * (plot_v * 0.42) * cvy
                             _add_box_prim(bm_olg_plots, (drx, dry, z_gnd + 0.08), (3.1, max(3.6, (plot_v - clv) * 0.45), 0.12), yaw=cyaw, mat_index=2)
                             if _det_hash(ccx, ccy, salt=158) > 0.55:
-                                _add_parked_car(bm_olg_plots, drx, dry, z_gnd + 0.10, cyaw + math.pi * 0.5, mat_body=8 if seed < 0.5 else 9, mat_glass=10, mat_wheel=11, mat_lamp=12, scale=0.92)
+                                _add_sculpted_parked_car(
+                                    bm_olg_plots, drx, dry, z_gnd + 0.10, cyaw + math.pi * 0.5,
+                                    mat_body=(8, 9, 17)[int(seed * 3.0) % 3], mat_glass=10, mat_wheel=14, mat_lamp=12,
+                                    scale=0.92, mat_alloy=15, mat_tail=16, mat_trim=11,
+                                )
                             if seed > 0.35:
                                 tx_o = ccx + (0.36 if seed < 0.7 else -0.36) * plot_u * cux - front_s * (0.28 * plot_v) * cvx
                                 ty_o = ccy + (0.36 if seed < 0.7 else -0.36) * plot_u * cuy - front_s * (0.28 * plot_v) * cvy
@@ -3171,10 +3405,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                                 cx_k = pcx + cu_o * pux - (plv * 0.5 + 4.8) * pvx
                                 cy_k = pcy + cu_o * puy - (plv * 0.5 + 4.8) * pvy
                                 _add_box_prim(bm_prim_drives, (cx_k + 1.45 * pux, cy_k + 1.45 * puy, z_gnd + 0.13), (0.12, 4.8, 0.03), yaw=pyaw, mat_index=15)
-                                _add_parked_car(
+                                _add_sculpted_parked_car(
                                     bm_prim_drives, cx_k, cy_k, z_gnd + 0.12, pyaw + math.pi * 0.5,
-                                    mat_body=9 if (ci_p % 3 == 0) else (10 if ci_p % 3 == 1 else 12),
-                                    mat_glass=11, mat_wheel=12, mat_lamp=8,
+                                    mat_body=(9, 10, 19, 12)[ci_p % 4],
+                                    mat_glass=11, mat_wheel=16, mat_lamp=8,
+                                    mat_alloy=17, mat_tail=18, mat_trim=12,
                                 )
 
     # Sprint 25: Paved urban asphalt/granite superblock aprons & curbed courtyard lawns across Primorsky (arch_07)
@@ -3229,10 +3464,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                             cx_u = px_u - 25.0 + ci_u * 10.0
                             cy_u = py_u - (sty * 0.5 - 8.5)
                             _add_box_prim(bm_prim_drives, (cx_u + 1.6, cy_u, zg_u + 0.15), (0.14, 4.8, 0.03), yaw=0.0, mat_index=15)
-                            _add_parked_car(
+                            _add_sculpted_parked_car(
                                 bm_prim_drives, cx_u, cy_u, zg_u + 0.14, math.pi * 0.5,
-                                mat_body=9 if (ci_u % 3 == 0) else (10 if ci_u % 3 == 1 else 12),
-                                mat_glass=11, mat_wheel=12, mat_lamp=8,
+                                mat_body=(9, 10, 19, 12)[ci_u % 4],
+                                mat_glass=11, mat_wheel=16, mat_lamp=8,
+                                mat_alloy=17, mat_tail=18, mat_trim=12,
                             )
                 py_u += sty
             px_u += stx
@@ -3304,10 +3540,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                 vl_r = max(1e-4, math.hypot(vx_r, vy_r))
                 nx_r, ny_r = -vy_r / vl_r, vx_r / vl_r
                 mx_r, my_r = 0.5 * (p0_v[0] + p1_v[0]) + nx_r * 2.0, 0.5 * (p0_v[1] + p1_v[1]) + ny_r * 2.0
-                _add_parked_car(
+                _add_sculpted_parked_car(
                     bm_olg_plots, mx_r, my_r, _ground_z_at(mx_r, my_r, z_sampler) + 0.08,
-                    math.atan2(vy_r, vx_r), mat_body=8 if _det_hash(mx_r, my_r, salt=166) > 0.5 else 9,
-                    mat_glass=10, mat_wheel=11, mat_lamp=12,
+                    math.atan2(vy_r, vx_r), mat_body=(8, 9, 17)[int(_det_hash(mx_r, my_r, salt=166) * 3.0) % 3],
+                    mat_glass=10, mat_wheel=14, mat_lamp=12,
+                    mat_alloy=15, mat_tail=16, mat_trim=11,
                 )
 
     obj_cot = _finalize_bmesh_obj(
@@ -3326,7 +3563,9 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
         "Mesh_SPB_Olgino_Village_Plots_And_Lanes",
         "SPB_Olgino_Village_Plots_And_Lanes",
         parent_col,
-        [mat_grass, mat_fence, mat_asphalt, mat_granite, mat_pine, mat_birch, mat_bark, mat_greenhouse, mat_car_silver, mat_car_cobalt, mat_office, mat_mullion, mat_lamp, mat_playground],
+        [mat_grass, mat_fence, mat_asphalt, mat_granite, mat_pine, mat_birch, mat_bark, mat_greenhouse,
+         mat_car_silver, mat_car_cobalt, mat_office, mat_mullion, mat_lamp, mat_playground,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl],
         stage=1,
     )
 
@@ -3357,7 +3596,9 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
         "Mesh_SPB_Primorsky_Courtyards_And_Drives",
         "SPB_Primorsky_Courtyards_And_Drives",
         parent_col,
-        [mat_asphalt, mat_granite, mat_grass, mat_urb_gnd, mat_pine, mat_birch, mat_bark, mat_playground, mat_lamp, mat_car_silver, mat_car_cobalt, mat_office, mat_mullion, mat_epdm_red, mat_epdm_green, mat_road_paint],
+        [mat_asphalt, mat_granite, mat_grass, mat_urb_gnd, mat_pine, mat_birch, mat_bark, mat_playground,
+         mat_lamp, mat_car_silver, mat_car_cobalt, mat_office, mat_mullion, mat_epdm_red, mat_epdm_green, mat_road_paint,
+         mat_car_tire, mat_car_alloy, mat_car_tail, mat_car_pearl],
         stage=1,
     )
 
@@ -8321,8 +8562,8 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
     #   - Young coastal Scots pine belt (`ref_d2_08`) framing the curved western/NW embankment toward Yakhtenny Bridge & Piterland!
     shore_pts = _resample_polyline(shore_pts, step=14.0)
     n_sh = len(shore_pts)
-    # Build smooth inward-offset polylines for seamless continuous asphalt path, concrete curb & coastal turf ribbons
-    path_pts, curb_pts, lawn_pts = [], [], []
+    # Build smooth inward-offset polylines for seamless continuous mitered parapet, coping, asphalt path, curb & coastal turf ribbons
+    wall_pts, path_pts, curb_pts, lawn_pts = [], [], [], []
     for i in range(n_sh):
         p_cur = shore_pts[i]
         p_prev = shore_pts[max(0, i - 1)]
@@ -8332,10 +8573,15 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
         nx_v, ny_v = -ty_v / tl_v, tx_v / tl_v
         if (gx - p_cur[0]) * nx_v + (gy - p_cur[1]) * ny_v < 0.0:
             nx_v, ny_v = -nx_v, -ny_v
+        wall_pts.append((p_cur[0] + nx_v * 0.14, p_cur[1] + ny_v * 0.14))
         path_pts.append((p_cur[0] + nx_v * 3.50, p_cur[1] + ny_v * 3.50))
         curb_pts.append((p_cur[0] + nx_v * 6.46, p_cur[1] + ny_v * 6.46))
         lawn_pts.append((p_cur[0] + nx_v * 12.92, p_cur[1] + ny_v * 12.92))
 
+    # Sprint 41 Cosmetic Fix (blockd2_04): seamless continuous mitered 1.05m precast concrete seawall parapet + beveled coping cap
+    # (shared corner vertices across bends -> ZERO vertical shadow slit on coping joints; procedural expansion joints from shader!)
+    _add_extruded_strip(bm, wall_pts, 0.56, z_top_fn=lambda x, y: 2.04, z_bot_fn=lambda x, y, zt: 0.56, mat_index=M_SW_CONC, cap_ends=True)
+    _add_extruded_strip(bm, wall_pts, 0.51, z_top_fn=lambda x, y: 2.11, z_bot_fn=lambda x, y, zt: 2.01, mat_index=M_SW_CONC, cap_ends=True)
     # Continuous curved dark-grey coastal jogging/bike promenade (5.6m wide, half_w=2.80, Z_top=+1.00m) + inboard curb + coastal lawn strip
     _add_extruded_strip(bm, path_pts, 2.80, z_top_fn=lambda x, y: 1.00, z_bot_fn=lambda x, y, zt: -1.10, mat_index=M_ASPH, cap_ends=True)
     _add_extruded_strip(bm, curb_pts, 0.16, z_top_fn=lambda x, y: 1.10, z_bot_fn=lambda x, y, zt: 0.60, mat_index=M_SW_CONC, cap_ends=True)
@@ -8362,18 +8608,7 @@ def _build_krestovsky_ground_surfacing(parent_col, mats, z_sampler=None):
             fy = p0[1] + ty * tf - ny * 1.24
             _add_box_prim(bm, (fx, fy, -0.58), (0.48, 0.24, 2.40), yaw=yaw_s, mat_index=M_LARSEN)
 
-        # 2) 1.05m Weathered Precast Concrete Seawall Parapet (`krestovsky_seawall_concrete`, Z=+0.58..+2.05m above Z=+1.00m path, ref_d2_08/09!)
-        _add_box_prim(bm, (mx + nx * 0.14, my + ny * 0.14, 1.31), (seg_l + 0.45, 1.12, 1.48), yaw=yaw_s, mat_index=M_SW_CONC)
-        # Beveled precast coping cap (Z=2.02..2.10m) & rhythmic dark precast expansion-joint notches every ~3.6m
-        _add_box_prim(bm, (mx + nx * 0.14, my + ny * 0.14, 2.06), (seg_l + 0.45, 1.02, 0.09), yaw=yaw_s, mat_index=M_SW_CONC)
-        n_jts = max(2, int(round(seg_l / 3.6)))
-        for ji_s in range(n_jts):
-            tf_j = (ji_s + 0.5) / n_jts
-            jx_s = p0[0] + tx * tf_j
-            jy_s = p0[1] + ty * tf_j
-            _add_box_prim(bm, (jx_s + nx * 0.14, jy_s + ny * 0.14, 1.34), (0.06, 1.16, 1.44), yaw=yaw_s, mat_index=M_GD)
-
-        # 3) Classic St. Petersburg Cast-Iron Hexagonal Glass-Lantern Coastal Lampposts (`ref_d2_09`!) every ~22m on coastal lawn edge
+        # 2) Classic St. Petersburg Cast-Iron Hexagonal Glass-Lantern Coastal Lampposts (`ref_d2_09`!) every ~22m on coastal lawn edge
         if i % 2 == 0:
             _add_spb_hex_lantern_lamp(bm, mx + nx * 7.6, my + ny * 7.6, 1.02, pole_h=4.6, mat_iron=M_H_IRON, mat_globe=M_L_GLOBE)
 
@@ -8482,9 +8717,12 @@ def _build_zsd_and_yakhtenny_bridges(parent_col, mats, osm_data, z_sampler):
     mat_cycle_lane = _resolve_mat(mats, ["yakhtenny_red_bikelane"], "Fallback_Yakh_RedBike", (0.48, 0.20, 0.19, 1.0), roughness=0.78, emission_strength=0.0)
     mat_road_paint = _resolve_mat(mats, ["crosswalk_white_paint"], "Mat_ZSD_Road_Paint", (0.90, 0.90, 0.88, 1.0), roughness=0.55, emission_strength=0.0)
     mat_gantry_blue = _resolve_mat(None, [], "Mat_ZSD_Gantry_Blue", (0.04, 0.18, 0.50, 1.0), roughness=0.40, emission_strength=0.0)
-    mat_car_cobalt = _resolve_mat(None, [], "Mat_ZSD_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.22)
-    mat_car_silver = _resolve_mat(None, [], "Mat_ZSD_Car_Silver", (0.64, 0.67, 0.71, 1.0), metallic=0.78, roughness=0.22)
-    mat_car_dark = _resolve_mat(None, [], "Mat_ZSD_Car_Dark", (0.10, 0.11, 0.13, 1.0), metallic=0.55, roughness=0.28)
+    mat_car_cobalt = _resolve_mat(None, [], "Mat_ZSD_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.20)
+    mat_car_silver = _resolve_mat(None, [], "Mat_ZSD_Car_Silver", (0.64, 0.67, 0.71, 1.0), metallic=0.78, roughness=0.20)
+    mat_car_dark = _resolve_mat(None, [], "Mat_ZSD_Car_Dark", (0.12, 0.13, 0.15, 1.0), metallic=0.65, roughness=0.24)
+    mat_car_tire = _resolve_mat(mats, ["car_rubber_tire", "mullion"], "Fallback_ZSD_CarTire", (0.04, 0.045, 0.05, 1.0), roughness=0.84)
+    mat_car_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Fallback_ZSD_CarAlloy", (0.68, 0.70, 0.74, 1.0), metallic=0.92, roughness=0.20)
+    mat_car_tail = _resolve_mat(mats, ["car_taillight_red", "aviation_red"], "Fallback_ZSD_CarTailRed", (0.68, 0.04, 0.06, 1.0), roughness=0.08, emission_color=(0.82, 0.04, 0.05, 1.0), emission_strength=0.45)
     mat_bronze = _resolve_mat(mats, ["bronze_metal", "crane_dark"], "Mat_Yakhtenny_Bronze", (0.46, 0.34, 0.19, 1.0), metallic=0.86, roughness=0.34)
     mat_bench_wood = _resolve_mat(mats, ["visitor_wood_slat", "cottage_wall_wood"], "Fallback_Yakhtenny_Wood", (0.42, 0.26, 0.14, 1.0), roughness=0.68)
 
@@ -8585,13 +8823,12 @@ def _build_zsd_and_yakhtenny_bridges(parent_col, mats, osm_data, z_sampler):
             cx_v = 0.5 * (p0[0] + p1[0]) + nx_c * c_lane
             cy_v = 0.5 * (p0[1] + p1[1]) + ny_c * c_lane
             cz_v = _zsd_deck_z(cx_v, cy_v) + 0.16
-            # Lower chassis + tapered upper greenhouse cabin + 4 wheels + headlights
-            _add_box_prim(bm_viaduct, (cx_v, cy_v, cz_v + 0.52), (4.65, 1.92, 0.72), yaw=yaw_c, mat_index=c_mat)
-            _add_box_prim(bm_viaduct, (cx_v - math.cos(yaw_c) * 0.30, cy_v - math.sin(yaw_c) * 0.30, cz_v + 1.12), (2.45, 1.62, 0.58), yaw=yaw_c, mat_index=3)
-            for wx_o in (-1.35, 1.35):
-                for wy_o in (-0.92, 0.92):
-                    _add_box_prim(bm_viaduct, (cx_v + wx_o * math.cos(yaw_c) - wy_o * math.sin(yaw_c), cy_v + wx_o * math.sin(yaw_c) + wy_o * math.cos(yaw_c), cz_v + 0.30), (0.68, 0.24, 0.58), yaw=yaw_c, mat_index=2)
-            _add_box_prim(bm_viaduct, (cx_v + math.cos(yaw_c) * 2.34, cy_v + math.sin(yaw_c) * 2.34, cz_v + 0.54), (0.10, 1.56, 0.20), yaw=yaw_c, mat_index=10)
+            # Sprint 41 Sculpted 3D Sedan/Crossover crossing ZSD marine viaduct (ZERO LEGO boxes!)
+            _add_sculpted_parked_car(
+                bm_viaduct, cx_v, cy_v, cz_v, yaw_c,
+                mat_body=c_mat, mat_glass=3, mat_wheel=11, mat_lamp=10,
+                mat_alloy=12, mat_tail=13, mat_trim=2,
+            )
 
     # Flared twin-column concrete viaduct piers + hammerhead crossbeams on stepped pile-caps
     for idx in range(0, len(zsd_spine), 2):
@@ -8614,7 +8851,8 @@ def _build_zsd_and_yakhtenny_bridges(parent_col, mats, osm_data, z_sampler):
     obj_viaduct = _finalize_bmesh_obj(
         bm_viaduct, "Mesh_SPB_ZSD_Marine_Viaduct", "SPB_ZSD_Marine_Viaduct",
         parent_col,
-        [mat_concrete, mat_asphalt, mat_mullion, mat_glass_rail, mat_steel, mat_road_paint, mat_gantry_blue, mat_car_cobalt, mat_car_silver, mat_car_dark, mat_lamp],
+        [mat_concrete, mat_asphalt, mat_mullion, mat_glass_rail, mat_steel, mat_road_paint, mat_gantry_blue,
+         mat_car_cobalt, mat_car_silver, mat_car_dark, mat_lamp, mat_car_tire, mat_car_alloy, mat_car_tail],
         stage=1,
     )
 

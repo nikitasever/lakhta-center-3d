@@ -3996,34 +3996,42 @@ def _build_victory_park_ponds_and_martynova(col, mat_dict, z_sampler=None):
     #         (u=365..775, v=+310..+440 -> X=2700..3140m strictly east of seawall!)
     # ==========================================================================
     z_riv = 0.44   # Mirror-reflective Srednyaya Nevka channel cleanly above 0.28..0.32m shelf
-    z_bank = 1.38  # Lush green Martynova embankment crest & sandy coastal park towpath
-    u_starts = list(range(365, 785, 20))
+    z_bank = 1.38  # Lush green Martynova embankment crest & compacted granite screenings towpath
+    u_starts = list(range(365, 785, 10))
     n_mu = len(u_starts)
 
-    # Sloped green riverbank, sandy towpath, upper green verge & Srednyaya Nevka river water strip
+    # Sloped green riverbank, compacted granite-screenings park towpath (`park_gravel_otsev`),
+    # upper green verge & Srednyaya Nevka river water strip
     profile_specs = (
-        (306.0, 0.30),   # 0 south turf skirt grounding cleanly to terrain
-        (320.0, z_bank), # 1 south edge of sandy park towpath
-        (332.5, z_bank), # 2 north edge of sandy park towpath (ref_d2_10!)
+        (304.0, 0.30),   # 0 south turf skirt grounding cleanly to terrain
+        (319.5, z_bank), # 1 south edge of compacted gravel park towpath (otsev)
+        (326.8, z_bank), # 2 north edge of compacted gravel park towpath (keeps riverbank trees on grass verge!)
         (335.5, z_bank), # 3 embankment crest & railing line
         (357.5, z_riv + 0.04), # 4 green grassy riverbank toe meeting waterline
         (359.0, z_riv),  # 5 river water south edge
         (438.0, z_riv),  # 6 river water north edge (80m wide Srednyaya Nevka channel!)
     )
+
+    def _mart_path_bend(u_m):
+        # Gentle organic park-path curve around existing mature riverbank tree at u~569m
+        return -3.6 * math.exp(-((u_m - 569.0) / 14.0) ** 2)
+
     m_rows = []
-    for v_p, z_p in profile_specs:
+    for idx_p, (v_p, z_p) in enumerate(profile_specs):
         row_v = []
         for u_m in u_starts:
             # Subtle organic riverfront curve along Martynova Embankment
             v_curv = v_p + 5.5 * math.sin((u_m - 365.0) * 0.0085)
+            if idx_p in (1, 2):
+                v_curv += _mart_path_bend(float(u_m))
             wx, wy = _tw(float(u_m), v_curv)
             row_v.append(bm.verts.new(Vector((wx, wy, z_p))))
         m_rows.append(row_v)
 
     strip_mats = (
         (0, 1, 9),   # south green park turf slope
-        (1, 2, 19),  # warm pale sandy-earth coastal park towpath (ref_d2_10 foreground!)
-        (2, 3, 9),   # embankment grass verge
+        (1, 2, 19),  # compacted St. Petersburg granite screenings park towpath (`park_gravel_otsev`)
+        (2, 3, 9),   # lush embankment grass verge (all riverside trees & lamps sit cleanly on grass!)
         (3, 4, 9),   # lush sloped green riverbank descending to Srednyaya Nevka
         (4, 5, 8),   # subtle natural stone/gravel water edge
         (5, 6, 3),   # mirror-reflective Srednyaya Nevka water surface (`victory_pond_water`)
@@ -4063,7 +4071,8 @@ def _build_victory_park_ponds_and_martynova(col, mat_dict, z_sampler=None):
         lx, ly = _tw(float(u_l), _mart_v(float(u_l), 333.2))
         _add_heritage_hex_lantern_lamp(bm, (lx, ly, z_bank), yaw=yaw_e, mat_iron=4, mat_globe=5)
         if li_m % 2 == 0:
-            bx, by = _tw(float(u_l + 6.5), _mart_v(float(u_l + 6.5), 322.2))
+            u_b = float(u_l + 6.5)
+            bx, by = _tw(u_b, _mart_v(u_b, 320.2) + _mart_path_bend(u_b))
             _add_victory_park_bench(bm, (bx, by, z_bank), yaw=yaw_e, mat_iron=4, mat_wood=6)
 
     # 3 Timber-Pile Boat & Rowing Club Piers jutting over Srednyaya Nevka w/ 7 Moored Wooden Skiffs & Rowing Shells!
@@ -4101,8 +4110,9 @@ def _build_victory_park_ponds_and_martynova(col, mat_dict, z_sampler=None):
             _add_wooden_skiff_or_shell(bm, _tw(u_p - 1.0, v_tip + 6.4), yaw=yaw_e + 0.04, z_water=z_riv, length=8.6, is_shell=True, mat_wood=6, mat_white=1, mat_iron=4)
 
     # Mature Riverside Weeping Willows, Lindens & Nordic Birches lining Martynova Park Embankment (ZERO spheres!)
+    # Strictly >= 3.0m clear of compacted gravel towpath border on the adjacent green grass verge!
     for ti_m, u_t in enumerate(range(382, 768, 24)):
-        v_tr = _mart_v(float(u_t), 315.5)
+        v_tr = _mart_v(float(u_t), 313.0) + _mart_path_bend(float(u_t))
         tx, ty = _tw(float(u_t), v_tr)
         kind = ti_m % 3
         if kind == 0:
@@ -4489,9 +4499,9 @@ def build_living_world_details(parent_col, mats, total_frames=1440, z_sampler=No
             emission_color=(1.0, 0.84, 0.58, 1.0), emission_strength=0.45,
         ),
         "sandy_towpath": _resolve_mat(
-            mats, ("sandy_beach", "park300_sand"),
-            "Living_Fallback_SandyTowpath",
-            base_color=(0.62, 0.54, 0.42, 1.0), metallic=0.0, roughness=0.86,
+            mats, ("park_gravel_otsev", "park300_granite_warm"),
+            "Living_Fallback_ParkGravelOtsev",
+            base_color=(0.64, 0.59, 0.55, 1.0), metallic=0.0, roughness=0.84,
         ),
     }
 

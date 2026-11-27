@@ -19235,6 +19235,564 @@ def create_office_baffle_led_3500k_material(name="Mat_Office_Baffle_LED_3500K") 
     return mat
 
 
+# =============================================================================
+# SPRINT 41 — VEHICLES, YUNTOLOVO/OLGINO FOREST, PARK OTSEV & NEVA CAB SPEEDO
+# =============================================================================
+
+def create_park_gravel_otsev_material(name="Mat_Park_Gravel_Otsev") -> bpy.types.Material:
+    """
+    Compacted St. Petersburg warm pinkish-grey granite screenings ('granitny otsev') for
+    Martynova Embankment towpath & park walkways (0 TEX_IMAGE, ZERO beach sand ripples!):
+    - #B6A89D-#9A8E85 multi-tone Voronoi crushed granite mineral grit + foot-traffic compaction
+      patches, Roughness 0.78..0.88, crisp granular micro-bump 0.28 + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1220, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (840, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1260, 0)
+
+    # Medium crushed granite chips (~1.2cm)
+    grit_med = nodes.new("ShaderNodeTexVoronoi")
+    grit_med.location = (-920, 260)
+    grit_med.feature = "F1"
+    grit_med.inputs["Scale"].default_value = 82.0
+    grit_med.inputs["Randomness"].default_value = 0.95
+    links.new(geom.outputs["Position"], grit_med.inputs["Vector"])
+
+    sep_gm = nodes.new("ShaderNodeSeparateColor")
+    sep_gm.location = (-680, 280)
+    links.new(grit_med.outputs["Color"], sep_gm.inputs["Color"])
+
+    # Fine granite sand screenings (~4mm)
+    grit_fine = nodes.new("ShaderNodeTexVoronoi")
+    grit_fine.location = (-920, -20)
+    grit_fine.feature = "F1"
+    grit_fine.inputs["Scale"].default_value = 210.0
+    grit_fine.inputs["Randomness"].default_value = 0.96
+    links.new(geom.outputs["Position"], grit_fine.inputs["Vector"])
+
+    # Foot-traffic compaction & subtle damp patches (broad non-rippled organic noise)
+    compact = nodes.new("ShaderNodeTexNoise")
+    compact.location = (-920, -300)
+    compact.inputs["Scale"].default_value = 0.65
+    compact.inputs["Detail"].default_value = 5.0
+    compact.inputs["Roughness"].default_value = 0.60
+    links.new(geom.outputs["Position"], compact.inputs["Vector"])
+
+    # Authentic St. Petersburg pinkish-grey granite screenings palette (#B6A89D - #9A8E85 + quartz/biotite specks)
+    grit_ramp = nodes.new("ShaderNodeValToRGB")
+    grit_ramp.location = (-440, 300)
+    grit_ramp.color_ramp.elements[0].position = 0.12
+    grit_ramp.color_ramp.elements[0].color = (0.115, 0.102, 0.096, 1.0)    # Dark biotite granite chip
+    grit_ramp.color_ramp.elements[1].position = 0.88
+    grit_ramp.color_ramp.elements[1].color = (0.520, 0.440, 0.388, 1.0)    # Bright warm pinkish quartz/feldspar
+    e1 = grit_ramp.color_ramp.elements.new(0.42)
+    e1.color = (0.315, 0.262, 0.232, 1.0)                                  # Core #9A8E85 compacted otsev
+    e2 = grit_ramp.color_ramp.elements.new(0.68)
+    e2.color = (0.435, 0.362, 0.318, 1.0)                                  # Warm #B6A89D granite screenings
+    links.new(sep_gm.outputs["Red"], grit_ramp.inputs["Fac"])
+
+    # Blend subtle foot-traffic compaction darkening
+    otsev_col = _mix_rgba(
+        nodes, links,
+        _math_op(nodes, links, "MULTIPLY", compact.outputs["Fac"], 0.22, loc=(-240, -240)),
+        grit_ramp.outputs["Color"],
+        (0.245, 0.205, 0.182, 1.0),
+        loc=(180, 220),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (200, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 1.0
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (500, 200)
+    ao_mult.inputs[0].default_value = 0.70
+    links.new(otsev_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.56, 0.54, 0.52, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(360, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    # Roughness 0.78 on compacted footpath track -> 0.88 on loose screenings shoulder
+    links.new(_mix_float(nodes, links, compact.outputs["Fac"], 0.88, 0.78, loc=(440, -20)), bsdf.inputs["Roughness"])
+
+    bump_h = _mix_float(nodes, links, 0.45, grit_med.outputs["Distance"], grit_fine.outputs["Distance"], loc=(180, -180))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (500, -220)
+    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Distance"].default_value = 0.010
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_yuntolovo_forest_canopy_material(name="Mat_Yuntolovo_Forest_Canopy") -> bpy.types.Material:
+    """
+    Rich multi-octave Baltic mixed taiga/birch/spruce forest canopy for Yuntolovo Nature Reserve
+    & Olgino Forest Park (0 TEX_IMAGE):
+    - #1A3018 deep spruce -> #2D4C22 pine -> #46692B sunlit birch crowns + warm Nordic moss/lichen
+      variation across individual crown clusters, strong clump bump 0.55, Roughness 0.78 + AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1280, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (900, 0)
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1380, 0)
+
+    # Organic coordinate warp so tree-crown clusters look like billowing conifers/birches (ZERO straight Voronoi facets!)
+    warp_n = nodes.new("ShaderNodeTexNoise")
+    warp_n.location = (-1240, 260)
+    warp_n.inputs["Scale"].default_value = 0.85
+    warp_n.inputs["Detail"].default_value = 5.0
+    warp_n.inputs["Roughness"].default_value = 0.65
+    links.new(geom.outputs["Position"], warp_n.inputs["Vector"])
+
+    warp_vec = nodes.new("ShaderNodeMix")
+    warp_vec.data_type = "VECTOR"
+    warp_vec.location = (-1120, 220)
+    warp_vec.inputs[0].default_value = 0.32
+    links.new(geom.outputs["Position"], warp_vec.inputs[4])
+    links.new(warp_n.outputs["Color"], warp_vec.inputs[5])
+
+    # Individual tree-crown domes (~7m stands + ~1.8m individual spruce/birch tops)
+    crown_vor = nodes.new("ShaderNodeTexVoronoi")
+    crown_vor.location = (-960, 300)
+    crown_vor.feature = "F1"
+    crown_vor.inputs["Scale"].default_value = 0.14
+    crown_vor.inputs["Randomness"].default_value = 0.92
+    links.new(warp_vec.outputs[1], crown_vor.inputs["Vector"])
+
+    sub_vor = nodes.new("ShaderNodeTexVoronoi")
+    sub_vor.location = (-960, 120)
+    sub_vor.feature = "F1"
+    sub_vor.inputs["Scale"].default_value = 0.65
+    sub_vor.inputs["Randomness"].default_value = 0.94
+    links.new(warp_vec.outputs[1], sub_vor.inputs["Vector"])
+
+    # Smooth organic multi-octave species variation (spruce stands vs Scots pine vs sunlit birch groves)
+    grove_n = nodes.new("ShaderNodeTexNoise")
+    grove_n.location = (-960, -60)
+    grove_n.inputs["Scale"].default_value = 0.08
+    grove_n.inputs["Detail"].default_value = 7.0
+    grove_n.inputs["Roughness"].default_value = 0.64
+    links.new(geom.outputs["Position"], grove_n.inputs["Vector"])
+
+    # Medium bough clump relief (~1.0-2.0m foliage boughs)
+    bough_n = nodes.new("ShaderNodeTexNoise")
+    bough_n.location = (-960, -280)
+    bough_n.inputs["Scale"].default_value = 1.65
+    bough_n.inputs["Detail"].default_value = 8.0
+    bough_n.inputs["Roughness"].default_value = 0.74
+    links.new(geom.outputs["Position"], bough_n.inputs["Vector"])
+
+    # Fine needle/leaf spray texture
+    leaf_n = nodes.new("ShaderNodeTexNoise")
+    leaf_n.location = (-960, -500)
+    leaf_n.inputs["Scale"].default_value = 14.0
+    leaf_n.inputs["Detail"].default_value = 10.0
+    leaf_n.inputs["Roughness"].default_value = 0.80
+    links.new(geom.outputs["Position"], leaf_n.inputs["Vector"])
+
+    species_fac = _mix_float(nodes, links, 0.45, grove_n.outputs["Fac"], bough_n.outputs["Fac"], loc=(-520, 260))
+
+    # Multi-species Baltic taiga color ramp (#1A3018 spruce -> #2D4C22 pine -> #46692B sunlit birch + moss)
+    canopy_ramp = nodes.new("ShaderNodeValToRGB")
+    canopy_ramp.location = (-260, 280)
+    canopy_ramp.color_ramp.elements[0].position = 0.28
+    canopy_ramp.color_ramp.elements[0].color = (0.009, 0.026, 0.008, 1.0)   # Deep Baltic spruce (#1A3018)
+    canopy_ramp.color_ramp.elements[1].position = 0.72
+    canopy_ramp.color_ramp.elements[1].color = (0.092, 0.155, 0.026, 1.0)   # Sunlit silver-birch crown + warm moss
+    e1 = canopy_ramp.color_ramp.elements.new(0.46)
+    e1.color = (0.025, 0.068, 0.016, 1.0)                                   # Rich Scots pine (#2D4C22)
+    e2 = canopy_ramp.color_ramp.elements.new(0.60)
+    e2.color = (0.056, 0.128, 0.024, 1.0)                                   # Bright birch canopy (#46692B)
+    links.new(species_fac, canopy_ramp.inputs["Fac"])
+
+    # Darken inter-crown gaps across both stand & individual-tree scales
+    crown_dome = _mix_float(
+        nodes, links, 0.52,
+        _math_op(nodes, links, "SUBTRACT", 1.0, crown_vor.outputs["Distance"], use_clamp=True, loc=(-580, 60)),
+        _math_op(nodes, links, "SUBTRACT", 1.0, sub_vor.outputs["Distance"], use_clamp=True, loc=(-580, -40)),
+        loc=(-380, 40),
+    )
+    canopy_lit = _mix_rgba(
+        nodes, links,
+        _mix_float(nodes, links, 0.35, crown_dome, bough_n.outputs["Fac"], loc=(-220, 40)),
+        (0.008, 0.018, 0.006, 1.0),
+        canopy_ramp.outputs["Color"],
+        loc=(180, 220),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (220, 420)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 2.2
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (540, 200)
+    ao_mult.inputs[0].default_value = 0.78
+    links.new(canopy_lit, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.36, 0.42, 0.34, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(380, 420)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    links.new(_mix_float(nodes, links, bough_n.outputs["Fac"], 0.72, 0.84, loc=(460, -20)), bsdf.inputs["Roughness"])
+
+    ss = get_principled_socket(bsdf, "Subsurface Weight")
+    if ss:
+        ss.default_value = 0.12
+
+    # 2-stage multi-octave foliage clump bump (final strength 0.55)
+    bump_fine = nodes.new("ShaderNodeBump")
+    bump_fine.location = (220, -260)
+    bump_fine.inputs["Strength"].default_value = 0.32
+    bump_fine.inputs["Distance"].default_value = 0.04
+    links.new(leaf_n.outputs["Fac"], bump_fine.inputs["Height"])
+
+    clump_h = _mix_float(nodes, links, 0.45, crown_dome, bough_n.outputs["Fac"], loc=(180, -100))
+    bump_main = nodes.new("ShaderNodeBump")
+    bump_main.location = (540, -220)
+    bump_main.inputs["Strength"].default_value = 0.55
+    bump_main.inputs["Distance"].default_value = 0.18
+    links.new(clump_h, bump_main.inputs["Height"])
+    links.new(bump_fine.outputs["Normal"], bump_main.inputs["Normal"])
+    links.new(bump_main.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_car_alloy_wheel_material(name="Mat_Car_Alloy_Wheel") -> bpy.types.Material:
+    """
+    Machined bright gunmetal-silver automotive alloy rim (0 TEX_IMAGE):
+    - #B4BAC2, Metallic 0.92, Roughness 0.20, clear-coated diamond-cut sheen + lug-recess AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (940, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (580, 0)
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-860, 0)
+
+    brush = nodes.new("ShaderNodeTexNoise")
+    brush.location = (-540, -80)
+    brush.inputs["Scale"].default_value = 85.0
+    brush.inputs["Detail"].default_value = 6.0
+    brush.inputs["Roughness"].default_value = 0.55
+    links.new(tc.outputs["Object"], brush.inputs["Vector"])
+
+    # #B4BAC2 machined automotive alloy linear (~0.44..0.54)
+    alloy_col = _mix_rgba(
+        nodes, links, brush.outputs["Fac"],
+        (0.435, 0.472, 0.520, 1.0),
+        (0.525, 0.562, 0.612, 1.0),
+        loc=(-140, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-120, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.35
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (240, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(alloy_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.38, 0.40, 0.44, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(80, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.92
+    links.new(_mix_float(nodes, links, brush.outputs["Fac"], 0.17, 0.23, loc=(220, -20)), bsdf.inputs["Roughness"])
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.35
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.05
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (260, -220)
+    bump.inputs["Strength"].default_value = 0.025
+    bump.inputs["Distance"].default_value = 0.002
+    links.new(brush.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_car_rubber_tire_material(name="Mat_Car_Rubber_Tire") -> bpy.types.Material:
+    """
+    Matte vulcanized dark rubber tire (0 TEX_IMAGE):
+    - #131518 dark rubber, fine sidewall/tread micro-bump, Roughness 0.84 + wheel-well AO.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (960, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (600, 0)
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-920, 0)
+
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.location = (-580, 100)
+    grain.inputs["Scale"].default_value = 125.0
+    grain.inputs["Detail"].default_value = 8.0
+    grain.inputs["Roughness"].default_value = 0.78
+    links.new(tc.outputs["Object"], grain.inputs["Vector"])
+
+    tread = nodes.new("ShaderNodeTexWave")
+    tread.location = (-580, -160)
+    tread.wave_type = "BANDS"
+    tread.bands_direction = "DIAGONAL"
+    tread.inputs["Scale"].default_value = 34.0
+    tread.inputs["Distortion"].default_value = 0.4
+    links.new(tc.outputs["Object"], tread.inputs["Vector"])
+
+    # #131518 vulcanized dark rubber linear (~0.007..0.016)
+    tire_col = _mix_rgba(
+        nodes, links, grain.outputs["Fac"],
+        (0.007, 0.008, 0.010, 1.0),
+        (0.016, 0.018, 0.020, 1.0),
+        loc=(-140, 160),
+    )
+
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.location = (-120, 360)
+    ao.samples = 4
+    ao.inputs["Distance"].default_value = 0.35
+    ao_mult = nodes.new("ShaderNodeMix")
+    ao_mult.data_type = "RGBA"
+    ao_mult.blend_type = "MULTIPLY"
+    ao_mult.location = (240, 180)
+    ao_mult.inputs[0].default_value = 0.72
+    links.new(tire_col, ao_mult.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.45, 0.46, 0.48, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(80, 360)), ao_mult.inputs[7])
+    links.new(ao_mult.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = 0.0
+    links.new(_mix_float(nodes, links, grain.outputs["Fac"], 0.80, 0.88, loc=(220, -20)), bsdf.inputs["Roughness"])
+
+    spec = get_principled_socket(bsdf, "Specular IOR Level")
+    if spec:
+        spec.default_value = 0.36
+
+    bump_h = _mix_float(nodes, links, 0.40, grain.outputs["Fac"], tread.outputs["Fac"], loc=(20, -180))
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (280, -220)
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.005
+    links.new(bump_h, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_car_taillight_red_material(name="Mat_Car_Taillight_Red") -> bpy.types.Material:
+    """
+    Glossy ruby-crimson automotive LED tailbar (0 TEX_IMAGE):
+    - #B81218 deep ruby polycarbonate housing, Roughness 0.08, Coat 1.0, subtle optical rib bump.
+    - Keyframed diurnal Emission Strength: f1..1120 = 0.45 -> f1380..1440 = 4.80.
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (820, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (440, 0)
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-520, -160)
+    ribs = nodes.new("ShaderNodeTexWave")
+    ribs.location = (-240, -160)
+    ribs.wave_type = "BANDS"
+    ribs.bands_direction = "X"
+    ribs.inputs["Scale"].default_value = 65.0
+    links.new(tc.outputs["Object"], ribs.inputs["Vector"])
+
+    bsdf.inputs["Base Color"].default_value = (0.18, 0.002, 0.003, 1.0)    # Deep #B81218 ruby-crimson polycarbonate lens (zero AgX salmon washout)
+    bsdf.inputs["Metallic"].default_value = 0.12
+    bsdf.inputs["Roughness"].default_value = 0.06
+    bsdf.inputs["IOR"].default_value = 1.52
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 1.0
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.015
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        ec.default_value = (1.0, 0.010, 0.006, 1.0)
+
+    _keyframe_emission_strength(
+        mat, bsdf,
+        [(1, 0.45), (1120, 0.45), (1260, 1.60), (1310, 3.40), (1380, 4.80), (1440, 4.80)],
+    )
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (140, -180)
+    bump.inputs["Strength"].default_value = 0.03
+    bump.inputs["Distance"].default_value = 0.002
+    links.new(ribs.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_neva_cab_speedo_material(name="Mat_Neva_Cab_Speedo") -> bpy.types.Material:
+    """
+    Crisp backlit St. Petersburg Metro 'NeVa' ALS-ARS driver console central display (0 TEX_IMAGE):
+    - #09141C dark glass LCD (Roughness 0.10, Coat 0.90) locked to Object space so graphics stay
+      rigidly fixed to moving metro trains.
+    - Procedural glowing red ALS-ARS top speed-limit bar, emerald-green & cyan speed-bar ticks,
+      and lower digital segment telemetry grid (Emission Strength 2.8 on lit HUD elements).
+    """
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1580, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (1180, 0)
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-1540, 0)
+    sep_o = nodes.new("ShaderNodeSeparateXYZ")
+    sep_o.location = (-1320, 0)
+    links.new(tc.outputs["Object"], sep_o.inputs["Vector"])
+
+    # Normalized local screen coordinates (u, v) in [0, 1] locked cleanly to 0.16m x 0.20m NeVa display cadence
+    u_raw = _math_op(nodes, links, "ADD", sep_o.outputs["X"], _math_op(nodes, links, "MULTIPLY", sep_o.outputs["Y"], 0.35, loc=(-1100, 120)), loc=(-920, 160))
+    u_norm = _math_op(nodes, links, "DIVIDE", _math_op(nodes, links, "FLOORED_MODULO", _math_op(nodes, links, "ADD", u_raw, 0.36, loc=(-760, 160)), 0.16, loc=(-580, 160)), 0.16, loc=(-400, 160))
+    v_norm = _math_op(nodes, links, "DIVIDE", _math_op(nodes, links, "FLOORED_MODULO", _math_op(nodes, links, "SUBTRACT", sep_o.outputs["Z"], 1.72, loc=(-760, -80)), 0.20, loc=(-580, -80)), 0.20, loc=(-400, -80))
+
+    comb_uv = nodes.new("ShaderNodeCombineXYZ")
+    comb_uv.location = (-200, -260)
+    links.new(u_norm, comb_uv.inputs["X"])
+    links.new(v_norm, comb_uv.inputs["Y"])
+
+    # 1. Subtle dark-cyan LCD bezel border & grid hairlines
+    grid_br = nodes.new("ShaderNodeTexBrick")
+    grid_br.location = (20, -480)
+    grid_br.offset = 0.0
+    grid_br.inputs["Scale"].default_value = 1.0
+    grid_br.inputs["Brick Width"].default_value = 0.20
+    grid_br.inputs["Row Height"].default_value = 0.16
+    grid_br.inputs["Mortar Size"].default_value = 0.010
+    grid_br.inputs["Mortar Smooth"].default_value = 0.02
+    grid_br.inputs["Color1"].default_value = (0.0, 0.0, 0.0, 1.0)
+    grid_br.inputs["Color2"].default_value = (0.0, 0.0, 0.0, 1.0)
+    grid_br.inputs["Mortar"].default_value = (1.0, 1.0, 1.0, 1.0)
+    links.new(comb_uv.outputs["Vector"], grid_br.inputs["Vector"])
+
+    # 2. Top red ALS-ARS speed-limit bar (v in [0.78..0.90], u in [0.10..0.90] with segmented ticks)
+    red_y = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_norm, 0.78, loc=(-160, 420)), _math_op(nodes, links, "LESS_THAN", v_norm, 0.90, loc=(-160, 320)), loc=(40, 380))
+    red_x = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", u_norm, 0.10, loc=(-160, 220)), _math_op(nodes, links, "LESS_THAN", u_norm, 0.90, loc=(-160, 120)), loc=(40, 180))
+    tick_x = _math_op(nodes, links, "LESS_THAN", _math_op(nodes, links, "FLOORED_MODULO", u_norm, 0.10, loc=(-160, 20)), 0.072, loc=(40, 20))
+    red_bar = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", red_y, red_x, loc=(220, 340)), tick_x, loc=(380, 320))
+
+    # 3. Central glowing emerald-green speed-bar ticks (left column u in [0.10..0.34], v in [0.28..0.72])
+    em_x = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", u_norm, 0.10, loc=(-160, -80)), _math_op(nodes, links, "LESS_THAN", u_norm, 0.34, loc=(-160, -180)), loc=(40, -120))
+    em_y = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_norm, 0.28, loc=(-160, -280)), _math_op(nodes, links, "LESS_THAN", v_norm, 0.72, loc=(-160, -380)), loc=(40, -320))
+    tick_y = _math_op(nodes, links, "LESS_THAN", _math_op(nodes, links, "FLOORED_MODULO", v_norm, 0.062, loc=(40, -220)), 0.038, loc=(220, -220))
+    emerald_bars = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", em_x, em_y, loc=(220, -100)), tick_y, loc=(380, -80))
+
+    # 4. Right-center cyan digital telemetry/speed segment readout (u in [0.42..0.90], v in [0.32..0.72])
+    seg_br = nodes.new("ShaderNodeTexBrick")
+    seg_br.location = (20, -720)
+    seg_br.offset = 0.0
+    seg_br.inputs["Scale"].default_value = 1.0
+    seg_br.inputs["Brick Width"].default_value = 0.14
+    seg_br.inputs["Row Height"].default_value = 0.085
+    seg_br.inputs["Mortar Size"].default_value = 0.022
+    seg_br.inputs["Mortar Smooth"].default_value = 0.02
+    seg_br.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
+    seg_br.inputs["Color2"].default_value = (0.35, 0.35, 0.35, 1.0)
+    seg_br.inputs["Mortar"].default_value = (0.0, 0.0, 0.0, 1.0)
+    links.new(comb_uv.outputs["Vector"], seg_br.inputs["Vector"])
+
+    cy_x = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", u_norm, 0.42, loc=(220, -480)), _math_op(nodes, links, "LESS_THAN", u_norm, 0.90, loc=(220, -580)), loc=(380, -500))
+    cy_y = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_norm, 0.32, loc=(220, -680)), _math_op(nodes, links, "LESS_THAN", v_norm, 0.72, loc=(220, -780)), loc=(380, -660))
+    seg_cell = _math_op(nodes, links, "SUBTRACT", 1.0, seg_br.outputs["Fac"], loc=(220, -360))
+    cyan_readout = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", cy_x, cy_y, loc=(520, -560)), seg_cell, loc=(660, -520))
+
+    # 5. Bottom amber/cyan status indicator strip (v in [0.09..0.20], u in [0.10..0.90])
+    bot_y = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_norm, 0.09, loc=(220, 40)), _math_op(nodes, links, "LESS_THAN", v_norm, 0.20, loc=(220, -40)), loc=(380, 40))
+    bot_strip = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", bot_y, red_x, loc=(520, 100)), tick_x, loc=(660, 100))
+
+    # Compose emission color across dark #09141C LCD glass
+    em_c0 = _mix_rgba(nodes, links, grid_br.outputs["Fac"], (0.004, 0.012, 0.020, 1.0), (0.025, 0.085, 0.115, 1.0), loc=(580, 320))
+    em_c1 = _mix_rgba(nodes, links, bot_strip, em_c0, (0.95, 0.62, 0.06, 1.0), loc=(760, 260))
+    em_c2 = _mix_rgba(nodes, links, cyan_readout, em_c1, (0.05, 0.80, 0.98, 1.0), loc=(880, 180))
+    em_c3 = _mix_rgba(nodes, links, emerald_bars, em_c2, (0.04, 0.96, 0.42, 1.0), loc=(960, 100))
+    em_col = _mix_rgba(nodes, links, red_bar, em_c3, (1.0, 0.07, 0.05, 1.0), loc=(1020, 20))
+
+    lit_mask = _math_op(
+        nodes, links, "MAXIMUM",
+        _math_op(nodes, links, "MAXIMUM", red_bar, emerald_bars, loc=(660, -140)),
+        _math_op(nodes, links, "MAXIMUM", cyan_readout, bot_strip, loc=(660, -280)),
+        use_clamp=True, loc=(840, -180),
+    )
+
+    bsdf.inputs["Base Color"].default_value = (0.003, 0.008, 0.013, 1.0)    # Deep #09141C dark LCD glass
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.10
+
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.90
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.02
+
+    ec = get_principled_socket(bsdf, "Emission Color")
+    if ec:
+        links.new(em_col, ec)
+    es = get_principled_socket(bsdf, "Emission Strength")
+    if es:
+        # 2.8 on lit HUD elements, 0.25 faint dark-cyan grid backlight on dark LCD glass
+        links.new(_mix_float(nodes, links, lit_mask, 0.25, 2.80, loc=(980, -200)), es)
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
 def create_all_materials() -> dict:
     """Creates and returns the complete dictionary of Lakhta Center materials."""
     materials = {
@@ -19564,6 +20122,12 @@ def create_all_materials() -> dict:
         "office_acoustic_felt": create_office_acoustic_felt_material(),
         "office_gazprom_coffer_blue": create_office_gazprom_coffer_blue_material(),
         "office_baffle_led_3500k": create_office_baffle_led_3500k_material(),
+        "park_gravel_otsev": create_park_gravel_otsev_material(),
+        "yuntolovo_forest_canopy": create_yuntolovo_forest_canopy_material(),
+        "car_alloy_wheel": create_car_alloy_wheel_material(),
+        "car_rubber_tire": create_car_rubber_tire_material(),
+        "car_taillight_red": create_car_taillight_red_material(),
+        "neva_cab_speedo": create_neva_cab_speedo_material(),
     }
     return materials
 

@@ -209,6 +209,13 @@ def main():
         ("blockd3_04_office_f20_openplan_f1120.png", 1120, False, (18.0, -3.5, 85.75), (11.5, 16.5, 85.45), 18.0),
         ("blockd3_05_office_f42_gazprom_lounge_f1120.png", 1120, False, (19.0, 2.5, 178.15), (8.0, 15.5, 177.95), 18.0),
         ("blockd3_06_tower_facade_lit_offices_dusk_f1380.png", 1380, False, (92.0, 62.0, 118.0), (8.0, 8.0, 138.0), 28.0),
+        ("s41_01_tinkoff_sculpted_cars_f1120.png", 1120, False, (548.0, 154.0, 5.5), (572.0, 198.0, 11.0), 20.0),
+        ("s41_02_hero_vehicles_closeup_f1120.png", 1120, False, (138.8, 14.5, 1.62), (123.8, 4.2, 1.20), 28.0),
+        ("s41_03_yuntolovo_forest_spire_f1120.png", 1120, False, (-92.0, -80.0, 415.0), (0.0, 0.0, 428.0), 34.0),
+        ("s41_04_martynova_gravel_otsev_f1120.png", 1120, False, (2870.0, -1287.5, 2.5), (2955.0, -1272.0, 2.2), 24.0),
+        ("s41_05_krestovsky_seawall_fixed_f1120.png", 1120, False, (1795.0, -1430.0, 3.3), (1822.0, -1245.0, 5.5), 26.0),
+        ("s41_06_vysotnaya_birches_signs_f1120.png", 1120, False, (45.0, 149.5, 1.85), (162.5, 160.5, 9.0), 24.0),
+        ("s41_07_neva_cab_speedo_f1120.png", 1120, False, (1578.11, -735.78, -25.87), (1573.95, -727.66, -26.73), 17.0),
     ]
 
     only_arg = None

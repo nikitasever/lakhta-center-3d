@@ -4151,6 +4151,7 @@ def _add_neva_driver_cab_interior(bm, ny_dir: float, y_nb: float, y_nt: float, y
     m_wall_c = mat_idx["wall_cream"]
     m_floor_d = mat_idx["floor_door"]
     m_mfd = mat_idx["cab_mfd"]
+    m_speedo = mat_idx.get("cab_speedo", m_mfd)
     m_dest = mat_idx["dest_led"]
     m_orange = mat_idx["door_orange"]
     m_tail = mat_idx["taillight"]
@@ -4214,9 +4215,14 @@ def _add_neva_driver_cab_interior(bm, ny_dir: float, y_nb: float, y_nt: float, y
     y_scr = y_binn - ny_dir * 0.135
     # A) Left angled wing: Diagnostic Consist/Door MFD #1 (`m_cab_mfd`)
     _add_box_prim(bm, (-xr * 0.73, y_scr - ny_dir * 0.09, 1.82), (0.36, 0.025, 0.25), yaw=ny_dir * math.radians(22.0), mat_index=m_mfd)
-    # B) Center-left recessed bay w/ crisp white timetable schedule sheet (`bp_04c2`)
+    # B) Center-left recessed bay w/ crisp backlit ALS-ARS digital speedometer/signal display (`neva_cab_speedo`, Sprint 41)
+    # 0.16m x 0.196m screen matched to Mat_Neva_Cab_Speedo's 0.16m x 0.20m cadence & framed by a slim dark anodized bezel!
     _add_box_prim(bm, (-xr * 0.27, y_scr, 1.82), (0.34, 0.02, 0.24), yaw=0.0, mat_index=m_black)
-    _add_box_prim(bm, (-xr * 0.27, y_scr - ny_dir * 0.012, 1.82), (0.14, 0.01, 0.17), yaw=0.0, mat_index=m_white)
+    _add_box_prim(bm, (-xr * 0.27, y_scr - ny_dir * 0.013, 1.82), (0.16, 0.008, 0.196), yaw=0.0, mat_index=m_speedo)
+    _add_box_prim(bm, (-xr * 0.27, y_scr - ny_dir * 0.016, 1.923), (0.180, 0.012, 0.010), yaw=0.0, mat_index=m_graph)
+    _add_box_prim(bm, (-xr * 0.27, y_scr - ny_dir * 0.016, 1.717), (0.180, 0.012, 0.010), yaw=0.0, mat_index=m_graph)
+    _add_box_prim(bm, (-xr * 0.27 - xr * 0.085, y_scr - ny_dir * 0.016, 1.82), (0.010, 0.012, 0.216), yaw=0.0, mat_index=m_graph)
+    _add_box_prim(bm, (-xr * 0.27 + xr * 0.085, y_scr - ny_dir * 0.016, 1.82), (0.010, 0.012, 0.216), yaw=0.0, mat_index=m_graph)
     # C) Vertical 2×6 Glowing Jewel LED Indicator Column (`80/70/60/40/0/НЧ` + `ДВЕРИ/АВТОСТОП`, `bp_04c`!)
     _add_box_prim(bm, (-xr * 0.02, y_scr, 1.82), (0.12, 0.025, 0.28), yaw=0.0, mat_index=m_graph)
     jewel_colors = (m_dest, m_dest, m_dest, m_orange, m_tail, m_tail)
@@ -4957,6 +4963,7 @@ def _build_metro_line3_undersea_tunnel_and_stations(parent_col, mats, z_sampler=
     mat_door_orange = _resolve_mat(mats, ["metro_salon_door_orange_edge"], "Fallback_Metro_Salon_Door_Orange_Edge", (0.76, 0.16, 0.008, 1.0), roughness=0.62)
     mat_info_disp = _resolve_mat(mats, ["metro_salon_info_display"], "Fallback_Metro_Salon_Info_Display", (0.012, 0.015, 0.02, 1.0), roughness=0.07, coat=0.88)
     mat_cab_mfd = _resolve_mat(mats, ["metro_cab_console_mfd"], "Fallback_Metro_Cab_Console_MFD", (0.02, 0.08, 0.14, 1.0), roughness=0.06, coat=0.90, emission_color=(0.12, 0.68, 0.82, 1.0), emission_strength=2.6)
+    mat_cab_speedo = _resolve_mat(mats, ["neva_cab_speedo", "metro_cab_console_mfd"], "Fallback_Neva_Cab_Speedo", (0.015, 0.055, 0.09, 1.0), roughness=0.10, coat=0.90, emission_color=(0.10, 0.72, 0.52, 1.0), emission_strength=2.6)
     mat_brass_trim = _resolve_mat(mats, ["metro_salon_brass_trim", "brushed_stainless"], "Fallback_Metro_Salon_Brass_Trim", (0.64, 0.56, 0.42, 1.0), metallic=0.88, roughness=0.24)
 
     # Shared architectural materials
@@ -5129,7 +5136,7 @@ def _build_metro_line3_undersea_tunnel_and_stations(parent_col, mats, z_sampler=
         mat_train_black, mat_logo_blue, mat_chrome, mat_mull,
         mat_floor_grey, mat_floor_door, mat_wall_cream, mat_ceil_metal, mat_wind_bronze,
         mat_diff_led, mat_door_orange, mat_info_disp, mat_cab_mfd, mat_brass_trim,
-        mat_line_map, mat_fire_cab,
+        mat_line_map, mat_fire_cab, mat_cab_speedo,
     ]
     train_idx = {
         "green": 0, "white": 1, "graphite": 2, "steel": 3, "glass": 4,
@@ -5137,7 +5144,7 @@ def _build_metro_line3_undersea_tunnel_and_stations(parent_col, mats, z_sampler=
         "black_band": 10, "logo_blue": 11, "chrome": 12, "mullion": 13,
         "floor_grey": 14, "floor_door": 15, "wall_cream": 16, "ceil_metal": 17, "windscreen": 18,
         "diffuser_led": 19, "door_orange": 20, "info_disp": 21, "cab_mfd": 22, "brass_trim": 23,
-        "line_map": 24, "fire_red": 25,
+        "line_map": 24, "fire_red": 25, "cab_speedo": 26,
     }
     train_mesh_nb = _build_neva_6car_train_mesh("Mesh_SPB_Metro_Line3_Neva_6Car_NB", train_mats, train_idx, font_obj=font_obj, dest_label="БЕГОВАЯ")
     train_mesh_sb = _build_neva_6car_train_mesh("Mesh_SPB_Metro_Line3_Neva_6Car_SB", train_mats, train_idx, font_obj=font_obj, dest_label="ЗЕНИТ")
