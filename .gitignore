@@ -1,0 +1,50 @@
+# Compiled Blender scenes & backups (published via GitHub Releases, >100 MB Git limit)
+*.blend1
+*.blend2
+lakhta_center_construction.blend
+
+# Keep packed pedestrian template .blend assets required to rebuild the scene!
+!assets_3d/
+!assets_3d/pedestrians/*.blend
+
+# Scratch, logs, caches & raw media
+_tmp/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+
+# Huge rendered frame sequences, local audits, videos, 3DGS & reference dumps
+frames/
+frames_check/
+frames_full/
+renders_arch_entrance/
+renders_100pct_comparison/
+renders_eng_audit/
+renders_env_audit/
+renders_phase2_audit/
+renders_sprint6_landmarks/
+renders_sprint8_2km/
+renders_sprint9_activity/
+render_*.png
+test_*.png
+*.mp4
+*.mov
+*.mkv
+*.avi
+lakhta_center_blender_edition.html
+lakhta_center_standalone.html
+web_viewer/
+3dgs_данные/
+документация и чертежи/
+ref_lighting/
+ref_video/
+ref_video_fast/
+standalone_builder/screenshots/
+standalone_builder/bundle.min.js
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
