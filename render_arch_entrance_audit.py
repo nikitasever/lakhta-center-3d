@@ -216,6 +216,18 @@ def main():
         ("s41_05_krestovsky_seawall_fixed_f1120.png", 1120, False, (1795.0, -1430.0, 3.3), (1822.0, -1245.0, 5.5), 26.0),
         ("s41_06_vysotnaya_birches_signs_f1120.png", 1120, False, (45.0, 149.5, 1.85), (162.5, 160.5, 9.0), 24.0),
         ("s41_07_neva_cab_speedo_f1120.png", 1120, False, (1578.11, -735.78, -25.87), (1573.95, -727.66, -26.73), 17.0),
+        # Sprint 42 Director's Cut: REAL main animation camera (`Camera_Lakhta_Cinematic`) across all 11 new beats!
+        ("s42_01_b5_passage_papapower_f513.png", 513, True, None, None, None),
+        ("s42_02_b6_mfb_atrium_f600.png", 600, True, None, None, None),
+        ("s42_03_b7_office_f42_f688.png", 688, True, None, None, None),
+        ("s42_04_b8_metro_zenit_neva_f773.png", 773, True, None, None, None),
+        ("s42_05_b9_obs83_panorama_f860.png", 860, True, None, None, None),
+        ("s42_06_b10_spire_yuntolovo_f948.png", 948, True, None, None, None),
+        ("s42_07_b11_gazprom_arena_roof_f1038.png", 1038, True, None, None, None),
+        ("s42_08_b12_waterfront_plaza_f1130.png", 1130, True, None, None, None),
+        ("s42_09_b13_coastal_corridor_f1218.png", 1218, True, None, None, None),
+        ("s42_10_b14_golden_flags_f1303.png", 1303, True, None, None, None),
+        ("s42_11_b15_night_finale_f1410.png", 1410, True, None, None, None),
     ]
 
     only_arg = None

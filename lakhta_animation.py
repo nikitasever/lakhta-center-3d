@@ -1,16 +1,26 @@
 """
-Lakhta Center - 60s Multi-Act Showcase Animation & Camera Choreography
-======================================================================
+Lakhta Center - 60s Multi-Act Showcase Animation & Camera Choreography (Director's Cut)
+=======================================================================================
 Blender 5.3+ Animation Controller:
 - 1,440 frames @ 24 fps (60.0 seconds), 1920x1080 Full HD, Cycles HIP GPU.
-- Multi-Act Historical Construction + Full Interior Walkthrough + Waterfront Finale:
-    Act I   (Frames   1-90):  2012-2015 Foundation Pit, 264 Piles, Box KF & Core Base
-    Act II  (Frames  91-210): 2015-2016 Core B80 Rise (0->189m), 15 Columns, ACS & 4 Cranes
-    Act III (Frames 211-350): 2016-2017 Glazing, Outriggers, Open Portal 9 Sky-Lobby L31-32 Cutaway
-    Act IV  (Frames 351-470): 2017-2018 Crown L87-90, 118m Spire & Crane Dismantling
-    Acts V-VIII (471-1085):   Stage 5 Interior Tour (Entrance #13, 3F-4F, MFB Atrium, Planetarium,
-                              Transformer Hall, -1 Tunnel, L49 Outrigger, L75 Restaurant, L83 Obs, L89 Mast)
-    Act IX  (Frames 1086-1440): Exterior Plaza, Amphitheater, Reka Fountain, East Cape, KZ-2, Marina, Night Finale
+- Multi-Act Historical Construction + Flagship Interiors & Landmarks Tour + 2 km Waterfront Finale:
+    Act I   (Frames    1-90):  2012-2015 Foundation Pit, 264 Piles, Box KF & Core Base
+    Act II  (Frames   91-210): 2015-2016 Core B80 Rise (0->189m), 15 Columns, ACS & 4 Cranes
+    Act III (Frames  211-350): 2016-2017 Glazing, Outriggers, Open Portal 9 Sky-Lobby L31-32 Cutaway
+    Act IV  (Frames  351-470): 2017-2018 Crown L87-90, 118m Spire & Crane Dismantling
+    Acts V-XI (471-1085):      Stage 5 Flagship Interiors & Landmarks Tour (with 3D Russian HUD):
+                               - Beat  5 (471-555): Entrance 13 Passage & PA PA POWER COFFEE Pod
+                               - Beat  6 (556-645): 1-to-1 MFB Atrium, Ficus Gardens & Ø19m Planetarium
+                               - Beat  7 (646-730): Tower F42 Executive Lounge & Boardroom (+178m)
+                               - Beat  8 (731-815): Metro Line 3 Station "Zenit" PSD & NeVa Train (-15.6m)
+                               - Beat  9 (816-905): Observation Deck L83-86 (+346m) & 2km Living City Panorama
+                               - Beat 10 (906-990): Macro 87-90F Spire (+415..462m) & Yuntolovo/Olgino Forests
+                               - Beat 11 (991-1085): 68,000-Seat Gazprom Arena Bowl & Closing Retractable Roof
+    Acts XII-XV (1086-1440):   Full-Bleed 16:9 Exterior 2km Cluster & Night Finale (HUD hidden):
+                               - Beat 12 (1086-1175): Lakhta SW Waterfront Pavilion, Wave Wall, Gardens & Plaza
+                               - Beat 13 (1176-1260): Park 300, Piterland, Tri Vetra, Yachtenny Bridge, ZSD & Arena
+                               - Beat 14 (1261-1345): Golden Hour 179.5m 3-Flag Ensemble & Lakhta Tower Echelon
+                               - Beat 15 (1346-1440): Blue Hour -> Sapphire-Ice Night Harbor Orbit Finale
 - Camera-parented 3D Russian HUD (`HUD_Root` @ z=-0.22m) dynamically scaled to focal length.
 """
 
@@ -19,10 +29,10 @@ import math
 import os
 from mathutils import Vector, Euler
 
-# Total frames, FPS, and silky-smooth 7-cut multi-act structure (60.0s @ 24fps)
+# Total frames, FPS, and silky-smooth 11-cut Director's Cut structure (60.0s @ 24fps)
 TOTAL_FRAMES = 1440
 FPS = 24
-CUT_FRAMES = [471, 616, 746, 861, 971, 1086, 1306]
+CUT_FRAMES = [471, 556, 646, 731, 816, 906, 991, 1086, 1176, 1261, 1346]
 INTERIOR_TOUR_RANGE = (471, 1085)
 
 # Historical & Showcase Stage Boundaries
@@ -126,6 +136,23 @@ def animate_obj_visibility(obj, visible_ranges):
 
 def _get_showcase_keyframes():
     """Returns exact collision-verified (cam_keyframes, target_keyframes, lens_keyframes) for 1440 frames."""
+    # Exact column-free L83 Observation Deck Bay k=4 East-SE panoramic gallery coordinates
+    try:
+        import lakhta_geometry as lg
+        z_l83 = 82 * lg.FLOOR_HEIGHT  # 344.40m
+        th_l83 = lg.get_twist_angle(z_l83 + 0.5)
+    except Exception:
+        z_l83 = 344.40
+        th_l83 = math.radians(82.0 * (90.0 / 87.0))
+
+    ang_b4 = th_l83 + 4 * (2.0 * math.pi / 5.0)
+    a5_s = ang_b4 - math.radians(24.0)
+    a5_m = ang_b4 - math.radians(20.0)
+    a5_e = ang_b4 - math.radians(16.0)
+    l83_s = (12.20 * math.cos(a5_s), 12.20 * math.sin(a5_s), z_l83 + 1.75)
+    l83_m = (12.20 * math.cos(a5_m), 12.20 * math.sin(a5_m), z_l83 + 1.75)
+    l83_e = (12.20 * math.cos(a5_e), 12.20 * math.sin(a5_e), z_l83 + 1.75)
+
     cam_keyframes = [
         # Acts I-IV: Continuous Historical Construction (f=1..470, max mid speed <= 3.8 m/f, max ang <= 1.6 deg/f)
         (1, (135.0, -95.0, 36.0)),
@@ -143,51 +170,61 @@ def _get_showcase_keyframes():
         (435, (-212.0, -165.0, 438.0)),
         (470, (-255.0, -205.0, 412.0)),
 
-        # Interior 1/5 (CUT 471..615): Low Kalzip Arch -> Around Wedges -> Covered Passage (Y=+12.4) -> Stylobate Both Portals (#3) -> 13 Vkhod (+12 deg, #1)
-        (471, (128.0, -34.0, 2.80)),
-        (498, (119.5, 7.5, 2.45)),
-        (516, (102.0, 12.4, 2.25)),
-        (542, (70.0, 12.4, 3.15)),
-        (556, (55.5, 11.5, 2.35)),
-        (577, (48.5, -1.0, 2.25)),
-        (596, (41.0, 0.5, 2.30)),
-        (615, (36.5, 9.0, 2.35)),
+        # Beat 5 (CUT 471..555): Entrance 13 Passage, PA PA POWER COFFEE Pod & Faceted Bronze 2F Soffit
+        (471, (84.60, -3.90, 2.08)),
+        (513, (82.40, -3.35, 2.05)),
+        (555, (79.60, -2.55, 2.05)),
 
-        # Interior 2/5 (CUT 616..745): Central MFB Atrium Canyon & Ø19m Planetarium
-        (616, (-115.47, 3.55, 4.2)),
-        (680, (-104.99, 12.82, 5.5)),
-        (745, (-91.50, 22.80, 7.0)),
+        # Beat 6 (CUT 556..645): 1-to-1 MFB Atrium — Corian Wave Islands, Ficus Trees & Ø19m Planetarium
+        (556, (-113.00, 5.40, 2.50)),
+        (600, (-109.50, 7.60, 2.85)),
+        (645, (-104.50, 10.60, 3.60)),
 
-        # Interior 3/5 (CUT 746..860): 7-Story Transformer Hall (494 seats, Spiralift)
-        (746, (-174.5, -33.2, 11.5)),
-        (803, (-170.5, -33.1, 12.0)),
-        (860, (-166.5, -33.0, 12.6)),
+        # Beat 7 (CUT 646..730): Tower F42 Furnished Office Suite — Gazprom-Blue Executive Lounge (+178m)
+        (646, (19.60, 0.80, 178.15)),
+        (688, (19.00, 2.50, 178.15)),
+        (730, (18.00, 4.40, 178.15)),
 
-        # Interior 4/5 (CUT 861..970): Underground Logistics Tunnel -1
-        (861, (-83.17, 26.65, -6.50)),
-        (915, (-88.96, 21.12, -6.30)),
-        (970, (-94.38, 15.93, -6.15)),
+        # Beat 8 (CUT 731..815): Metro Line 3 Station "Zenit" — Glass PSDs, Trophies & Arriving/Docked NeVa Train
+        (731, (1879.45, -1650.50, -15.55)),
+        (773, (1879.45, -1655.50, -15.55)),
+        (815, (1879.45, -1660.50, -15.55)),
 
-        # Interior 5/5 (CUT 971..1085): Observation Deck L83-86 (+346m)
-        (971, (5.80, -9.60, 346.05)),
-        (1030, (7.10, -8.70, 346.10)),
-        (1085, (8.40, -7.80, 346.15)),
+        # Beat 9 (CUT 816..905): Observation Deck L83-86 (+346m) — Silver Gallery & 2km East-SE Living City Panorama
+        (816, l83_s),
+        (860, l83_m),
+        (905, l83_e),
 
-        # Exterior 1/2 (CUT 1086..1305): Continuous Peninsula Glide -> Arch -> Plaza -> Amphitheater -> KZ-2 & Marina
-        (1086, (158.0, -14.0, 15.0)),
-        (1125, (122.0, -72.0, 16.5)),
-        (1165, (58.0, -102.0, 18.5)),
-        (1205, (-14.0, -142.0, 24.0)),
-        (1245, (-115.0, -205.0, 68.0)),
-        (1275, (-205.0, -325.0, 180.0)),
-        (1305, (-235.0, -455.0, 275.0)),
+        # Beat 10 (CUT 906..990): Macro 87-90F Spire (+415..462m) & Yuntolovo/Olgino Baltic Taiga Horizon
+        (906, (-104.0, -70.0, 406.0)),
+        (948, (-92.0, -80.0, 415.0)),
+        (990, (-78.0, -90.0, 426.0)),
 
-        # Exterior 2/2 (CUT 1306..1440): Golden Hour Unobstructed 3-Flag + Tower Echelon -> Night Harbor Orbit
-        (1306, (620.0, -875.0, 148.0)),
-        (1345, (490.0, -765.0, 166.0)),
-        (1380, (210.0, -680.0, 195.0)),
-        (1412, (-120.0, -620.0, 200.0)),
-        (1440, (-390.0, -490.0, 190.0)),
+        # Beat 11 (CUT 991..1085): 68,000-Seat Gazprom Arena Bowl & Active Retractable Roof Closing Overhead
+        # Positioned cleanly +1.5m inside/above tier balustrade so HUD_Root (-0.22m) has zero foreground occlusion
+        (991, (2313.5, -1606.0, 31.2)),
+        (1038, (2316.0, -1608.5, 30.6)),
+        (1085, (2319.5, -1611.5, 30.0)),
+
+        # Beat 12 (CUT 1086..1175, Daylight, HUD OFF): Lakhta SW Waterfront Pavilion, Wave Wall, Gardens & Arch Plaza
+        (1086, (-142.0, -138.0, 14.5)),
+        (1130, (-12.0, -145.0, 22.0)),
+        (1175, (142.0, -132.0, 32.0)),
+
+        # Beat 13 (CUT 1176..1260, Afternoon, HUD OFF): Park 300, Piterland, Tri Vetra, Yachtenny Bridge, ZSD & Arena
+        (1176, (1330.0, -735.0, 48.0)),
+        (1218, (1665.0, -905.0, 56.0)),
+        (1260, (1985.0, -1125.0, 64.0)),
+
+        # Beat 14 (CUT 1261..1345, Golden Hour, HUD OFF): Unobstructed 3x 179.5m Flag Ensemble + Lakhta Tower Echelon
+        (1261, (1080.0, -1080.0, 148.0)),
+        (1303, (890.0, -985.0, 162.0)),
+        (1345, (690.0, -895.0, 176.0)),
+
+        # Beat 15 (CUT 1346..1440, Blue Hour -> Night Finale, HUD OFF): Full 462.5m Tower + Spire Headroom Orbit
+        (1346, (285.0, -720.0, 196.0)),
+        (1393, (-45.0, -685.0, 212.0)),
+        (1440, (-395.0, -565.0, 206.0)),
     ]
 
     target_keyframes = [
@@ -206,71 +243,87 @@ def _get_showcase_keyframes():
         (435, (0.0, 0.0, 418.0)),
         (470, (0.0, 0.0, 395.0)),
 
-        # Interior 1/5 (Low Kalzip Arch -> Covered Passage Y=+12.4 -> Both Tower Portals #3 -> Main 13 Vkhod Right +12 deg #1)
-        (471, (82.0, 4.0, 4.00)),
-        (498, (76.0, 13.5, 3.20)),
-        (516, (55.0, 12.4, 2.80)),
-        (542, (26.0, 2.0, 4.00)),
-        (556, (26.5, 2.5, 3.80)),
-        (577, (27.5, 2.0, 4.00)),
-        (596, (27.5, -1.5, 2.60)),
-        (615, (27.50, 4.20, 1.85)),
+        # Beat 5 (Entrance 13 Passage & PA PA POWER COFFEE Pod)
+        (471, (74.80, 0.25, 2.15)),
+        (513, (74.20, 0.65, 2.15)),
+        (555, (73.00, 1.25, 2.20)),
 
-        # Interior 2/5 (MFB Atrium & Planetarium Ø19m — smooth forward canyon sweep)
-        (616, (-96.00, 13.00, 14.0)),
-        (680, (-88.50, 17.50, 16.0)),
-        (745, (-80.00, 23.50, 15.0)),
+        # Beat 6 (1-to-1 MFB Atrium & Planetarium Ø19m)
+        (556, (-91.50, 16.00, 10.80)),
+        (600, (-91.00, 16.40, 12.20)),
+        (645, (-89.50, 17.50, 14.50)),
 
-        # Interior 3/5 (Transformer Hall)
-        (746, (-153.5, -21.8, 12.0)),
-        (803, (-153.0, -22.1, 12.3)),
-        (860, (-152.5, -22.5, 12.6)),
+        # Beat 7 (Tower F42 Executive Lounge & Boardroom)
+        (646, (8.80, 15.00, 177.95)),
+        (688, (8.00, 15.50, 177.95)),
+        (730, (7.00, 16.20, 177.95)),
 
-        # Interior 4/5 (Underground Tunnel -1)
-        (861, (-101.70, 16.66, -5.4)),
-        (915, (-106.68, 11.72, -5.45)),
-        (970, (-110.50, 11.90, -5.5)),
+        # Beat 8 (Metro Station Zenit Platform PSD & NeVa Train)
+        (731, (1881.25, -1696.89, -15.30)),
+        (773, (1881.25, -1696.89, -15.30)),
+        (815, (1881.25, -1696.89, -15.30)),
 
-        # Interior 5/5 (Observation Deck L83-86)
-        (971, (10.80, -6.50, 345.30)),
-        (1030, (11.40, -4.50, 345.40)),
-        (1085, (12.00, -2.50, 345.50)),
+        # Beat 9 (Observation Deck L83-86 Panorama over Park 300, Piterland & Gazprom Arena)
+        (816, (1750.0, -920.0, 20.0)),
+        (860, (1800.0, -950.0, 22.0)),
+        (905, (1850.0, -980.0, 24.0)),
 
-        # Exterior 1/2 (Continuous Peninsula Glide -> Arch & Integrated Tower Lobby -> KZ-2 & Marina)
-        (1086, (29.0, -8.0, 6.0)),
-        (1125, (15.0, -75.0, 6.0)),
-        (1165, (-18.0, -90.0, 4.0)),
-        (1205, (-85.0, -80.0, 10.0)),
-        (1245, (-210.0, -45.0, 22.0)),
-        (1275, (-325.0, -20.0, 26.0)),
-        (1305, (-360.0, -15.0, 28.0)),
+        # Beat 10 (Macro 87-90F Spire & Yuntolovo Forest Horizon)
+        (906, (0.0, 0.0, 424.0)),
+        (948, (0.0, 0.0, 428.0)),
+        (990, (0.0, 0.0, 434.0)),
 
-        # Exterior 2/2 (Unobstructed 3-Flag + Lakhta Tower Echelon -> Lakhta Night Skyline)
-        (1306, (625.0, -240.0, 136.0)),
-        (1345, (370.0, -255.0, 158.0)),
-        (1380, (0.0, 0.0, 185.0)),
-        (1440, (0.0, 0.0, 195.0)),
+        # Beat 11 (Gazprom Arena Bowl & Closing Retractable Roof)
+        (991, (2391.91, -1541.25, 29.0)),
+        (1038, (2391.91, -1541.25, 31.0)),
+        (1085, (2391.91, -1541.25, 33.5)),
+
+        # Beat 12 (Lakhta Waterfront Pavilion, Gardens, Amphitheater & Arch Plaza)
+        (1086, (-192.0, -76.0, 4.5)),
+        (1130, (-18.0, -58.0, 20.0)),
+        (1175, (60.0, -8.0, 34.0)),
+
+        # Beat 13 (Park 300, Piterland, Tri Vetra, Yachtenny Bridge, ZSD & Gazprom Arena)
+        (1176, (1685.0, -675.0, 20.0)),
+        (1218, (2025.0, -965.0, 26.0)),
+        (1260, (2371.5, -1565.4, 42.0)),
+
+        # Beat 14 (Golden Hour 3-Flag Ensemble & Lakhta Tower Echelon — all 3 flags + 462.5m spire framed together)
+        (1261, (560.0, -355.0, 138.0)),
+        (1303, (465.0, -310.0, 154.0)),
+        (1345, (340.0, -245.0, 172.0)),
+
+        # Beat 15 (Blue Hour -> Night Harbor Orbit around full 462.5m Lakhta Tower + generous spire headroom)
+        (1346, (20.0, -12.0, 212.0)),
+        (1393, (0.0, 0.0, 224.0)),
+        (1440, (0.0, 0.0, 232.0)),
     ]
 
     lens_keyframes = [
         (1, 28.0),
         (470, 28.0),
-        (471, 18.0),
-        (615, 18.0),
-        (616, 20.0),
-        (745, 20.0),
-        (746, 15.0),
-        (860, 15.0),
-        (861, 18.0),
-        (970, 18.0),
-        (971, 21.0),
-        (1085, 21.0),
-        (1086, 24.0),
-        (1305, 25.0),
-        (1306, 19.5),
-        (1345, 21.0),
-        (1380, 24.0),
-        (1440, 25.0),
+        (471, 20.5),
+        (555, 20.5),
+        (556, 15.0),
+        (645, 15.0),
+        (646, 18.0),
+        (730, 18.0),
+        (731, 22.0),
+        (815, 22.0),
+        (816, 18.0),
+        (905, 18.0),
+        (906, 32.0),
+        (990, 34.0),
+        (991, 18.0),
+        (1085, 18.0),
+        (1086, 22.0),
+        (1175, 23.0),
+        (1176, 22.0),
+        (1260, 24.0),
+        (1261, 18.5),
+        (1345, 19.5),
+        (1346, 20.5),
+        (1440, 21.0),
     ]
 
     return cam_keyframes, target_keyframes, lens_keyframes
@@ -433,10 +486,20 @@ def setup_3d_hud(scene, cam_obj):
         hud_root = bpy.data.objects.new("HUD_Root", None)
         hud_root.parent = cam_obj
         hud_collection.objects.link(hud_root)
+    if hud_root.animation_data:
+        hud_root.animation_data_clear()
 
     for frame, lens_val in lens_keyframes:
-        s = (0.22 / 1.20) * (28.0 / max(8.0, float(lens_val)))
-        hud_root.location = (-0.56 * s, -0.30 * s, -0.22)
+        # Scale HUD depth with world-origin distance on far beats (Zenit 2.5km, Arena 2.8km)
+        # so 3D Cyrillic glyph strokes stay >> float32 ULP while preserving identical screen size.
+        if 991 <= frame <= 1085:
+            z_hud = 0.72
+        elif 731 <= frame <= 815:
+            z_hud = 0.48
+        else:
+            z_hud = 0.22
+        s = (z_hud / 1.20) * (28.0 / max(8.0, float(lens_val)))
+        hud_root.location = (-0.56 * s, -0.30 * s, -z_hud)
         hud_root.scale = (s, s, s)
         hud_root.keyframe_insert("location", frame=frame)
         hud_root.keyframe_insert("scale", frame=frame)
@@ -461,7 +524,7 @@ def setup_3d_hud(scene, cam_obj):
         mesh.update()
         card_obj = bpy.data.objects.new("HUD_Backing_Card", mesh)
         card_obj.parent = hud_root
-        card_obj.location = (0.0, 0.0, -0.005)
+        card_obj.location = (0.0, 0.0, -0.025)
         card_obj.data.materials.append(mat_card)
         hud_collection.objects.link(card_obj)
 
@@ -482,7 +545,7 @@ def setup_3d_hud(scene, cam_obj):
         mesh.update()
         border_obj = bpy.data.objects.new("HUD_Card_Border", mesh)
         border_obj.parent = hud_root
-        border_obj.location = (0.0, 0.0, -0.002)
+        border_obj.location = (0.0, 0.0, -0.010)
         border_obj.data.materials.append(mat_border)
         hud_collection.objects.link(border_obj)
 
@@ -496,7 +559,7 @@ def setup_3d_hud(scene, cam_obj):
         cu.size = 0.012
         header_obj = bpy.data.objects.new("HUD_Header", cu)
         header_obj.parent = hud_root
-        header_obj.location = (0.02, 0.145, 0.001)
+        header_obj.location = (0.02, 0.145, 0.012)
         header_obj.data.materials.append(mat_cyan)
         hud_collection.objects.link(header_obj)
 
@@ -508,7 +571,7 @@ def setup_3d_hud(scene, cam_obj):
         mesh.update()
         bg_bar = bpy.data.objects.new("HUD_Progress_Rail", mesh)
         bg_bar.parent = hud_root
-        bg_bar.location = (0.02, 0.015, 0.001)
+        bg_bar.location = (0.02, 0.015, 0.004)
         bg_bar.data.materials.append(mat_dim)
         hud_collection.objects.link(bg_bar)
 
@@ -519,7 +582,7 @@ def setup_3d_hud(scene, cam_obj):
         mesh.update()
         fill_bar = bpy.data.objects.new("HUD_Progress_Fill", mesh)
         fill_bar.parent = hud_root
-        fill_bar.location = (0.02, 0.0145, 0.002)
+        fill_bar.location = (0.02, 0.0145, 0.014)
         fill_bar.data.materials.append(mat_cyan)
         hud_collection.objects.link(fill_bar)
 
@@ -529,7 +592,7 @@ def setup_3d_hud(scene, cam_obj):
     fill_bar.keyframe_insert("scale", frame=TOTAL_FRAMES)
     apply_fcurve_interpolation(fill_bar, "LINEAR")
 
-    # 11 Showcase Stage & Tour Act Cards spanning full 1440-frame film
+    # 15 Showcase Stage & Tour Act Cards spanning full 1440-frame Director's Cut
     stage_data = [
         (1, 1, 90,
          "ЭТАП 1 / 4: ФУНДАМЕНТ И СВАЙНОЕ ПОЛЕ (2012–2015)",
@@ -547,34 +610,50 @@ def setup_3d_hud(scene, cam_obj):
          "ЭТАП 4 / 4: КОРОНА L87–90 И 118-М ШПИЛЬ (2017–2018)",
          "ОТМЕТКА: +361.2 м  →  +462.0 м",
          "Проницаемые ламели короны  •  Мачта Ø1420 мм  •  Демонтаж башенных кранов"),
-        (5, 471, 615,
-         "ИНТЕРЬЕР 1 / 5: АРКА, ПРОХОД И «13 ВХОД»",
-         "ОТМЕТКА: +0.4 м  →  +2.7 м",
-         "Арка «Вход №1» • Проход в стилобате • Вход №13 Башни"),
-        (6, 616, 745,
-         "ИНТЕРЬЕР 2 / 5: АТРИУМ МФЗ И СФЕРА ПЛАНЕТАРИЯ Ø19 м",
-         "ОТМЕТКА: +4.2 м  →  +21.0 м",
-         "Каньон МФЗ  •  Голубые пилоны и фикусы  •  Парящие мосты и планетарий"),
-        (7, 746, 860,
-         "ИНТЕРЬЕР 3 / 5: 7-ЭТАЖНЫЙ «ЗАЛ-ТРАНСФОРМЕР»",
-         "ОТМЕТКА: +11.5 м  (494 КРЕСЛА)",
-         "Системы Spiralift  •  34 ореховых акустических ребра  •  4-этажный медиаэкран"),
-        (8, 861, 970,
-         "ИНТЕРЬЕР 4 / 5: ПОДЗЕМНЫЙ ЛОГИСТИЧЕСКИЙ ТОННЕЛЬ -1",
-         "ОТМЕТКА: -6.5 м",
-         "Фрахтовый автопоезд  •  Стальные рамные опоры  •  Сигнальные трассы HI-FOG"),
-        (9, 971, 1085,
-         "ИНТЕРЬЕР 5 / 5: ОБЗОРНАЯ ПЛОЩАДКА L83–86",
-         "ОТМЕТКА: +346.1 м  →  +361.2 м",
-         "Волновая скамья и световая лента  •  Панорамная галерея и виды на Финский залив"),
-        (10, 1086, 1305,
-         "ФИНАЛ 1 / 2: ПОЛУОСТРОВ, НАБЕРЕЖНАЯ И КЗ-2",
-         "ЗОЛОТОЙ ЧАС  (2018–2025)",
-         "Арка входа и призмы  •  Амфитеатр и фонтан «Река»  •  КЗ-2 и яхт-марина СЗ"),
-        (11, 1306, 1440,
-         "ФИНАЛ 2 / 2: ФЛАГШТОКИ 179.5 м И НОЧНАЯ ИЛЛЮМИНАЦИЯ",
-         "ВЫСОТА: +462.0 м  (ЗАВЕРШЕНО)",
-         "Три флага на фортах  •  Сапфирово-ледяные рёбра  •  Сияющий шпиль Лахта Центра"),
+        (5, 471, 555,
+         "ТУР 1 / 7: ПАССАЖ ВХОДА №13 И PA PA POWER COFFEE",
+         "ОТМЕТКА: +2.05 м  (2-УРОВНЕВАЯ ГАЛЕРЕЯ)",
+         "Графитовый овал кофейни  •  Бронзовый софит 2F  •  Ажурная балюстрада"),
+        (6, 556, 645,
+         "ТУР 2 / 7: АТРИУМ МФЗ И СФЕРА ПЛАНЕТАРИЯ Ø19 м",
+         "ОТМЕТКА: +2.5 м  →  +21.0 м",
+         "Волновые острова Corian  •  Сады фикусов  •  Мосты со стеклом и Планетарий"),
+        (7, 646, 730,
+         "ТУР 3 / 7: ПАНОРАМНЫЙ ОФИС БАШНИ (ЭТАЖ 42)",
+         "ОТМЕТКА: +178.2 м  (EXECUTIVE LOUNGE)",
+         "Лаунж в цветах Газпрома  •  Мраморно-дубовая переговорная  •  Вид на залив"),
+        (8, 731, 815,
+         "ТУР 4 / 7: МЕТРО ЛИНИЯ 3 — СТАНЦИЯ «ЗЕНИТ» И «НЕВА»",
+         "ОТМЕТКА: -15.6 м  (ПОДВОДНЫЙ ТОННЕЛЬ Ø10.3 м)",
+         "Стеклянные двери PSD  •  Трофеи и графика Линии 3  •  6-вагонный поезд «НеВа»"),
+        (9, 816, 905,
+         "ТУР 5 / 7: ОБЗОРНАЯ ПЛОЩАДКА L83–86 (+346 м)",
+         "ОТМЕТКА: +346.2 м  →  +361.2 м",
+         "Панорамная галерея  •  Парк 300-летия, Питерлэнд, ЗСД и Газпром Арена"),
+        (10, 906, 990,
+         "ТУР 6 / 7: ШПИЛЬ 87–90F И ЛЕСА ЮНТОЛОВО / ОЛЬГИНО",
+         "ОТМЕТКА: +415.0 м  →  +462.5 м",
+         "Перфорированная сетка  •  5 рельсов BMU и маяки  •  Балтийская тайга"),
+        (11, 991, 1085,
+         "ТУР 7 / 7: «ГАЗПРОМ АРЕНА» (68 000 МЕСТ)",
+         "ОТМЕТКА: +29.5 м  (РАЗДВИЖНАЯ КРЫША)",
+         "Чаша стадиона и выкатное поле  •  Движение сводов крыши в реальном времени"),
+        (12, 1086, 1175,
+         "ФИНАЛ 1 / 4: НАБЕРЕЖНАЯ ЛАХТЫ, САДЫ И АРКА ПЛОЩАДИ",
+         "ДЕНЬ  (2018–2025)",
+         "Кафе-павильон и 80-пролётная стена  •  Скандинавские сады  •  3D-трафик"),
+        (13, 1176, 1260,
+         "ФИНАЛ 2 / 4: ПРИМОРСКИЙ КЛАСТЕР, МОСТ И КРЕСТОВСКИЙ",
+         "ПРИБРЕЖНЫЙ ПРОЛЁТ 2 КМ",
+         "Маяк Парка 300-летия  •  Питерлэнд и Три ветра  •  Яхтенный мост и ЗСД"),
+        (14, 1261, 1345,
+         "ФИНАЛ 3 / 4: АНСАМБЛЬ 179.5 м ФЛАГШТОКОВ В ЗОЛОТОМ ЧАСЕ",
+         "ЗАКАТ НАД НЕВСКОЙ ГУБОЙ",
+         "Три флага на фортах  •  Силуэт башни в контровом свете  •  Яхт-марина"),
+        (15, 1346, 1440,
+         "ФИНАЛ 4 / 4: НОЧНАЯ ИЛЛЮМИНАЦИЯ ЛАХТА ЦЕНТРА",
+         "ВЫСОТА: +462.5 м  (ЗАВЕРШЕНО)",
+         "Сапфирово-ледяные рёбра  •  Тёплый свет офисов F20/F42/F68  •  Шпиль"),
     ]
 
     for st_idx, f_start, f_end, title, elev, desc in stage_data:
@@ -583,7 +662,7 @@ def setup_3d_hud(scene, cam_obj):
         if not st_root:
             st_root = bpy.data.objects.new(card_name, None)
             st_root.parent = hud_root
-            st_root.location = (0.02, 0.035, 0.001)
+            st_root.location = (0.02, 0.035, 0.008)
             hud_collection.objects.link(st_root)
 
         t_obj = bpy.data.objects.get(f"HUD_T_{st_idx}")
@@ -595,9 +674,11 @@ def setup_3d_hud(scene, cam_obj):
             cu_t.size = 0.0128
             t_obj = bpy.data.objects.new(f"HUD_T_{st_idx}", cu_t)
             t_obj.parent = st_root
-            t_obj.location = (0.0, 0.085, 0.001)
-            t_obj.data.materials.append(mat_gold if st_idx in (10, 11) else mat_white)
+            t_obj.location = (0.0, 0.085, 0.004)
+            t_obj.data.materials.append(mat_gold if st_idx >= 12 else mat_white)
             hud_collection.objects.link(t_obj)
+        else:
+            t_obj.data.body = title
 
         e_obj = bpy.data.objects.get(f"HUD_E_{st_idx}")
         if not e_obj:
@@ -608,9 +689,11 @@ def setup_3d_hud(scene, cam_obj):
             cu_e.size = 0.0155
             e_obj = bpy.data.objects.new(f"HUD_E_{st_idx}", cu_e)
             e_obj.parent = st_root
-            e_obj.location = (0.0, 0.052, 0.001)
+            e_obj.location = (0.0, 0.052, 0.004)
             e_obj.data.materials.append(mat_cyan)
             hud_collection.objects.link(e_obj)
+        else:
+            e_obj.data.body = elev
 
         d_obj = bpy.data.objects.get(f"HUD_D_{st_idx}")
         if not d_obj:
@@ -621,9 +704,11 @@ def setup_3d_hud(scene, cam_obj):
             cu_d.size = 0.0092
             d_obj = bpy.data.objects.new(f"HUD_D_{st_idx}", cu_d)
             d_obj.parent = st_root
-            d_obj.location = (0.0, 0.022, 0.001)
+            d_obj.location = (0.0, 0.022, 0.004)
             d_obj.data.materials.append(mat_dim)
             hud_collection.objects.link(d_obj)
+        else:
+            d_obj.data.body = desc
 
         visible_hud_ranges = [(f_start, min(f_end, 1085))] if f_start <= 1085 else []
         animate_obj_visibility(st_root, visible_hud_ranges)
