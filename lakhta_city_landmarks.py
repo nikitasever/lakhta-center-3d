@@ -2764,6 +2764,139 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
 # 1C. OSM URBAN TYPOLOGIES: OLGINO COTTAGES vs PRIMORSKY RESIDENTIAL TOWERS
 # ==============================================================================
 
+def _add_pitched_hip_roof(bm, cx, cy, z_eave, bw, bd, ridge_h, yaw, mat_roof, mat_cornice=None, mansard_flat=False):
+    """
+    O(1) direct BMesh St. Petersburg standing-seam pitched hip or mansard roof.
+    Overhangs wall footprint by +0.55m with optional cornice band; zero bmesh.ops overhead.
+    """
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    hw = bw * 0.5 + 0.55
+    hd = bd * 0.5 + 0.55
+
+    def _pt(lu, lv, lz):
+        return bm.verts.new((cx + lu * ca - lv * sa, cy + lu * sa + lv * ca, lz))
+
+    if mat_cornice is not None:
+        _add_box_prim(bm, (cx, cy, z_eave - 0.18), (bw + 0.85, bd + 0.85, 0.42), yaw=yaw, mat_index=mat_cornice)
+
+    vb = [_pt(-hw, -hd, z_eave), _pt(hw, -hd, z_eave), _pt(hw, hd, z_eave), _pt(-hw, hd, z_eave)]
+    if mansard_flat:
+        tw = max(1.8, bw * 0.34)
+        td = max(1.6, bd * 0.34)
+        vt = [_pt(-tw, -td, z_eave + ridge_h), _pt(tw, -td, z_eave + ridge_h),
+              _pt(tw, td, z_eave + ridge_h), _pt(-tw, td, z_eave + ridge_h)]
+        for i in range(4):
+            ni = (i + 1) % 4
+            try:
+                f = bm.faces.new((vb[i], vb[ni], vt[ni], vt[i]))
+                f.material_index = mat_roof
+            except ValueError:
+                pass
+        try:
+            ft = bm.faces.new(vt)
+            ft.material_index = mat_roof
+        except ValueError:
+            pass
+    else:
+        # True hipped ridge along longer local axis
+        if bw >= bd:
+            rhw = max(0.8, (bw - bd * 0.72) * 0.5)
+            vr0 = _pt(-rhw, 0.0, z_eave + ridge_h)
+            vr1 = _pt(rhw, 0.0, z_eave + ridge_h)
+            faces = [
+                (vb[0], vb[1], vr1, vr0),
+                (vb[2], vb[3], vr0, vr1),
+                (vb[1], vb[2], vr1),
+                (vb[3], vb[0], vr0),
+            ]
+        else:
+            rhd = max(0.8, (bd - bw * 0.72) * 0.5)
+            vr0 = _pt(0.0, -rhd, z_eave + ridge_h)
+            vr1 = _pt(0.0, rhd, z_eave + ridge_h)
+            faces = [
+                (vb[1], vb[2], vr1, vr0),
+                (vb[3], vb[0], vr0, vr1),
+                (vb[0], vb[1], vr0),
+                (vb[2], vb[3], vr1),
+            ]
+        for fv in faces:
+            try:
+                f = bm.faces.new(fv)
+                f.material_index = mat_roof
+            except ValueError:
+                pass
+
+
+def _add_spb_modern_tower_block(
+    bm, cx, cy, z0, bw, bd, bh, yaw,
+    mat_wall, mat_trim, mat_glass, mat_plinth, mat_roof_accent, seed,
+    add_balconies=True,
+):
+    """
+    Contemporary St. Petersburg residential/mixed tower (Primorsky, Namyv VO, Komendantsky):
+    dark commercial plinth, shaft, projecting glazed balcony/loggia vertical ribs,
+    3D roof parapet crown, stepped setback penthouse OR sloped mansard crown & HVAC/mast.
+    """
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    # 1. Ground commercial plinth
+    if bh >= 20.0:
+        pl_h = 4.6 if bh < 42.0 else 5.8
+        _add_box_prim(bm, (cx, cy, z0 + pl_h * 0.5), (bw + 0.70, bd + 0.70, pl_h), yaw=yaw, mat_index=mat_plinth)
+        _add_box_prim(bm, (cx, cy, z0 + pl_h + 0.22), (bw + 1.05, bd + 1.05, 0.44), yaw=yaw, mat_index=mat_trim)
+
+    # 2. Main residential tower shaft
+    _add_box_prim(bm, (cx, cy, z0 + bh * 0.5), (bw, bd, bh), yaw=yaw, mat_index=mat_wall)
+
+    # 3. 3D Roof parapet coping rim (eliminates flat cardboard silhouette)
+    _add_box_prim(bm, (cx, cy, z0 + bh + 0.55), (bw + 0.55, bd + 0.55, 1.10), yaw=yaw, mat_index=mat_trim)
+    _add_box_prim(bm, (cx, cy, z0 + bh + 0.92), (max(2.0, bw - 0.8), max(2.0, bd - 0.8), 0.36), yaw=yaw, mat_index=mat_trim)
+
+    # 4. Mid-height horizontal architectural cornice belt on taller towers
+    if bh >= 40.0:
+        z_belt = z0 + bh * (0.68 if seed > 0.5 else 0.54)
+        _add_box_prim(bm, (cx, cy, z_belt), (bw + 0.65, bd + 0.65, 0.48), yaw=yaw, mat_index=mat_trim)
+
+    # 5. Projecting vertical glazed balcony / loggia bays along main facades
+    if add_balconies and bh >= 24.0 and bw >= 20.0:
+        n_bays = 3 if bw >= 44.0 else 2
+        bay_w = min(6.2, bw * 0.19)
+        bay_h = max(8.0, bh - 7.5)
+        z_bay = z0 + 5.8 + bay_h * 0.5
+        for side_v in (-1.0, 1.0):
+            for bi in range(n_bays):
+                fu = 0.0 if n_bays == 1 else (-0.30 + 0.60 * (bi / (n_bays - 1)))
+                lu = fu * bw
+                lv = side_v * (bd * 0.5 + 0.46)
+                bx = cx + lu * ca - lv * sa
+                by = cy + lu * sa + lv * ca
+                _add_box_prim(bm, (bx, by, z_bay), (bay_w, 0.92, bay_h), yaw=yaw, mat_index=mat_glass)
+                _add_box_prim(bm, (bx, by, z0 + 5.8 + bay_h + 0.25), (bay_w + 0.35, 1.15, 0.50), yaw=yaw, mat_index=mat_trim)
+
+    # 6. Varied Roofline Crown: sloped mansard (~26%), stepped penthouse (~52%), or twin HVAC + mast (~22%)
+    z_top = z0 + bh + 1.05
+    if seed < 0.26 and bw >= 16.0 and bd >= 11.0:
+        _add_pitched_hip_roof(bm, cx, cy, z_top, bw * 0.86, bd * 0.86, 3.4 + 2.2 * seed, yaw, mat_roof_accent, mansard_flat=True)
+    elif seed < 0.78 and bw >= 14.0 and bd >= 10.0:
+        ph_w = bw * (0.56 + 0.16 * ((seed * 7.3) % 1.0))
+        ph_d = bd * (0.60 + 0.14 * ((seed * 5.1) % 1.0))
+        ph_h = 3.8 + 3.6 * ((seed * 3.7) % 1.0)
+        off_u = (seed - 0.52) * bw * 0.22
+        px = cx + off_u * ca
+        py = cy + off_u * sa
+        _add_box_prim(bm, (px, py, z_top + ph_h * 0.5), (ph_w, ph_d, ph_h), yaw=yaw, mat_index=mat_wall)
+        _add_box_prim(bm, (px, py, z_top + ph_h + 0.28), (ph_w + 0.50, ph_d + 0.50, 0.56), yaw=yaw, mat_index=mat_trim)
+        _add_box_prim(bm, (px, py, z_top + ph_h + 1.55), (min(6.0, ph_w * 0.38), min(4.4, ph_d * 0.42), 2.1), yaw=yaw, mat_index=mat_trim)
+        if bh >= 62.0:
+            _add_strut(bm, (px, py, z_top + ph_h + 2.5), (px, py, z_top + ph_h + 9.0), radius=0.14, segments=4, mat_index=mat_trim, r_top=0.04)
+    else:
+        _add_box_prim(bm, (cx, cy, z_top + 1.45), (min(8.0, bw * 0.32), min(5.4, bd * 0.36), 2.9), yaw=yaw, mat_index=mat_trim)
+        if bw >= 34.0:
+            hx = cx + bw * 0.26 * ca
+            hy = cy + bw * 0.26 * sa
+            _add_box_prim(bm, (hx, hy, z_top + 1.05), (5.2, 3.8, 2.1), yaw=yaw, mat_index=mat_trim)
+
+
 def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
     """
     Splits and upgrades all ~2,594 OSM buildings into authentic regional St. Petersburg typologies:
@@ -2808,6 +2941,8 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
     mat_merc_blue_led = _resolve_mat(mats, ["flagpier_blue_led", "gazprom_arena_glow"], "Fallback_Merc_BlueLED", (0.10, 0.44, 1.0, 1.0), roughness=0.22, emission_color=(0.12, 0.48, 1.0, 1.0), emission_strength=5.2)
     mat_road_paint = _resolve_mat(mats, ["road_marking_white"], "Fallback_Yard_LineWhite", (0.90, 0.90, 0.88, 1.0), roughness=0.62)
     mat_skylight_glass = _resolve_mat(mats, ["piterland_etfe_pillow", "begovaya_metro_glass", "kz2_curtain_wall"], "Fallback_Mall_Skylight", (0.76, 0.84, 0.90, 1.0), roughness=0.14)
+    mat_roof_green = _resolve_mat(mats, ["spb_roof_zinc_green", "cottage_roof_slate"], "Fallback_SPB_Roof_Green", (0.14, 0.20, 0.18, 1.0), metallic=0.28, roughness=0.48)
+    mat_roof_terra = _resolve_mat(mats, ["spb_roof_terracotta_slate", "cottage_roof_slate"], "Fallback_SPB_Roof_Terra", (0.24, 0.16, 0.14, 1.0), metallic=0.22, roughness=0.52)
 
     bm_cottages = bmesh.new()
     bm_olg_comm = bmesh.new()
@@ -3070,13 +3205,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
         elif h_bldg < 13.0:
             wall_mat = 1 if seed < 0.6 else 2
         elif mix_h < 0.22:
-            wall_mat = 0  # Muted Petersburg clinker brick
-        elif mix_h < 0.56:
-            wall_mat = 1  # Warm pale limestone / ventilated porcelain
-        elif mix_h < 0.84:
-            wall_mat = 2  # Cool concrete grey / slate ventilated porcelain
+            wall_mat = 0  # Desaturated Petersburg sand-taupe clinker brick
+        elif mix_h < 0.62:
+            wall_mat = 1  # Warm pale limestone / ventilated porcelain (with real windows)
         else:
-            wall_mat = 7  # Light architectural stone / stucco
+            wall_mat = 2  # Cool concrete grey / slate ventilated porcelain (with real windows)
 
         is_near_r2km = (dist_center <= 2550.0)
         is_comm_podium = (not is_krestovsky_fg) and (h_bldg < 24.0) and (max_span >= 20.0)
@@ -3198,6 +3331,33 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                     hx = pcx + off_u * pux
                     hy = pcy + off_u * puy
                     _add_box_prim(bm_primorsky, (hx, hy, z_top + ph_h * 0.5), (ph_w, ph_d, ph_h), yaw=pyaw, mat_index=4)
+                # Sprint 43: Stepped setback upper crown / mansard roofline ONLY on compact rectangular/convex
+                # Primorsky residential footprints (fill_ratio >= 0.72 so U/L/O courtyards are NEVER bridged!)
+                poly_area_s43 = 0.5 * abs(sum(
+                    pts[ki][0] * pts[(ki + 1) % len(pts)][1] - pts[(ki + 1) % len(pts)][0] * pts[ki][1]
+                    for ki in range(len(pts))
+                ))
+                obb_fill_ratio = poly_area_s43 / max(1.0, plu * plv)
+                if h_bldg >= 34.0 and obb_fill_ratio >= 0.72 and not is_krestovsky_fg and not is_glass_office and plu >= 16.0 and plv >= 11.0 and plv <= 34.0:
+                    if seed > 0.68:
+                        # Classic Petersburg mansard standing-seam accent crown (slate-green or muted iron-oxide)
+                        rm_idx = 12 if (_det_hash(pcx, pcy, salt=431) > 0.45) else 13
+                        _add_pitched_hip_roof(
+                            bm_primorsky, pcx, pcy, z_top + 0.85,
+                            plu * 0.82, plv * 0.82, 3.2 + 1.8 * seed, pyaw,
+                            mat_roof=rm_idx, mat_cornice=4, mansard_flat=True,
+                        )
+                    elif seed > 0.24:
+                        # Contemporary stepped penthouse volume + recessed glazed corner sky-loggia
+                        cr_w = plu * (0.58 + 0.14 * ((seed * 5.3) % 1.0))
+                        cr_d = plv * (0.64 + 0.12 * ((seed * 3.9) % 1.0))
+                        cr_h = 3.6 + 3.2 * ((seed * 7.1) % 1.0)
+                        off_cu = (seed - 0.46) * plu * 0.18
+                        crx = pcx + off_cu * pux
+                        cry = pcy + off_cu * puy
+                        _add_box_prim(bm_primorsky, (crx, cry, z_top + cr_h * 0.5), (cr_w, cr_d, cr_h), yaw=pyaw, mat_index=wall_mat)
+                        _add_box_prim(bm_primorsky, (crx, cry, z_top + cr_h + 0.28), (cr_w + 0.55, cr_d + 0.55, 0.56), yaw=pyaw, mat_index=4)
+                        _add_box_prim(bm_primorsky, (crx + cr_w * 0.32 * pux, cry + cr_w * 0.32 * puy, z_top + cr_h * 0.52), (min(5.5, cr_w * 0.28), cr_d + 0.35, cr_h * 0.74), yaw=pyaw, mat_index=3)
                 # Sprint 36: KILL giant bare flat grey commercial big-box roofs (ТРЦ «Меркурий» way/22997715, way/151836736, way/70829908, way/23772615, ref_v_11!)
                 is_mercury_mall = (b_id == "way/22997715")
                 is_bigbox_roof = is_mercury_mall or (
@@ -3473,12 +3633,13 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                 py_u += sty
             px_u += stx
 
-    # Seamless Mid-Far Primorsky District Continuation (X = 2560..4550m, Y = -420..2150m)
-    # Dense multi-wing L/U/bar courtyard clusters matching real SPb Savushkina/Komendantsky urban fabric
+    # Sprint 43: Seamless Mid-Far Primorsky District Continuation (X = 2560..4550m, Y = -420..2150m)
+    # 5 varied St. Petersburg architectural typologies (twin-tower courtyard, 3-wing U-block, point tower,
+    # 3-step terraced cascade slab & low-rise school/civic courtyard) — ZERO bare flat boxes!
     primorsky_ext_blocks = [
         # (x_start, x_end, y_start, y_end, step_x, step_y)
-        (2580.0, 4480.0, -360.0, 480.0, 108.0, 104.0),
-        (2580.0, 4420.0, 520.0, 2080.0, 118.0, 112.0),
+        (2580.0, 4480.0, -360.0, 480.0, 114.0, 110.0),
+        (2580.0, 4420.0, 520.0, 2080.0, 124.0, 118.0),
     ]
     for xs0, xs1, ys0, ys1, stx, sty in primorsky_ext_blocks:
         gx = xs0
@@ -3486,24 +3647,70 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
             gy = ys0
             while gy <= ys1:
                 h_s = _det_hash(gx, gy, salt=31)
-                if h_s > 0.22:
-                    jx = gx + (_det_hash(gx, gy, salt=32) - 0.5) * 30.0
-                    jy = gy + (_det_hash(gx, gy, salt=33) - 0.5) * 30.0
-                    bh = 44.0 + 30.0 * _det_hash(gx, gy, salt=34)
-                    bw = 42.0 + 28.0 * _det_hash(gx, gy, salt=35)
-                    bd = 15.0 + 7.0 * _det_hash(gx, gy, salt=36)
-                    byaw = 0.22 + (math.pi * 0.5 if _det_hash(gx, gy, salt=37) > 0.5 else 0.0)
+                if h_s > 0.20:
+                    jx = gx + (_det_hash(gx, gy, salt=32) - 0.5) * 28.0
+                    jy = gy + (_det_hash(gx, gy, salt=33) - 0.5) * 28.0
+                    s_typ = _det_hash(gx, gy, salt=434)
+                    s_h = _det_hash(gx, gy, salt=34)
+                    s_w = _det_hash(gx, gy, salt=35)
+                    s_d = _det_hash(gx, gy, salt=36)
+                    byaw = 0.16 + (_det_hash(gx, gy, salt=435) - 0.5) * 0.16 + (math.pi * 0.5 if _det_hash(gx, gy, salt=37) > 0.5 else 0.0)
                     ca_e, sa_e = math.cos(byaw), math.sin(byaw)
-                    wm = 0 if h_s < 0.50 else (1 if h_s < 0.78 else 2)
+                    wm = 1 if h_s < 0.46 else (2 if h_s < 0.76 else 0)
+                    roof_acc = 12 if (_det_hash(gx, gy, salt=436) > 0.45) else 13
                     zg_ext = _ground_z_at(jx, jy, z_sampler) - 0.60
-                    # Primary slab + perpendicular L/U wing for realistic courtyard massing
-                    _add_box_prim(bm_primorsky, (jx, jy, zg_ext + bh * 0.5), (bw, bd, bh), yaw=byaw, mat_index=wm)
-                    _add_box_prim(bm_primorsky, (jx, jy, zg_ext + bh + 1.4), (6.4, 4.8, 2.8), yaw=byaw, mat_index=4)
-                    if _det_hash(gx, gy, salt=38) > 0.35:
+
+                    if s_typ < 0.14:
+                        # Type 5: Low-rise school / kindergarten / civic courtyard (breaks uniform high-rise wall!)
+                        bh_c = 13.5 + 7.5 * s_h
+                        bw_c = 34.0 + 16.0 * s_w
+                        bd_c = 14.0 + 5.0 * s_d
+                        _add_spb_modern_tower_block(
+                            bm_primorsky, jx, jy, zg_ext, bw_c, bd_c, bh_c, byaw,
+                            mat_wall=1, mat_trim=4, mat_glass=3, mat_plinth=5, mat_roof_accent=roof_acc, seed=0.18,
+                            add_balconies=False,
+                        )
+                    elif s_typ < 0.34:
+                        # Type 3: Slender Landmark Point Tower (62-88m) + low commercial annex
+                        bh_t = 62.0 + 26.0 * s_h
+                        bw_t = 22.0 + 9.0 * s_w
+                        bd_t = 20.0 + 8.0 * s_d
+                        _add_spb_modern_tower_block(
+                            bm_primorsky, jx, jy, zg_ext, bw_t, bd_t, bh_t, byaw,
+                            mat_wall=wm, mat_trim=4, mat_glass=3, mat_plinth=5, mat_roof_accent=roof_acc, seed=s_h,
+                            add_balconies=True,
+                        )
+                    elif s_typ < 0.58:
+                        # Type 1: Stepped Twin-Tower Courtyard Ensemble over shared plinth
+                        bh1 = 48.0 + 28.0 * s_h
+                        bh2 = bh1 * (0.72 + 0.22 * s_w)
+                        _add_box_prim(bm_primorsky, (jx, jy, zg_ext + 2.8), (54.0, 26.0, 5.6), yaw=byaw, mat_index=5)
+                        t1x, t1y = jx - 15.0 * ca_e, jy - 15.0 * sa_e
+                        t2x, t2y = jx + 15.0 * ca_e + 5.0 * sa_e, jy + 15.0 * sa_e - 5.0 * ca_e
+                        _add_spb_modern_tower_block(bm_primorsky, t1x, t1y, zg_ext, 23.0, 17.5, bh1, byaw, wm, 4, 3, 5, roof_acc, s_h)
+                        _add_spb_modern_tower_block(bm_primorsky, t2x, t2y, zg_ext, 21.0, 16.5, bh2, byaw, (1 if wm == 2 else 2), 4, 3, 5, roof_acc, s_w)
+                    elif s_typ < 0.80:
+                        # Type 4: 3-Step Cascading Terraced Slab (authentic modern SPb waterfront massing)
+                        bh_b = 54.0 + 22.0 * s_h
+                        bw_b = 44.0 + 22.0 * s_w
+                        bd_b = 15.5 + 5.5 * s_d
+                        _add_spb_modern_tower_block(bm_primorsky, jx, jy, zg_ext, bw_b * 0.52, bd_b, bh_b, byaw, wm, 4, 3, 5, roof_acc, s_h)
+                        sx1 = jx + bw_b * 0.42 * ca_e
+                        sy1 = jy + bw_b * 0.42 * sa_e
+                        _add_spb_modern_tower_block(bm_primorsky, sx1, sy1, zg_ext, bw_b * 0.36, bd_b * 0.96, bh_b * 0.76, byaw, wm, 4, 3, 5, roof_acc, s_w, add_balconies=False)
+                        sx2 = jx - bw_b * 0.38 * ca_e
+                        sy2 = jy - bw_b * 0.38 * sa_e
+                        _add_spb_modern_tower_block(bm_primorsky, sx2, sy2, zg_ext, bw_b * 0.28, bd_b * 0.94, bh_b * 0.58, byaw, wm, 4, 3, 5, roof_acc, s_d, add_balconies=False)
+                    else:
+                        # Type 2: Stepped L/U Perimeter Courtyard Block
+                        bh = 42.0 + 28.0 * s_h
+                        bw = 42.0 + 24.0 * s_w
+                        bd = 15.0 + 6.0 * s_d
+                        _add_spb_modern_tower_block(bm_primorsky, jx, jy, zg_ext, bw, bd, bh, byaw, wm, 4, 3, 5, roof_acc, s_h)
                         wx = jx + (bw * 0.36) * ca_e - (bd * 1.15) * sa_e
                         wy = jy + (bw * 0.36) * sa_e + (bd * 1.15) * ca_e
-                        bh2 = bh * (0.78 + 0.24 * _det_hash(gx, gy, salt=39))
-                        _add_box_prim(bm_primorsky, (wx, wy, zg_ext + bh2 * 0.5), (bd, bw * 0.72, bh2), yaw=byaw, mat_index=wm)
+                        bh2 = bh * (0.76 + 0.20 * _det_hash(gx, gy, salt=39))
+                        _add_spb_modern_tower_block(bm_primorsky, wx, wy, zg_ext, bd, bw * 0.68, bh2, byaw, wm, 4, 3, 5, roof_acc, s_d, add_balconies=False)
                     primorsky_count += 1
                 gy += sty
             gx += stx
@@ -3585,7 +3792,7 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
         "Mesh_SPB_Primorsky_Residential_District",
         "SPB_Primorsky_Residential_District",
         parent_col,
-        [mat_brick, mat_cream, mat_grey, mat_office, mat_mullion, mat_granite, mat_travertine, mat_pav_stone, mat_silver, mat_warm_cove, mat_merc_blue_led, mat_skylight_glass],
+        [mat_brick, mat_cream, mat_grey, mat_office, mat_mullion, mat_granite, mat_travertine, mat_pav_stone, mat_silver, mat_warm_cove, mat_merc_blue_led, mat_skylight_glass, mat_roof_green, mat_roof_terra],
         stage=1,
     )
     if obj_prim:
@@ -9191,17 +9398,24 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     mat_namyv_asph = _resolve_mat(mats, ["road_asphalt", "asphalt_road", "asphalt"], "Fallback_Namyv_Asphalt", (0.14, 0.15, 0.17, 1.0), roughness=0.72)
     mat_namyv_gran = _resolve_mat(mats, ["promenade_granite", "lakhta_waterfront_granite", "granite_light"], "Fallback_Namyv_Granite", (0.58, 0.56, 0.54, 1.0), roughness=0.58)
     mat_namyv_lawn = _resolve_mat(mats, ["promenade_lawn", "park_grass"], "Fallback_Namyv_Turf", (0.14, 0.32, 0.11, 1.0), roughness=0.86)
+    mat_office_sky = _resolve_mat(mats, ["kz2_curtain_wall", "mfb_interior"], "Fallback_Skyline_Glass", (0.05, 0.10, 0.18, 1.0), metallic=0.38, roughness=0.06)
+    mat_roof_green = _resolve_mat(mats, ["spb_roof_zinc_green", "cottage_roof_slate"], "Fallback_Skyline_Roof_Green", (0.14, 0.20, 0.18, 1.0), metallic=0.28, roughness=0.48)
+    mat_roof_terra = _resolve_mat(mats, ["spb_roof_terracotta_slate", "cottage_roof_slate"], "Fallback_Skyline_Roof_Terra", (0.24, 0.16, 0.14, 1.0), metallic=0.22, roughness=0.52)
+    mat_sky_pine = _resolve_mat(mats, ["baltic_pine_foliage"], "Fallback_Namyv_Pine", (0.06, 0.15, 0.07, 1.0), roughness=0.82)
+    mat_sky_birch = _resolve_mat(mats, ["baltic_birch_foliage"], "Fallback_Namyv_Birch", (0.12, 0.24, 0.09, 1.0), roughness=0.78)
+    mat_sky_bark = _resolve_mat(mats, ["tree_trunk_bark"], "Fallback_Namyv_Bark", (0.20, 0.14, 0.10, 1.0), roughness=0.90)
 
     # --- 1. VASILIEVSKY ISLAND ALLUVIUM (`НАМЫВ ВО`) ---
     bm_namyv = bmesh.new()
-    # mats: [0=cream, 1=grey, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd, 6=asphalt, 7=granite, 8=lawn]
+    # mats: [0=cream, 1=grey, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd, 6=asphalt, 7=granite, 8=lawn,
+    #        9=office_glass, 10=roof_green, 11=roof_terra, 12=pine, 13=birch, 14=bark]
     namyv_zones = [
         # Northern Namyv VO (inland east of ZSD, X = 2190..2840, Y = -2560..-2020)
-        (2210.0, 2820.0, -2550.0, -2030.0, 112.0, 110.0),
+        (2210.0, 2820.0, -2550.0, -2030.0, 116.0, 114.0),
         # Central/Southern Namyv VO (X = 2070..2820, Y = -4160..-2620)
-        (2080.0, 2800.0, -4140.0, -2630.0, 116.0, 112.0),
+        (2080.0, 2800.0, -4140.0, -2630.0, 120.0, 116.0),
     ]
-    # Sprint 25: Paved asphalt street grid, light-granite sidewalk block pads & curbed courtyard lawns
+    # Sprint 25 + Sprint 43: Paved asphalt street grid, light-granite sidewalk pads, curbed courtyard lawns & trees
     for xs0, xs1, ys0, ys1, stx, sty in namyv_zones:
         cx_a = 0.5 * (xs0 + xs1)
         cy_a = 0.5 * (ys0 + ys1)
@@ -9214,6 +9428,12 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 zg_b = _ground_z_at(bx, by, z_sampler)
                 _add_box_prim(bm_namyv, (bx, by, zg_b + 0.35), (stx - 16.0, sty - 16.0, 0.36), yaw=0.0, mat_index=7)
                 _add_box_prim(bm_namyv, (bx, by, zg_b + 0.48), (stx - 40.0, sty - 40.0, 0.24), yaw=0.0, mat_index=8)
+                if _det_hash(bx, by, salt=471) > 0.38:
+                    _add_organic_foliage_cluster(
+                        bm_namyv, bx + 10.0, by - 8.0, zg_b + 0.55,
+                        _det_hash(bx, by, salt=472), mode="mix",
+                        mat_pine=12, mat_birch=13, mat_bark=14,
+                    )
                 by += sty
             bx += stx
 
@@ -9225,23 +9445,35 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             while gy <= ys1:
                 hs = _det_hash(gx, gy, salt=71)
                 if hs > 0.20:
-                    jx = gx + (_det_hash(gx, gy, salt=72) - 0.5) * 28.0
-                    jy = gy + (_det_hash(gx, gy, salt=73) - 0.5) * 28.0
+                    jx = gx + (_det_hash(gx, gy, salt=72) - 0.5) * 26.0
+                    jy = gy + (_det_hash(gx, gy, salt=73) - 0.5) * 26.0
                     zsd_x = 2115.0 - max(0.0, (-2500.0 - jy) * 0.14)
                     if jx > zsd_x + 85.0:
                         zg = _ground_z_at(jx, jy, z_sampler) - 0.5
-                        bh = 48.0 + 30.0 * _det_hash(gx, gy, salt=74)
-                        bw = 40.0 + 26.0 * _det_hash(gx, gy, salt=75)
-                        bd = 15.0 + 7.0 * _det_hash(gx, gy, salt=76)
+                        sh = _det_hash(gx, gy, salt=74)
+                        sw = _det_hash(gx, gy, salt=75)
+                        sd = _det_hash(gx, gy, salt=76)
+                        styp = _det_hash(gx, gy, salt=473)
                         byaw = math.radians(-16.0) + (math.pi * 0.5 if _det_hash(gx, gy, salt=77) > 0.5 else 0.0)
                         cn, sn = math.cos(byaw), math.sin(byaw)
-                        wm = 0 if hs < 0.56 else (1 if hs < 0.84 else 2)
-                        _add_box_prim(bm_namyv, (jx, jy, zg + bh * 0.5), (bw, bd, bh), yaw=byaw, mat_index=wm)
-                        _add_box_prim(bm_namyv, (jx, jy, zg + bh + 1.3), (6.8, 4.8, 2.6), yaw=byaw, mat_index=3)
-                        if _det_hash(gx, gy, salt=78) > 0.35:
-                            wx = jx + (bw * 0.35) * cn - (bd * 1.1) * sn
-                            wy = jy + (bw * 0.35) * sn + (bd * 1.1) * cn
-                            _add_box_prim(bm_namyv, (wx, wy, zg + bh * 0.42), (bd, bw * 0.65, bh * 0.84), yaw=byaw, mat_index=wm)
+                        wm = 0 if hs < 0.54 else (1 if hs < 0.84 else 2)
+                        rm_n = 10 if (_det_hash(gx, gy, salt=474) > 0.45) else 11
+                        if styp < 0.34:
+                            # Waterfront sculptural point-tower pair (Golden City / Seafront silhouette)
+                            bh1 = 54.0 + 30.0 * sh
+                            bh2 = bh1 * (0.74 + 0.20 * sw)
+                            _add_spb_modern_tower_block(bm_namyv, jx - 13.0 * cn, jy - 13.0 * sn, zg, 22.0, 18.0, bh1, byaw, wm, 3, 9, 7, rm_n, sh)
+                            _add_spb_modern_tower_block(bm_namyv, jx + 14.0 * cn, jy + 14.0 * sn, zg, 20.0, 17.0, bh2, byaw, (1 if wm == 0 else 0), 3, 9, 7, rm_n, sw, add_balconies=False)
+                        else:
+                            # Stepped contemporary Namyv VO courtyard L-block w/ glazed balcony stacks & penthouse
+                            bh = 44.0 + 30.0 * sh
+                            bw = 40.0 + 24.0 * sw
+                            bd = 15.0 + 6.5 * sd
+                            _add_spb_modern_tower_block(bm_namyv, jx, jy, zg, bw, bd, bh, byaw, wm, 3, 9, 7, rm_n, sh)
+                            if _det_hash(gx, gy, salt=78) > 0.32:
+                                wx = jx + (bw * 0.35) * cn - (bd * 1.1) * sn
+                                wy = jy + (bw * 0.35) * sn + (bd * 1.1) * cn
+                                _add_spb_modern_tower_block(bm_namyv, wx, wy, zg, bd, bw * 0.65, bh * (0.78 + 0.16 * sd), byaw, wm, 3, 9, 7, rm_n, sd, add_balconies=False)
                         namyv_count += 1
                 gy += sty
             gx += stx
@@ -9262,69 +9494,116 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
 
     obj_namyv = _finalize_bmesh_obj(
         bm_namyv, "Mesh_SPB_Vasilievsky_Namyv_Alluvium", "SPB_Vasilievsky_Namyv_Alluvium",
-        parent_col, [mat_cream, mat_grey, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_namyv_asph, mat_namyv_gran, mat_namyv_lawn], stage=1,
+        parent_col, [mat_cream, mat_grey, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_namyv_asph, mat_namyv_gran, mat_namyv_lawn, mat_office_sky, mat_roof_green, mat_roof_terra, mat_sky_pine, mat_sky_birch, mat_sky_bark], stage=1,
     )
     if obj_namyv:
         obj_namyv["namyv_buildings_count"] = namyv_count
 
     # --- 2. 3KM - 14KM ST. PETERSBURG CITY HORIZON SILHOUETTE ---
     bm_hor = bmesh.new()
-    # mats: [0=city, 1=horizon_distant_muted, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd]
+    # mats: [0=city, 1=horizon_distant_muted, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd,
+    #        6=roof_green, 7=roof_terra, 8=cream, 9=grey, 10=office_glass]
     mat_hor_muted = _resolve_mat(
         mats, ["osm_city_building"], "Mat_Horizon_Distant_Urban",
         (0.32, 0.31, 0.30, 1.0), roughness=0.72,
-        emission_color=(1.0, 0.72, 0.34, 1.0), emission_strength=0.18,
+        emission_color=(1.0, 0.72, 0.34, 1.0), emission_strength=0.14,
     )
-    # Dense perimeter-courtyard St. Petersburg urban districts (85m..145m block cadence, NEVER sparse boxes!)
+    # Sprint 43: Authentic St. Petersburg district silhouettes:
+    # - Zone 0 (Historic Petrogradskaya & Vasilievsky Core): closed/U-shaped perimeter courtyards,
+    #   standing-seam pitched/mansard green & terracotta roofs, neoclassical cornices & corner turrets!
+    # - Zones 1-2 (Komendantsky / Kalininsky & Southern Baltic Pearl): stepped modern residential tower clusters!
     horizon_zones = [
-        # (x_start, x_end, y_start, y_end, step_x, step_y, h_min, h_max, mat_pref)
+        # (x_start, x_end, y_start, y_end, step_x, step_y, h_min, h_max, mat_pref, is_historic)
         # Historic Krestovsky / Petrogradskaya / Vasilyevsky Core (2.8km - 6.8km SE)
-        (2850.0, 6800.0, -6200.0, -1450.0, 118.0, 116.0, 19.0, 38.0, 0),
+        (2850.0, 6800.0, -6200.0, -1450.0, 126.0, 122.0, 18.0, 31.0, 0, True),
         # Far Eastern / Komendantsky / Kalininsky Urban Belt (4.5km - 8.6km E/NE)
-        (4500.0, 8600.0, -1350.0, 3200.0, 138.0, 136.0, 36.0, 62.0, 1),
+        (4500.0, 8600.0, -1350.0, 3200.0, 144.0, 140.0, 36.0, 68.0, 8, False),
         # Far Southern Neva / Krasnoselsky / Baltic Pearl Shore (11.6km - 13.8km S/SW)
-        (-3000.0, 4600.0, -13600.0, -11700.0, 155.0, 145.0, 32.0, 56.0, 1),
+        (-3000.0, 4600.0, -13600.0, -11700.0, 162.0, 152.0, 32.0, 58.0, 9, False),
     ]
     # Continuous muted urban base apron beneath each horizon city belt so buildings don't sit on green pasture
-    for xs0, xs1, ys0, ys1, _, _, _, _, _ in horizon_zones:
+    for xs0, xs1, ys0, ys1, _, _, _, _, _, _ in horizon_zones:
         cx_z = 0.5 * (xs0 + xs1)
         cy_z = 0.5 * (ys0 + ys1)
         zg_z = _ground_z_at(cx_z, cy_z, z_sampler)
         _add_box_prim(bm_hor, (cx_z, cy_z, zg_z - 0.15), (xs1 - xs0 + 180.0, ys1 - ys0 + 180.0, 1.4), yaw=0.0, mat_index=5)
 
     hor_count = 0
-    for xs0, xs1, ys0, ys1, stx, sty, h_min, h_max, m_pref in horizon_zones:
+    for xs0, xs1, ys0, ys1, stx, sty, h_min, h_max, m_pref, is_historic in horizon_zones:
         gx = xs0
         while gx <= xs1:
             gy = ys0
             while gy <= ys1:
                 hs = _det_hash(gx, gy, salt=81)
-                if hs > 0.22:
-                    jx = gx + (_det_hash(gx, gy, salt=82) - 0.5) * 32.0
-                    jy = gy + (_det_hash(gx, gy, salt=83) - 0.5) * 32.0
+                if hs > 0.24:
+                    jx = gx + (_det_hash(gx, gy, salt=82) - 0.5) * 30.0
+                    jy = gy + (_det_hash(gx, gy, salt=83) - 0.5) * 30.0
                     zg = _ground_z_at(jx, jy, z_sampler) - 0.7
-                    bh = h_min + (h_max - h_min) * _det_hash(gx, gy, salt=84)
-                    bw = 56.0 + 36.0 * _det_hash(gx, gy, salt=85)
-                    bd = 18.0 + 10.0 * _det_hash(gx, gy, salt=86)
-                    byaw = 0.20 + (math.pi * 0.5 if _det_hash(gx, gy, salt=87) > 0.5 else 0.0)
-                    ch, sh = math.cos(byaw), math.sin(byaw)
-                    wm = m_pref if hs < 0.78 else 2
-                    # Main perimeter bar + perpendicular courtyard wing (authentic St. Petersburg block silhouette)
-                    _add_box_prim(bm_hor, (jx, jy, zg + bh * 0.5), (bw, bd, bh), yaw=byaw, mat_index=wm)
-                    if _det_hash(gx, gy, salt=89) > 0.25:
-                        wx = jx + (bw * 0.36) * ch - (bd * 1.15) * sh
-                        wy = jy + (bw * 0.36) * sh + (bd * 1.15) * ch
-                        bh2 = bh * (0.76 + 0.26 * _det_hash(gx, gy, salt=90))
-                        _add_box_prim(bm_hor, (wx, wy, zg + bh2 * 0.5), (bd, bw * 0.72, bh2), yaw=byaw, mat_index=wm)
+                    sh = _det_hash(gx, gy, salt=84)
+                    sw = _det_hash(gx, gy, salt=85)
+                    sd = _det_hash(gx, gy, salt=86)
+                    bh = h_min + (h_max - h_min) * sh
+                    # Varied historic street-grid azimuths across Vasilievsky vs Petrogradskaya vs Komendantsky
+                    zone_az = (math.radians(-18.0) if jy < -3400.0 else math.radians(14.0)) if is_historic else math.radians(11.0)
+                    byaw = zone_az + (_det_hash(gx, gy, salt=482) - 0.5) * 0.14 + (math.pi * 0.5 if _det_hash(gx, gy, salt=87) > 0.5 else 0.0)
+                    ch, sh_a = math.cos(byaw), math.sin(byaw)
+                    roof_m = 6 if (_det_hash(gx, gy, salt=483) > 0.44) else 7
+
+                    if is_historic:
+                        # Authentic St. Petersburg Historic Perimeter Courtyard + Pitched Standing-Seam Roofs
+                        bw = 54.0 + 34.0 * sw
+                        bd = 16.0 + 7.0 * sd
+                        wm = 0 if hs < 0.78 else 8
+                        _add_box_prim(bm_hor, (jx, jy, zg + bh * 0.5), (bw, bd, bh), yaw=byaw, mat_index=wm)
+                        _add_pitched_hip_roof(
+                            bm_hor, jx, jy, zg + bh, bw, bd, 3.6 + 2.4 * sh, byaw,
+                            mat_roof=roof_m, mat_cornice=3, mansard_flat=(sw > 0.65),
+                        )
+                        # Perpendicular historic courtyard wing with matching pitched roof
+                        if _det_hash(gx, gy, salt=89) > 0.22:
+                            wx = jx + (bw * 0.36) * ch - (bd * 1.18) * sh_a
+                            wy = jy + (bw * 0.36) * sh_a + (bd * 1.18) * ch
+                            bh2 = bh * (0.84 + 0.16 * _det_hash(gx, gy, salt=90))
+                            bw2 = bw * 0.68
+                            _add_box_prim(bm_hor, (wx, wy, zg + bh2 * 0.5), (bd, bw2, bh2), yaw=byaw, mat_index=wm)
+                            _add_pitched_hip_roof(
+                                bm_hor, wx, wy, zg + bh2, bd, bw2, 3.2 + 2.0 * sd, byaw,
+                                mat_roof=roof_m, mat_cornice=3, mansard_flat=(sd > 0.65),
+                            )
+                        # Classic Petrogradskaya Art Nouveau corner turret / cupola on select intersections (~18%)
+                        if _det_hash(gx, gy, salt=485) > 0.82:
+                            tx = jx - (bw * 0.44) * ch - (bd * 0.40) * sh_a
+                            ty = jy - (bw * 0.44) * sh_a + (bd * 0.40) * ch
+                            _add_disc_prism(bm_hor, tx, ty, 3.8, 3.6, zg + bh, zg + bh + 4.8, segments=8, mat_side=wm, mat_top=roof_m)
+                            _add_disc_prism(bm_hor, tx, ty, 4.1, 0.25, zg + bh + 4.8, zg + bh + 10.5, segments=8, mat_side=roof_m, mat_top=roof_m)
+                    else:
+                        # Contemporary Komendantsky / Kalininsky / Baltic Pearl stepped residential tower clusters
+                        bw = 46.0 + 30.0 * sw
+                        bd = 16.0 + 7.0 * sd
+                        wm = m_pref if hs < 0.58 else (9 if m_pref == 8 else 8) if hs < 0.86 else 2
+                        _add_spb_modern_tower_block(
+                            bm_hor, jx, jy, zg, bw, bd, bh, byaw,
+                            mat_wall=wm, mat_trim=3, mat_glass=10, mat_plinth=3, mat_roof_accent=roof_m, seed=sh,
+                            add_balconies=False,
+                        )
+                        if _det_hash(gx, gy, salt=89) > 0.28:
+                            wx = jx + (bw * 0.36) * ch - (bd * 1.15) * sh_a
+                            wy = jy + (bw * 0.36) * sh_a + (bd * 1.15) * ch
+                            bh2 = bh * (0.74 + 0.24 * _det_hash(gx, gy, salt=90))
+                            _add_spb_modern_tower_block(
+                                bm_hor, wx, wy, zg, bd, bw * 0.68, bh2, byaw,
+                                mat_wall=wm, mat_trim=3, mat_glass=10, mat_plinth=3, mat_roof_accent=roof_m, seed=sd,
+                                add_balconies=False,
+                            )
                     hor_count += 1
-                    if _det_hash(gx, gy, salt=88) > 0.65:
+                    if _det_hash(gx, gy, salt=88) > 0.68:
                         _add_disc_prism(bm_hor, jx + bw * 0.42, jy, 0.9, 0.9, zg + 3.5, zg + 5.0, segments=6, mat_side=4, mat_top=4, cap_bot=True)
                 gy += sty
             gx += stx
 
     obj_hor = _finalize_bmesh_obj(
         bm_hor, "Mesh_SPB_City_Horizon_Skyline", "SPB_City_Horizon_Skyline",
-        parent_col, [mat_city, mat_hor_muted, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd], stage=1,
+        parent_col, [mat_city, mat_hor_muted, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_roof_green, mat_roof_terra, mat_cream, mat_grey, mat_office_sky], stage=1,
     )
     if obj_hor:
         obj_hor["horizon_buildings_count"] = hor_count

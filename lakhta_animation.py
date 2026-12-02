@@ -1198,7 +1198,7 @@ def animate_construction_growth(geo_dict, materials_dict, scene):
         ("plaza_warm_led", 2.40),
         ("plaza_prism_skylight", 0.80),
         ("promenade_blue_led", 2.20),
-        ("osm_city_building", 0.90),
+        ("osm_city_building", 0.72),
     ]
     for m_key, max_str in evening_mats:
         mat_pod = materials_dict.get(m_key)

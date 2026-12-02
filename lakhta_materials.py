@@ -1772,21 +1772,21 @@ def create_osm_city_building_material(name="Mat_OSM_City_Building") -> bpy.types
     sep_bcol.location = (-520, 260)
     links.new(vor_block.outputs["Color"], sep_bcol.inputs["Color"])
 
-    # Desaturated authentic St. Petersburg facade palette (zero cartoon saturation)
+    # Desaturated authentic St. Petersburg historic + contemporary facade palette (zero cartoon saturation)
     ramp_bldg = nodes.new("ShaderNodeValToRGB")
     ramp_bldg.location = (-320, 280)
     el0 = ramp_bldg.color_ramp.elements[0]
-    el0.position = 0.08
-    el0.color = (0.40, 0.36, 0.30, 1.0)  # Muted Petersburg warm plaster
+    el0.position = 0.06
+    el0.color = (0.48, 0.44, 0.35, 1.0)  # Petersburg pale ochre-cream plaster
     el1 = ramp_bldg.color_ramp.elements[1]
-    el1.position = 0.92
-    el1.color = (0.30, 0.21, 0.18, 1.0)  # Desaturated clinker brick
+    el1.position = 0.94
+    el1.color = (0.37, 0.30, 0.26, 1.0)  # Muted sand-taupe brick / dusty rose stucco
     e_sage = ramp_bldg.color_ramp.elements.new(0.28)
-    e_sage.color = (0.33, 0.35, 0.34, 1.0)  # Cool grey-sage stucco
-    e_cream = ramp_bldg.color_ramp.elements.new(0.52)
-    e_cream.color = (0.49, 0.47, 0.42, 1.0)  # Warm pale travertine/limestone
-    e_slate = ramp_bldg.color_ramp.elements.new(0.74)
-    e_slate.color = (0.24, 0.26, 0.29, 1.0)  # Contemporary concrete/slate
+    e_sage.color = (0.36, 0.40, 0.38, 1.0)  # Classic Petrogradskaya pale sage-grey stucco
+    e_cream = ramp_bldg.color_ramp.elements.new(0.54)
+    e_cream.color = (0.54, 0.51, 0.46, 1.0)  # Warm pale limestone / travertine
+    e_slate = ramp_bldg.color_ramp.elements.new(0.76)
+    e_slate.color = (0.32, 0.34, 0.37, 1.0)  # Cool Nordic putty-grey concrete
     links.new(sep_bcol.outputs["Red"], ramp_bldg.inputs["Fac"])
 
     # Multi-scale masonry/panel grain + OIDN-resilient plaster relief + AO cornice weathering
@@ -1895,20 +1895,28 @@ def create_osm_city_building_material(name="Mat_OSM_City_Building") -> bpy.types
     has_blind = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_frac, blind_thresh, loc=(460, -1380)), _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.56, loc=(460, -1260)), loc=(600, -1320))
     glass_cavity = _mix_rgba(nodes, links, has_blind, (0.015, 0.025, 0.040, 1.0), (0.075, 0.082, 0.090, 1.0), loc=(640, -1180))
 
-    # Roof tones (muted zinc / gravel bitumen / dark slate)
+    # Roof tones (authentic St. Petersburg standing-seam zinc, muted moss-green, dark slate & iron-oxide)
     roof_ramp = nodes.new("ShaderNodeValToRGB")
     roof_ramp.location = (120, 420)
-    roof_ramp.color_ramp.elements[0].position = 0.15
-    roof_ramp.color_ramp.elements[0].color = (0.14, 0.15, 0.17, 1.0)
-    roof_ramp.color_ramp.elements[1].position = 0.85
-    roof_ramp.color_ramp.elements[1].color = (0.24, 0.23, 0.22, 1.0)
+    roof_ramp.color_ramp.elements[0].position = 0.12
+    roof_ramp.color_ramp.elements[0].color = (0.14, 0.19, 0.17, 1.0)  # Classic SPb painted slate-green metal
+    roof_ramp.color_ramp.elements[1].position = 0.88
+    roof_ramp.color_ramp.elements[1].color = (0.25, 0.18, 0.16, 1.0)  # Muted iron-oxide roof metal
+    r_zinc = roof_ramp.color_ramp.elements.new(0.45)
+    r_zinc.color = (0.20, 0.22, 0.24, 1.0)                             # Weathered Baltic zinc-grey
+    r_slate = roof_ramp.color_ramp.elements.new(0.70)
+    r_slate.color = (0.15, 0.16, 0.18, 1.0)                            # Dark bituminous / slate roof
     links.new(sep_bcol.outputs["Green"], roof_ramp.inputs["Fac"])
 
-    facade_vs_roof = _mix_rgba(nodes, links, is_wall, roof_ramp.outputs["Color"], wall_ao.outputs[2], loc=(620, 260))
+    # Horizontal floor-slab cornice shadow band (breaks flat vertical extrusion look)
+    is_cornice = _math_op(nodes, links, "LESS_THAN", v_frac, 0.085, loc=(460, 120))
+    wall_cornice = _mix_rgba(nodes, links, _math_op(nodes, links, "MULTIPLY", is_cornice, 0.35, loc=(520, 120)), wall_ao.outputs[2], (0.14, 0.14, 0.15, 1.0), loc=(560, 220))
+
+    facade_vs_roof = _mix_rgba(nodes, links, is_wall, roof_ramp.outputs["Color"], wall_cornice, loc=(620, 260))
     base_col_final = _mix_rgba(nodes, links, win_mask, facade_vs_roof, glass_cavity, loc=(760, 220))
     links.new(base_col_final, bsdf.inputs["Base Color"])
 
-    wall_rough = _mix_float(nodes, links, r_stucco.outputs["Color"], 0.70, 0.88, loc=(520, 40))
+    wall_rough = _mix_float(nodes, links, r_stucco.outputs["Color"], 0.68, 0.86, loc=(520, 40))
     glass_rough = _mix_float(nodes, links, wn_win.outputs["Value"], 0.03, 0.06, loc=(520, -40))
     rough_final = _mix_float(nodes, links, win_mask, wall_rough, glass_rough, loc=(720, 40))
     links.new(rough_final, bsdf.inputs["Roughness"])
@@ -1938,20 +1946,26 @@ def create_osm_city_building_material(name="Mat_OSM_City_Building") -> bpy.types
     lw.location = (140, -1320)
     lw.inputs["Blend"].default_value = 0.42
 
-    apt_on = _math_op(nodes, links, "GREATER_THAN", wn.outputs["Value"], 0.60, loc=(340, -920))
-    win_on = _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.22, loc=(340, -1160))
-    lit_thresh = _math_op(nodes, links, "MULTIPLY", apt_on, win_on, loc=(500, -1000))
-    lit_bright = _math_op(nodes, links, "MULTIPLY", lit_thresh, _mix_float(nodes, links, lw.outputs["Facing"], 0.45, 1.0, loc=(340, -1300)), loc=(660, -980))
-    lit_mask = _math_op(nodes, links, "MULTIPLY", win_mask, lit_bright, loc=(720, -760))
+    # Natural St. Petersburg night occupancy (~16% lit apartments with organic 0.18..1.0 brightness spread + warm retail plinth)
+    apt_on = _math_op(nodes, links, "GREATER_THAN", wn.outputs["Value"], 0.77, loc=(340, -920))
+    win_on = _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.28, loc=(340, -1160))
+    room_dim = _mix_float(nodes, links, wn_win.outputs["Value"], 0.18, 1.0, loc=(420, -1080))
+    lit_upper = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "MULTIPLY", apt_on, win_on, loc=(500, -1000)), room_dim, loc=(580, -1020))
+    is_ground_retail = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "LESS_THAN", v_wall, 4.4, loc=(340, -1420)), _math_op(nodes, links, "GREATER_THAN", wn.outputs["Value"], 0.58, loc=(340, -1500)), loc=(500, -1440))
+    lit_thresh = _math_op(nodes, links, "MAXIMUM", lit_upper, _math_op(nodes, links, "MULTIPLY", is_ground_retail, 0.55, loc=(580, -1440)), loc=(620, -1120))
+    lit_bright = _math_op(nodes, links, "MULTIPLY", lit_thresh, _mix_float(nodes, links, lw.outputs["Facing"], 0.42, 1.0, loc=(340, -1300)), loc=(680, -980))
+    lit_mask = _math_op(nodes, links, "MULTIPLY", win_mask, lit_bright, loc=(740, -760))
 
     ramp_temp = nodes.new("ShaderNodeValToRGB")
     ramp_temp.location = (440, -820)
-    ramp_temp.color_ramp.elements[0].position = 0.18
-    ramp_temp.color_ramp.elements[0].color = (1.0, 0.68, 0.32, 1.0)
-    ramp_temp.color_ramp.elements[1].position = 0.88
-    ramp_temp.color_ramp.elements[1].color = (0.94, 0.90, 0.82, 1.0)
-    e_mid = ramp_temp.color_ramp.elements.new(0.68)
-    e_mid.color = (1.0, 0.84, 0.56, 1.0)
+    ramp_temp.color_ramp.elements[0].position = 0.15
+    ramp_temp.color_ramp.elements[0].color = (1.0, 0.65, 0.28, 1.0)   # 2700K warm amber living room
+    ramp_temp.color_ramp.elements[1].position = 0.94
+    ramp_temp.color_ramp.elements[1].color = (0.76, 0.87, 1.0, 1.0)   # 5500K occasional cool TV / study
+    e_mid = ramp_temp.color_ramp.elements.new(0.55)
+    e_mid.color = (1.0, 0.83, 0.54, 1.0)                              # 3200K cozy warm white
+    e_hi = ramp_temp.color_ramp.elements.new(0.82)
+    e_hi.color = (0.95, 0.93, 0.86, 1.0)                              # 4000K neutral kitchen
     links.new(wn.outputs["Value"], ramp_temp.inputs["Fac"])
 
     em_col_final = _mix_rgba(nodes, links, lit_mask, (0.0, 0.0, 0.0, 1.0), ramp_temp.outputs["Color"], loc=(740, -600))
@@ -3750,6 +3764,38 @@ def _create_primorsky_residential_material(
         loc=(180, 160),
     )
 
+    # Per-building XY block architectural tone variation so adjacent towers never look identical
+    comb_blk = nodes.new("ShaderNodeCombineXYZ")
+    comb_blk.location = (-360, 320)
+    links.new(sep_pos.outputs["X"], comb_blk.inputs["X"])
+    links.new(sep_pos.outputs["Y"], comb_blk.inputs["Y"])
+    vor_blk = nodes.new("ShaderNodeTexVoronoi")
+    vor_blk.location = (-180, 320)
+    vor_blk.feature = "F1"
+    vor_blk.inputs["Scale"].default_value = 0.014
+    vor_blk.inputs["Randomness"].default_value = 0.85
+    links.new(comb_blk.outputs["Vector"], vor_blk.inputs["Vector"])
+    sep_blk = nodes.new("ShaderNodeSeparateColor")
+    sep_blk.location = (-20, 320)
+    links.new(vor_blk.outputs["Color"], sep_blk.inputs["Color"])
+    blk_tint_ramp = nodes.new("ShaderNodeValToRGB")
+    blk_tint_ramp.location = (120, 420)
+    blk_tint_ramp.color_ramp.elements[0].position = 0.08
+    blk_tint_ramp.color_ramp.elements[0].color = (0.80, 0.81, 0.84, 1.0)
+    blk_tint_ramp.color_ramp.elements[1].position = 0.92
+    blk_tint_ramp.color_ramp.elements[1].color = (1.16, 1.13, 1.08, 1.0)
+    e_bt = blk_tint_ramp.color_ramp.elements.new(0.50)
+    e_bt.color = (1.0, 0.99, 0.98, 1.0)
+    links.new(sep_blk.outputs["Red"], blk_tint_ramp.inputs["Fac"])
+
+    wall_tone_var = nodes.new("ShaderNodeMix")
+    wall_tone_var.data_type = "RGBA"
+    wall_tone_var.blend_type = "MULTIPLY"
+    wall_tone_var.location = (240, 220)
+    wall_tone_var.inputs[0].default_value = 0.90
+    links.new(wall_tone_raw, wall_tone_var.inputs[6])
+    links.new(blk_tint_ramp.outputs["Color"], wall_tone_var.inputs[7])
+
     ao = nodes.new("ShaderNodeAmbientOcclusion")
     ao.location = (180, 320)
     ao.samples = 4
@@ -3759,7 +3805,7 @@ def _create_primorsky_residential_material(
     ao_mult.blend_type = "MULTIPLY"
     ao_mult.location = (340, 200)
     ao_mult.inputs[0].default_value = 0.82
-    links.new(wall_tone_raw, ao_mult.inputs[6])
+    links.new(wall_tone_var.outputs[2], ao_mult.inputs[6])
     links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.62, 0.61, 0.60, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(320, 320)), ao_mult.inputs[7])
 
     # Metric 2.2m x 3.0m window & glazed loggia openings above 2.4m ground podium
@@ -3854,11 +3900,15 @@ def _create_primorsky_residential_material(
     deep_room = _mix_rgba(nodes, links, is_loggia, (0.015, 0.024, 0.038, 1.0), (0.036, 0.058, 0.082, 1.0), loc=(460, -900))
     glass_cavity = _mix_rgba(nodes, links, has_blind, deep_room, curtain_pal.outputs["Color"], loc=(660, -1120))
 
-    facade_vs_roof = _mix_rgba(nodes, links, is_wall, roof_col, ao_mult.outputs[2], loc=(480, 200))
+    # Horizontal slab/balcony cornice rhythm + glazed loggia balustrade tint
+    is_slab_band = _math_op(nodes, links, "LESS_THAN", v_frac, 0.08, loc=(380, 80))
+    wall_with_slab = _mix_rgba(nodes, links, _math_op(nodes, links, "MULTIPLY", is_slab_band, 0.32, loc=(440, 80)), ao_mult.outputs[2], (0.14, 0.15, 0.17, 1.0), loc=(460, 180))
+
+    facade_vs_roof = _mix_rgba(nodes, links, is_wall, roof_col, wall_with_slab, loc=(520, 200))
     base_final = _mix_rgba(nodes, links, win_mask, facade_vs_roof, glass_cavity, loc=(660, 180))
     links.new(base_final, bsdf.inputs["Base Color"])
 
-    wall_rough = 0.80 if use_brick else 0.48
+    wall_rough = 0.78 if use_brick else 0.46
     glass_rough = _mix_float(nodes, links, wn_win.outputs["Value"], 0.03, 0.06, loc=(480, 20))
     links.new(_mix_float(nodes, links, win_mask, wall_rough, glass_rough, loc=(660, 20)), bsdf.inputs["Roughness"])
     links.new(_mix_float(nodes, links, win_mask, 0.0, 0.16, loc=(660, -80)), bsdf.inputs["Metallic"])
@@ -3883,8 +3933,10 @@ def _create_primorsky_residential_material(
     links.new(_mix_float(nodes, links, win_mask, wall_h, _math_op(nodes, links, "SUBTRACT", pane_tilt, 0.40, loc=(540, -240)), loc=(580, -200)), bump.inputs["Height"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
-    apt_lit = _math_op(nodes, links, "GREATER_THAN", wn_apt.outputs["Value"], 0.62, loc=(320, -860))
-    win_lit = _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.22, loc=(320, -1100))
+    # Natural St. Petersburg residential night occupancy (~16.5% lit apartments, organic 0.18..1.0 room brightness + warm ground lobby)
+    apt_lit = _math_op(nodes, links, "GREATER_THAN", wn_apt.outputs["Value"], 0.77, loc=(320, -860))
+    win_lit = _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.28, loc=(320, -1100))
+    room_dim = _mix_float(nodes, links, wn_win.outputs["Value"], 0.18, 1.0, loc=(420, -1040))
 
     ceil_ramp = nodes.new("ShaderNodeValToRGB")
     ceil_ramp.location = (140, -680)
@@ -3894,21 +3946,36 @@ def _create_primorsky_residential_material(
     ceil_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     links.new(v_frac, ceil_ramp.inputs["Fac"])
 
+    lit_upper = _math_op(
+        nodes, links, "MULTIPLY",
+        _math_op(nodes, links, "MULTIPLY", apt_lit, win_lit, loc=(460, -960)),
+        room_dim,
+        loc=(520, -900),
+    )
+    is_lobby_glow = _math_op(
+        nodes, links, "MULTIPLY",
+        _math_op(nodes, links, "LESS_THAN", v_wall, 4.5, loc=(340, -1380)),
+        _math_op(nodes, links, "GREATER_THAN", wn_apt.outputs["Value"], 0.56, loc=(340, -1460)),
+        loc=(480, -1400),
+    )
+    lit_comb = _math_op(nodes, links, "MAXIMUM", lit_upper, _math_op(nodes, links, "MULTIPLY", is_lobby_glow, 0.55, loc=(560, -1400)), loc=(580, -840))
     lit_mask = _math_op(
         nodes, links, "MULTIPLY",
-        _math_op(nodes, links, "MULTIPLY", win_mask, _math_op(nodes, links, "MULTIPLY", apt_lit, win_lit, loc=(460, -960)), loc=(580, -760)),
+        _math_op(nodes, links, "MULTIPLY", win_mask, lit_comb, loc=(620, -760)),
         ceil_ramp.outputs["Color"],
         loc=(680, -680),
     )
 
     temp_ramp = nodes.new("ShaderNodeValToRGB")
     temp_ramp.location = (380, -700)
-    temp_ramp.color_ramp.elements[0].position = 0.20
-    temp_ramp.color_ramp.elements[0].color = (1.0, 0.68, 0.32, 1.0)
-    temp_ramp.color_ramp.elements[1].position = 0.88
-    temp_ramp.color_ramp.elements[1].color = (0.94, 0.90, 0.82, 1.0)
-    e_mid = temp_ramp.color_ramp.elements.new(0.68)
-    e_mid.color = (1.0, 0.84, 0.56, 1.0)
+    temp_ramp.color_ramp.elements[0].position = 0.16
+    temp_ramp.color_ramp.elements[0].color = (1.0, 0.65, 0.28, 1.0)
+    temp_ramp.color_ramp.elements[1].position = 0.94
+    temp_ramp.color_ramp.elements[1].color = (0.76, 0.87, 1.0, 1.0)
+    e_mid = temp_ramp.color_ramp.elements.new(0.56)
+    e_mid.color = (1.0, 0.83, 0.54, 1.0)
+    e_hi = temp_ramp.color_ramp.elements.new(0.82)
+    e_hi.color = (0.95, 0.93, 0.86, 1.0)
     links.new(wn_apt.outputs["Value"], temp_ramp.inputs["Fac"])
 
     em_col = _mix_rgba(nodes, links, lit_mask, (0.0, 0.0, 0.0, 1.0), temp_ramp.outputs["Color"], loc=(700, -500))
@@ -3924,35 +3991,100 @@ def _create_primorsky_residential_material(
 
 
 def create_primorsky_brick_warm_material(name="Mat_Primorsky_Brick_Warm") -> bpy.types.Material:
-    """Muted Petersburg clinker-brick Primorsky residential towers with Fresnel glazing & night flats."""
+    """Desaturated Petersburg sand-taupe clinker-brick Primorsky towers with Fresnel glazing & organic night flats."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.28, 0.16, 0.12, 1.0),
-        col_b=(0.36, 0.21, 0.16, 1.0),
-        roof_col=(0.18, 0.18, 0.19, 1.0),
+        col_a=(0.34, 0.25, 0.20, 1.0),
+        col_b=(0.43, 0.33, 0.27, 1.0),
+        roof_col=(0.18, 0.19, 0.20, 1.0),
         use_brick=True,
     )
 
 
 def create_primorsky_porcelain_cream_material(name="Mat_Primorsky_Porcelain_Cream") -> bpy.types.Material:
-    """Warm limestone/travertine ventilated porcelain Primorsky towers with Fresnel glazing."""
+    """Warm limestone/champagne ventilated porcelain Primorsky towers with Fresnel glazing."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.48, 0.45, 0.39, 1.0),
-        col_b=(0.56, 0.52, 0.46, 1.0),
-        roof_col=(0.20, 0.20, 0.21, 1.0),
+        col_a=(0.50, 0.47, 0.41, 1.0),
+        col_b=(0.59, 0.56, 0.50, 1.0),
+        roof_col=(0.20, 0.20, 0.22, 1.0),
         use_brick=False,
     )
 
 
 def create_primorsky_porcelain_grey_material(name="Mat_Primorsky_Porcelain_Grey") -> bpy.types.Material:
-    """Cool architectural slate-grey concrete/porcelain Primorsky towers & Lakhta Plaza facades."""
+    """Cool architectural Nordic slate-grey concrete/porcelain Primorsky towers & Lakhta Plaza facades."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.24, 0.26, 0.29, 1.0),
-        col_b=(0.33, 0.35, 0.39, 1.0),
-        roof_col=(0.15, 0.16, 0.18, 1.0),
+        col_a=(0.29, 0.31, 0.34, 1.0),
+        col_b=(0.39, 0.41, 0.45, 1.0),
+        roof_col=(0.17, 0.18, 0.20, 1.0),
         use_brick=False,
+    )
+
+
+def _create_spb_standing_seam_roof_material(name: str, col_a: tuple, col_b: tuple, metallic: float = 0.28) -> bpy.types.Material:
+    """Authentic St. Petersburg historic standing-seam pitched/mansard metal roof shader (zero TEX_IMAGE)."""
+    mat = make_clean_material(name)
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (340, 0)
+    bsdf.inputs["Metallic"].default_value = metallic
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-560, 0)
+
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.location = (-320, 120)
+    noise.inputs["Scale"].default_value = 0.16
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.65
+    links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    wave = nodes.new("ShaderNodeTexWave")
+    wave.location = (-320, -120)
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "X"
+    wave.inputs["Scale"].default_value = 1.4
+    wave.inputs["Distortion"].default_value = 0.0
+    links.new(geom.outputs["Position"], wave.inputs["Vector"])
+
+    base_col = _mix_rgba(nodes, links, noise.outputs["Fac"], col_a, col_b, loc=(40, 140))
+    links.new(base_col, bsdf.inputs["Base Color"])
+    links.new(_mix_float(nodes, links, noise.outputs["Fac"], 0.40, 0.62, loc=(40, -20)), bsdf.inputs["Roughness"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (100, -180)
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.03
+    links.new(wave.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_spb_roof_zinc_green_material(name="Mat_SPB_Roof_Zinc_Green") -> bpy.types.Material:
+    """Classic St. Petersburg painted Baltic slate-green / weathered zinc standing-seam pitched roof."""
+    return _create_spb_standing_seam_roof_material(
+        name=name,
+        col_a=(0.13, 0.19, 0.17, 1.0),
+        col_b=(0.21, 0.24, 0.24, 1.0),
+        metallic=0.30,
+    )
+
+
+def create_spb_roof_terracotta_slate_material(name="Mat_SPB_Roof_Terracotta_Slate") -> bpy.types.Material:
+    """Classic St. Petersburg muted iron-oxide / dark charcoal-slate mansard standing-seam roof."""
+    return _create_spb_standing_seam_roof_material(
+        name=name,
+        col_a=(0.24, 0.16, 0.14, 1.0),
+        col_b=(0.17, 0.17, 0.19, 1.0),
+        metallic=0.22,
     )
 
 
@@ -19888,6 +20020,8 @@ def create_all_materials() -> dict:
         "primorsky_brick_warm": create_primorsky_brick_warm_material(),
         "primorsky_porcelain_cream": create_primorsky_porcelain_cream_material(),
         "primorsky_porcelain_grey": create_primorsky_porcelain_grey_material(),
+        "spb_roof_zinc_green": create_spb_roof_zinc_green_material(),
+        "spb_roof_terracotta_slate": create_spb_roof_terracotta_slate_material(),
         "cottage_wall_wood": create_cottage_wall_wood_material(),
         "cottage_roof_slate": create_cottage_roof_slate_material(),
         "kz2_curtain_wall": create_kz2_curtain_wall_material(),

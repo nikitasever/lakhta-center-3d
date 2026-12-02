@@ -237,9 +237,9 @@ def animate_exterior_evening_materials(materials, dusk_start=1265, total_frames=
         return
     # (material_key, [(frame_offset_from_dusk_start, strength), ...])
     curves = {
-        "primorsky_brick_warm": [(-5, 0.0), (35, 0.55), (85, 1.15), (160, 1.55)],
-        "primorsky_porcelain_cream": [(-5, 0.0), (35, 0.55), (85, 1.15), (160, 1.55)],
-        "primorsky_porcelain_grey": [(-5, 0.0), (35, 0.55), (85, 1.15), (160, 1.55)],
+        "primorsky_brick_warm": [(-5, 0.0), (35, 0.38), (85, 0.85), (160, 1.15)],
+        "primorsky_porcelain_cream": [(-5, 0.0), (35, 0.38), (85, 0.85), (160, 1.15)],
+        "primorsky_porcelain_grey": [(-5, 0.0), (35, 0.38), (85, 0.85), (160, 1.15)],
         "cottage_wall_wood": [(-5, 0.0), (35, 0.35), (85, 0.85), (160, 1.10)],
         "olgino_window_warm": [(-5, 0.0), (35, 0.85), (85, 1.45), (160, 1.95)],
         "kz2_curtain_wall": [(-5, 0.0), (35, 0.22), (85, 0.40), (160, 0.55)],

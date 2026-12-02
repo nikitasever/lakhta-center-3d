@@ -228,6 +228,13 @@ def main():
         ("s42_09_b13_coastal_corridor_f1218.png", 1218, True, None, None, None),
         ("s42_10_b14_golden_flags_f1303.png", 1303, True, None, None, None),
         ("s42_11_b15_night_finale_f1410.png", 1410, True, None, None, None),
+        # Sprint 43: Background City Districts Upgrade (Primorsky, Vasilievsky Namyv VO, Historic Petrogradskaya/VO & Night Windows)
+        ("s43_01_obs83_city_skyline_f860.png", 860, True, None, None, None),
+        ("s43_02_spire_primorsky_day_f948.png", 948, True, None, None, None),
+        ("s43_03_primorsky_districts_aerial_f1120.png", 1120, False, (1850.0, 260.0, 185.0), (2850.0, 320.0, 35.0), 24.0),
+        ("s43_04_vasilievsky_petrogradskaya_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        ("s43_05_golden_flags_city_f1303.png", 1303, True, None, None, None),
+        ("s43_06_night_city_windows_f1410.png", 1410, True, None, None, None),
     ]
 
     only_arg = None
