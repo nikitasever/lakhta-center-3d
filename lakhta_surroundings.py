@@ -1636,11 +1636,11 @@ def _regional_z_eval(x, y):
     # Zero undulations inside 2220m (keeps Olgino & Razliv untouched), gently rolling outside 2220m..2700m
     r_h = min(1.0, max(0.0, (max(abs(x), abs(y)) - 2220.0) / 480.0))
     s_h = 0.5 - 0.5 * math.cos(math.pi * r_h)
-    # Flatten St. Petersburg Neva Delta (Krestovsky, Petrovsky, Namyv VO, Vasilievsky, Petrogradskaya & Central SPb:
-    # 1780<=x<=12800, -7600<=y<=-1060, feathered cleanly over 350m outside) so the entire river delta sits at
-    # authentic flat St. Petersburg coastal elevation z_land ~ 0.28m (zero sine-wave bumps clipping Malaya Neva!).
+    # Flatten St. Petersburg Neva Delta (Elagin, Krestovsky, Petrovsky, Namyv VO, Vasilievsky, Petrogradskaya & Central SPb:
+    # 1780<=x<=12800, -7600<=y<=-250, feathered cleanly over 350m outside) so the entire river delta sits at
+    # authentic flat St. Petersburg coastal elevation z_land ~ 0.28m (zero sine-wave bumps clipping Malaya/Bolshaya/Srednyaya Nevka!).
     dk_x = max(0.0, 1780.0 - x, x - 12800.0)
-    dk_y = max(0.0, -7600.0 - y, y - (-1060.0))
+    dk_y = max(0.0, -7600.0 - y, y - (-250.0))
     dk = math.hypot(dk_x, dk_y)
     t_kres = min(1.0, dk / 350.0)
     s_kres = 0.5 - 0.5 * math.cos(math.pi * t_kres)
@@ -2631,6 +2631,8 @@ def build_boreal_forest_and_wetlands(parent_col, osm_data, wf_data, mats, z_samp
             continue
         if 2580.0 <= rx <= 3360.0 and -1980.0 <= ry <= -1120.0:
             continue  # Handled by lush photorealistic Victory Park woodland below
+        if rx >= 1950.0 and -1220.0 <= ry <= -360.0:
+            continue  # Handled cleanly by Bolshaya/Srednyaya Nevka rivers & Elagin Island (CPKiO)
         if rx >= 2050.0 and ry <= -1960.0:
             continue  # Handled cleanly by Namyv VO, Malaya Neva water & Petrovsky/Historic SPb parks (zero trees in river!)
         if _pt_in_poly_list(rx, ry, water_polys):

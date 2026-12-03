@@ -247,6 +247,12 @@ def main():
         ("s45_02_malaya_neva_petrogradskaya_f1120.png", 1120, False, (2900.0, -2420.0, 210.0), (4950.0, -3550.0, 30.0), 26.0),
         ("s45_03_obs83_real_spb_panorama_f860.png", 860, True, None, None, None),
         ("s45_04_namyv_vasilievsky_twilight_f1380.png", 1380, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        # Sprint 46: Real Neva Delta (Bolshaya/Srednyaya Nevka, Elagin Island CPKiO, 2-Band Malaya Neva Embankments, Yacht Club, Sea Port & Lush Park 300)
+        ("s46_01_obs83_elagin_bolshaya_nevka_f860.png", 860, True, None, None, None),
+        ("s46_02_elagin_krestovsky_aerial_f1120.png", 1120, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
+        ("s46_03_malaya_neva_embankment_road_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        ("s46_04_malaya_neva_embankment_twilight_f1380.png", 1380, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        ("s46_05_park300_primorsky_lush_f1120.png", 1120, False, (420.0, -240.0, 175.0), (1450.0, -450.0, 15.0), 24.0),
     ]
 
     only_arg = None
