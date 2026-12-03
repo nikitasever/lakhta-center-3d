@@ -1785,18 +1785,16 @@ def _build_beach_props(col, mat_dict, z_sampler=None):
             _add_sunlounger(bm, (lx, ly, pz), yaw=bay_yaw + math.pi, mat_wood=4, mat_cushion=5)
             lounger_count += 1
 
-    # Piterland East Beach (5 umbrellas + 8 loungers = total 16 umbrellas & 28 loungers!)
-    east_u_list = (0.16, 0.33, 0.50, 0.68, 0.84)
+    # Piterland East Beach (11 umbrellas + 18 loungers — lively summer shoreline visible in s42_09!)
+    east_u_list = (0.08, 0.16, 0.24, 0.33, 0.41, 0.50, 0.59, 0.68, 0.76, 0.84, 0.92)
     for idx_u, u in enumerate(east_u_list):
-        inland_d = 10.5 + (idx_u % 2) * 3.8
+        inland_d = 9.5 + (idx_u % 3) * 3.6
         px, py, pz, bay_yaw = _beach_sample(PITERLAND_EAST_BEACH, u, inland_d, 26.0, 0.54)
         _add_beach_umbrella(
             bm, (px, py, pz), yaw=bay_yaw + 0.4 * idx_u, tilt=0.05,
-            radius=1.28, height=2.24, mat_canopy=0, mat_stripe_alt=1, mat_pole=2, mat_base=3,
+            radius=1.32, height=2.26, mat_canopy=0, mat_stripe_alt=1, mat_pole=2, mat_base=3,
         )
-        n_lng = 2 if lounger_count <= 26 else 1
-        if idx_u == 4:
-            n_lng = max(0, 28 - lounger_count)
+        n_lng = 2 if (idx_u % 3 != 2) else 1
         ca, sa = math.cos(bay_yaw), math.sin(bay_yaw)
         nx, ny = -sa, ca
         for li in range(n_lng):
@@ -2110,6 +2108,19 @@ def _build_promenade_props(col, mat_dict, z_sampler=None):
             bm, _lakhta_xy(lx, ly), yaw=math.radians(32.0) + 0.25 * idx_c,
             mat_table=0, mat_metal=1, mat_wood=2, mat_parasol=3, mat_parasol_alt=4,
         )
+    # d) Sprint 44: 10 outdoor café terrace sets framing Lakhta Amphitheater & Tower Plaza (`s42_08`)
+    #    Placed cleanly on flat plaza aprons flanking the Amphitheater & MFB terrace (zero camera collision!)
+    plaza_cafe_coords = (
+        (-56.0, -64.0, 0.43), (-49.0, -66.0, 0.43), (-42.0, -68.0, 0.43),
+        (-54.0, -56.0, 0.43), (-46.5, -58.0, 0.43),
+        (36.0, -66.0, 0.43), (43.0, -64.0, 0.43), (50.0, -62.0, 0.43),
+        (40.0, -56.0, 0.43), (47.5, -54.0, 0.43),
+    )
+    for idx_p, (px_c, py_c, pz_c) in enumerate(plaza_cafe_coords):
+        _add_cafe_table_set(
+            bm, (px_c, py_c, pz_c), yaw=math.radians(-15.0) + 0.35 * idx_p,
+            mat_table=0, mat_metal=1, mat_wood=2, mat_parasol=3, mat_parasol_alt=4,
+        )
 
     # ------------------------------------------------------------------
     # 2. 10 BACKLIT ST. PETERSBURG BLUE-AND-WHITE WAYFINDING TOTEMS
@@ -2164,6 +2175,22 @@ def _build_promenade_props(col, mat_dict, z_sampler=None):
         (_lakhta_xy(126.0, -37.0), math.radians(15.0), 3.4, 1.4, False),
         (_lakhta_xy(147.0, -23.5), math.radians(32.0), 2.5, 2.5, True),
         (_lakhta_xy(154.5, -18.0), math.radians(32.0), 2.5, 2.5, True),
+        # Sprint 44: 8 vibrant sculptural blooming planters framing Lakhta Amphitheater Plaza & Tower forecourt (`s42_08`)
+        ((-60.0, -72.0, 0.43), math.radians(22.0), 4.2, 1.8, False),
+        ((-36.0, -54.0, 0.43), math.radians(15.0), 3.2, 3.2, True),
+        ((-20.0, -52.0, 0.43), math.radians(0.0), 3.4, 3.4, True),
+        ((-4.0, -52.0, 0.43), math.radians(0.0), 3.4, 3.4, True),
+        ((14.0, -54.0, 0.43), math.radians(-15.0), 3.2, 3.2, True),
+        ((32.0, -58.0, 0.43), math.radians(-22.0), 4.2, 1.8, False),
+        ((56.0, -68.0, 0.43), math.radians(-25.0), 4.2, 1.8, False),
+        ((-12.0, -116.0, 0.16), 0.0, 3.6, 3.6, True),
+        # Sprint 44: 6 lush waterfront planters along Piterland / Yakhtenny Bridge north-west approach (`s44_04` bottom-left shore!)
+        ((1735.0, -830.0, max(0.55, _sample_ground_z(1735.0, -830.0, z_sampler, default_z=0.62))), math.radians(-22.0), 4.8, 2.2, False),
+        ((1762.0, -842.0, max(0.55, _sample_ground_z(1762.0, -842.0, z_sampler, default_z=0.62))), math.radians(-22.0), 4.8, 2.2, False),
+        ((1790.0, -855.0, max(0.55, _sample_ground_z(1790.0, -855.0, z_sampler, default_z=0.62))), math.radians(-22.0), 4.4, 2.2, False),
+        ((1815.0, -868.0, max(0.55, _sample_ground_z(1815.0, -868.0, z_sampler, default_z=0.62))), math.radians(-25.0), 3.6, 3.6, True),
+        ((1755.0, -808.0, max(0.55, _sample_ground_z(1755.0, -808.0, z_sampler, default_z=0.62))), math.radians(-20.0), 4.2, 2.0, False),
+        ((1788.0, -820.0, max(0.55, _sample_ground_z(1788.0, -820.0, z_sampler, default_z=0.62))), math.radians(-20.0), 4.2, 2.0, False),
     ]
     for f_i, (f_pos, f_yaw, f_len, f_wid, is_circ) in enumerate(flower_specs):
         _add_blooming_flowerbed(

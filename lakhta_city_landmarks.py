@@ -3595,41 +3595,77 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                 _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.02), (stx - 8.0, sty - 8.0, 0.24), yaw=0.0, mat_index=0)
                 _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.08), (stx - 22.0, sty - 22.0, 0.20), yaw=0.0, mat_index=1)
                 _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.14), (stx - 42.0, sty - 42.0, 0.16), yaw=0.0, mat_index=2)
-                # Sprint 36: Populate empty Primorsky superblock lawns in R<=2.2km (r2km_04!) w/ botanical trees, EPDM sports/playgrounds & lined parked cars!
-                if 1020.0 <= px_u <= 1980.0 and 120.0 <= py_u <= 820.0:
-                    # Keep clear of ТРЦ «Меркурий» footprint (X=[1470,1626], Y=[228,615])
+                # Sprint 44: Living St. Petersburg boulevards, road lane markings, crosswalks, lush trees, playgrounds & parked cars
+                # across ALL Primorsky superblocks (X=1020..4180m) — eliminating bare grey residential deserts!
+                if 1020.0 <= px_u <= 4180.0 and -260.0 <= py_u <= 1460.0:
+                    # Keep clear of ТРЦ «Меркурий» footprint (X=[1470,1626], Y=[228,615]) & Park 300
                     if not (1462.0 <= px_u <= 1632.0 and 220.0 <= py_u <= 622.0):
-                        # 6 Botanical branching trees framing the curbed green courtyard lawn
-                        for ti_u, (du_t, dv_t) in enumerate(((-28.0, -24.0), (28.0, -24.0), (-28.0, 24.0), (28.0, 24.0), (0.0, -28.0), (0.0, 28.0))):
+                        is_near_prim = (px_u <= 2250.0)
+                        # 1) Crisp white avenue lane dividers & zebra crosswalks along perimeter streets
+                        if px_u <= 3650.0:
+                            av_y = py_u - (sty * 0.5 - 2.0)
+                            for d_i in range(-3, 4):
+                                _add_box_prim(bm_prim_drives, (px_u + d_i * 14.0, av_y, zg_u + 0.155), (5.5, 0.22, 0.02), yaw=0.0, mat_index=15)
+                            # Zebra crosswalk bars at corner intersection
+                            cx_z = px_u - (stx * 0.5 - 8.0)
+                            for zb_i in range(5):
+                                _add_box_prim(bm_prim_drives, (cx_z, av_y - 2.8 + zb_i * 1.4, zg_u + 0.158), (3.4, 0.55, 0.02), yaw=0.0, mat_index=15)
+                            # Warm avenue streetlamps on block corners
+                            _add_lamp_unit(bm_prim_drives, px_u - (stx * 0.5 - 12.0), py_u - (sty * 0.5 - 12.0), zg_u + 0.18, pole_h=6.8, bulb_r=0.34, mat_pole=12, mat_bulb=8)
+                            _add_lamp_unit(bm_prim_drives, px_u + (stx * 0.5 - 12.0), py_u + (sty * 0.5 - 12.0), zg_u + 0.18, pole_h=6.8, bulb_r=0.34, mat_pole=12, mat_bulb=8)
+
+                        # 2) Lush boulevard & courtyard branching trees (birch/pine alleys framing every block!)
+                        tree_offsets = (
+                            ((-36.0, -32.0), (0.0, -34.0), (36.0, -32.0), (-36.0, 32.0), (0.0, 34.0), (36.0, 32.0), (-42.0, 0.0), (42.0, 0.0))
+                            if px_u <= 3200.0
+                            else ((-34.0, -30.0), (34.0, -30.0), (-34.0, 30.0), (34.0, 30.0))
+                        )
+                        for ti_u, (du_t, dv_t) in enumerate(tree_offsets):
                             _add_organic_foliage_cluster(
                                 bm_prim_drives, px_u + du_t, py_u + dv_t, zg_u + 0.22,
                                 _det_hash(px_u + du_t, py_u + dv_t, salt=181 + ti_u),
                                 mode="pine" if (ti_u % 3 == 0) else "birch",
                                 mat_pine=4, mat_birch=5, mat_bark=6,
                             )
-                        # Alternating Fenced EPDM Mini-Football/Basketball Court & Terracotta Playground Pad!
-                        sb_mat = 13 if (_det_hash(px_u, py_u, salt=184) > 0.48) else 14
-                        _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.24), (24.0, 14.0, 0.12), yaw=0.0, mat_index=sb_mat)
-                        _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.31), (0.18, 13.0, 0.03), yaw=0.0, mat_index=15)
-                        for s_b in (-1.0, 1.0):
-                            _add_box_prim(bm_prim_drives, (px_u, py_u + s_b * 6.4, zg_u + 0.31), (22.8, 0.16, 0.03), yaw=0.0, mat_index=15)
-                            _add_box_prim(bm_prim_drives, (px_u + s_b * 11.4, py_u, zg_u + 0.31), (0.16, 13.0, 0.03), yaw=0.0, mat_index=15)
-                        for zf_u in (1.2, 2.3, 3.3):
-                            _add_strut(bm_prim_drives, (px_u - 12.2, py_u - 7.2, zg_u + zf_u), (px_u + 12.2, py_u - 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
-                            _add_strut(bm_prim_drives, (px_u - 12.2, py_u + 7.2, zg_u + zf_u), (px_u + 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
-                            _add_strut(bm_prim_drives, (px_u - 12.2, py_u - 7.2, zg_u + zf_u), (px_u - 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
-                            _add_strut(bm_prim_drives, (px_u + 12.2, py_u - 7.2, zg_u + zf_u), (px_u + 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
-                        # Lined perimeter asphalt parking bays w/ 6 parked cars along outer block apron
-                        for ci_u in range(6):
-                            cx_u = px_u - 25.0 + ci_u * 10.0
-                            cy_u = py_u - (sty * 0.5 - 8.5)
-                            _add_box_prim(bm_prim_drives, (cx_u + 1.6, cy_u, zg_u + 0.15), (0.14, 4.8, 0.03), yaw=0.0, mat_index=15)
-                            _add_sculpted_parked_car(
-                                bm_prim_drives, cx_u, cy_u, zg_u + 0.14, math.pi * 0.5,
-                                mat_body=(9, 10, 19, 12)[ci_u % 4],
-                                mat_glass=11, mat_wheel=16, mat_lamp=8,
-                                mat_alloy=17, mat_tail=18, mat_trim=12,
-                            )
+
+                        # 3) Alternating EPDM Sports Courts & Terracotta Playgrounds inside courtyard lawns
+                        if px_u <= 3450.0:
+                            sb_mat = 13 if (_det_hash(px_u, py_u, salt=184) > 0.48) else 14
+                            _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.24), (24.0, 14.0, 0.12), yaw=0.0, mat_index=sb_mat)
+                            _add_box_prim(bm_prim_drives, (px_u, py_u, zg_u + 0.31), (0.18, 13.0, 0.03), yaw=0.0, mat_index=15)
+                            for s_b in (-1.0, 1.0):
+                                _add_box_prim(bm_prim_drives, (px_u, py_u + s_b * 6.4, zg_u + 0.31), (22.8, 0.16, 0.03), yaw=0.0, mat_index=15)
+                                _add_box_prim(bm_prim_drives, (px_u + s_b * 11.4, py_u, zg_u + 0.31), (0.16, 13.0, 0.03), yaw=0.0, mat_index=15)
+                            if is_near_prim:
+                                for zf_u in (1.2, 2.3, 3.3):
+                                    _add_strut(bm_prim_drives, (px_u - 12.2, py_u - 7.2, zg_u + zf_u), (px_u + 12.2, py_u - 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
+                                    _add_strut(bm_prim_drives, (px_u - 12.2, py_u + 7.2, zg_u + zf_u), (px_u + 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
+                                    _add_strut(bm_prim_drives, (px_u - 12.2, py_u - 7.2, zg_u + zf_u), (px_u - 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
+                                    _add_strut(bm_prim_drives, (px_u + 12.2, py_u - 7.2, zg_u + zf_u), (px_u + 12.2, py_u + 7.2, zg_u + zf_u), radius=0.05, segments=4, mat_index=12)
+
+                        # 4) Lined curb parking rows + avenue cars (sculpted 3D vehicles!)
+                        if px_u <= 3450.0:
+                            n_cars_u = 6 if px_u <= 2650.0 else 4
+                            for ci_u in range(n_cars_u):
+                                cx_u = px_u - 25.0 + ci_u * (52.0 / max(1, n_cars_u - 1))
+                                cy_u = py_u - (sty * 0.5 - 8.5)
+                                _add_box_prim(bm_prim_drives, (cx_u + 1.6, cy_u, zg_u + 0.15), (0.14, 4.8, 0.03), yaw=0.0, mat_index=15)
+                                _add_sculpted_parked_car(
+                                    bm_prim_drives, cx_u, cy_u, zg_u + 0.14, math.pi * 0.5,
+                                    mat_body=(9, 10, 19, 12)[ci_u % 4],
+                                    mat_glass=11, mat_wheel=16, mat_lamp=8,
+                                    mat_alloy=17, mat_tail=18, mat_trim=12,
+                                )
+                            # 2 avenue-traveling cars on perimeter street lane so boulevards read as actively flowing!
+                            for av_i in range(2):
+                                ax_c = px_u - 24.0 + av_i * 44.0 + (_det_hash(px_u, py_u, salt=441 + av_i) - 0.5) * 10.0
+                                ay_c = py_u - (sty * 0.5 - 2.0) + (-2.4 if av_i == 0 else +2.4)
+                                _add_sculpted_parked_car(
+                                    bm_prim_drives, ax_c, ay_c, zg_u + 0.14, 0.0 if av_i == 0 else math.pi,
+                                    mat_body=(19, 10, 9, 12)[(av_i + int(abs(px_u))) % 4],
+                                    mat_glass=11, mat_wheel=16, mat_lamp=8,
+                                    mat_alloy=17, mat_tail=18, mat_trim=12,
+                                )
                 py_u += sty
             px_u += stx
 
@@ -9404,18 +9440,29 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     mat_sky_pine = _resolve_mat(mats, ["baltic_pine_foliage"], "Fallback_Namyv_Pine", (0.06, 0.15, 0.07, 1.0), roughness=0.82)
     mat_sky_birch = _resolve_mat(mats, ["baltic_birch_foliage"], "Fallback_Namyv_Birch", (0.12, 0.24, 0.09, 1.0), roughness=0.78)
     mat_sky_bark = _resolve_mat(mats, ["tree_trunk_bark"], "Fallback_Namyv_Bark", (0.20, 0.14, 0.10, 1.0), roughness=0.90)
+    mat_namyv_paint = _resolve_mat(mats, ["road_marking_white"], "Fallback_Namyv_Paint", (0.90, 0.90, 0.88, 1.0), roughness=0.62)
+    mat_namyv_epdm_r = _resolve_mat(mats, ["courtyard_epdm_red", "yakhtenny_red_bikelane"], "Fallback_Namyv_EPDM_Red", (0.64, 0.24, 0.18, 1.0), roughness=0.80)
+    mat_namyv_epdm_g = _resolve_mat(mats, ["courtyard_epdm_green"], "Fallback_Namyv_EPDM_Green", (0.16, 0.40, 0.24, 1.0), roughness=0.80)
+    mat_n_car_s = _resolve_mat(None, [], "Mat_Namyv_Car_Silver", (0.64, 0.67, 0.72, 1.0), metallic=0.78, roughness=0.20)
+    mat_n_car_b = _resolve_mat(None, [], "Mat_Namyv_Car_Cobalt", (0.07, 0.16, 0.38, 1.0), metallic=0.68, roughness=0.20)
+    mat_n_car_w = _resolve_mat(None, [], "Mat_Namyv_Car_Pearl", (0.76, 0.77, 0.79, 1.0), metallic=0.32, roughness=0.18)
+    mat_n_tire = _resolve_mat(mats, ["car_rubber_tire", "mullion"], "Fallback_Namyv_Tire", (0.04, 0.045, 0.05, 1.0), roughness=0.84)
+    mat_n_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Fallback_Namyv_Alloy", (0.68, 0.70, 0.74, 1.0), metallic=0.92, roughness=0.20)
+    mat_n_tail = _resolve_mat(mats, ["car_taillight_red", "aviation_red"], "Fallback_Namyv_Tail", (0.68, 0.04, 0.06, 1.0), roughness=0.08, emission_color=(0.82, 0.04, 0.05, 1.0), emission_strength=0.45)
 
     # --- 1. VASILIEVSKY ISLAND ALLUVIUM (`НАМЫВ ВО`) ---
     bm_namyv = bmesh.new()
     # mats: [0=cream, 1=grey, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd, 6=asphalt, 7=granite, 8=lawn,
-    #        9=office_glass, 10=roof_green, 11=roof_terra, 12=pine, 13=birch, 14=bark]
+    #        9=office_glass, 10=roof_green, 11=roof_terra, 12=pine, 13=birch, 14=bark,
+    #        15=paint, 16=epdm_red, 17=epdm_green, 18=car_s, 19=car_b, 20=car_w, 21=tire, 22=alloy, 23=tail]
     namyv_zones = [
         # Northern Namyv VO (inland east of ZSD, X = 2190..2840, Y = -2560..-2020)
         (2210.0, 2820.0, -2550.0, -2030.0, 116.0, 114.0),
         # Central/Southern Namyv VO (X = 2070..2820, Y = -4160..-2620)
         (2080.0, 2800.0, -4140.0, -2630.0, 120.0, 116.0),
     ]
-    # Sprint 25 + Sprint 43: Paved asphalt street grid, light-granite sidewalk pads, curbed courtyard lawns & trees
+    # Sprint 44: Living Namyv VO boulevards — lane markings, crosswalks, lush boulevard trees,
+    # EPDM playgrounds, warm streetlamps & sculpted 3D parked/avenue cars!
     for xs0, xs1, ys0, ys1, stx, sty in namyv_zones:
         cx_a = 0.5 * (xs0 + xs1)
         cy_a = 0.5 * (ys0 + ys1)
@@ -9428,14 +9475,60 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 zg_b = _ground_z_at(bx, by, z_sampler)
                 _add_box_prim(bm_namyv, (bx, by, zg_b + 0.35), (stx - 16.0, sty - 16.0, 0.36), yaw=0.0, mat_index=7)
                 _add_box_prim(bm_namyv, (bx, by, zg_b + 0.48), (stx - 40.0, sty - 40.0, 0.24), yaw=0.0, mat_index=8)
-                if _det_hash(bx, by, salt=471) > 0.38:
+                # 5 lush boulevard & courtyard birch/pine trees per Namyv block
+                for ti_n, (du_n, dv_n) in enumerate(((-28.0, -26.0), (28.0, -26.0), (-28.0, 26.0), (28.0, 26.0), (0.0, 32.0))):
                     _add_organic_foliage_cluster(
-                        bm_namyv, bx + 10.0, by - 8.0, zg_b + 0.55,
-                        _det_hash(bx, by, salt=472), mode="mix",
+                        bm_namyv, bx + du_n, by + dv_n, zg_b + 0.58,
+                        _det_hash(bx + du_n, by + dv_n, salt=472 + ti_n),
+                        mode="pine" if (ti_n % 3 == 0) else "birch",
                         mat_pine=12, mat_birch=13, mat_bark=14,
                     )
+                # EPDM playground / sports court inside courtyard lawn
+                _add_box_prim(bm_namyv, (bx, by, zg_b + 0.62), (20.0, 12.0, 0.10), yaw=0.0, mat_index=16 if _det_hash(bx, by, salt=475) > 0.48 else 17)
+                # Avenue dashed lane stripes, zebra crosswalk & warm corner streetlamps
+                av_yn = by - (sty * 0.5)
+                for dn in range(-2, 3):
+                    _add_box_prim(bm_namyv, (bx + dn * 16.0, av_yn, zg_b + 0.47), (5.5, 0.22, 0.02), yaw=0.0, mat_index=15)
+                for zbn in range(4):
+                    _add_box_prim(bm_namyv, (bx - stx * 0.42, av_yn - 2.2 + zbn * 1.45, zg_b + 0.475), (3.2, 0.52, 0.02), yaw=0.0, mat_index=15)
+                _add_lamp_unit(bm_namyv, bx - stx * 0.38, by - sty * 0.38, zg_b + 0.52, pole_h=6.6, bulb_r=0.34, mat_pole=3, mat_bulb=4)
+                # 4 sculpted 3D parked curb cars + 1 avenue car per Namyv block
+                for ci_n in range(4):
+                    cx_n = bx - 22.0 + ci_n * 14.5
+                    cy_n = by - (sty * 0.5 - 11.5)
+                    _add_sculpted_parked_car(
+                        bm_namyv, cx_n, cy_n, zg_b + 0.53, math.pi * 0.5,
+                        mat_body=(18, 19, 20, 3)[ci_n % 4],
+                        mat_glass=9, mat_wheel=21, mat_lamp=4,
+                        mat_alloy=22, mat_tail=23, mat_trim=3,
+                    )
+                _add_sculpted_parked_car(
+                    bm_namyv, bx + 12.0, av_yn + 2.5, zg_b + 0.46, 0.0 if _det_hash(bx, by, salt=476) > 0.5 else math.pi,
+                    mat_body=(20, 19, 18)[int(abs(bx + by)) % 3],
+                    mat_glass=9, mat_wheel=21, mat_lamp=4,
+                    mat_alloy=22, mat_tail=23, mat_trim=3,
+                )
                 by += sty
             bx += stx
+
+    # Sprint 44: Central tree-lined Namyv VO divider boulevard (Y=-2590, X=2200..2800) closing the empty lawn seam in s44_03!
+    for ci_div in range(10):
+        dx_d = 2215.0 + ci_div * 62.0
+        zg_d = _ground_z_at(dx_d, -2590.0, z_sampler)
+        _add_box_prim(bm_namyv, (dx_d, -2590.0, zg_d + 0.36), (62.0, 26.0, 0.32), yaw=0.0, mat_index=6)
+        _add_box_prim(bm_namyv, (dx_d, -2590.0, zg_d + 0.50), (54.0, 7.5, 0.24), yaw=0.0, mat_index=8)
+        for sd_t in (-18.0, 18.0):
+            _add_organic_foliage_cluster(
+                bm_namyv, dx_d + sd_t, -2590.0, zg_d + 0.60,
+                _det_hash(dx_d + sd_t, -2590.0, salt=478), mode="birch" if (ci_div % 2 == 0) else "pine",
+                mat_pine=12, mat_birch=13, mat_bark=14,
+            )
+        _add_lamp_unit(bm_namyv, dx_d, -2590.0, zg_d + 0.60, pole_h=7.2, bulb_r=0.36, mat_pole=3, mat_bulb=4)
+        _add_sculpted_parked_car(
+            bm_namyv, dx_d + 10.0, -2598.5, zg_d + 0.52, 0.0,
+            mat_body=(18, 19, 20, 3)[ci_div % 4],
+            mat_glass=9, mat_wheel=21, mat_lamp=4, mat_alloy=22, mat_tail=23, mat_trim=3,
+        )
 
     namyv_count = 0
     for xs0, xs1, ys0, ys1, stx, sty in namyv_zones:
@@ -9494,7 +9587,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
 
     obj_namyv = _finalize_bmesh_obj(
         bm_namyv, "Mesh_SPB_Vasilievsky_Namyv_Alluvium", "SPB_Vasilievsky_Namyv_Alluvium",
-        parent_col, [mat_cream, mat_grey, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_namyv_asph, mat_namyv_gran, mat_namyv_lawn, mat_office_sky, mat_roof_green, mat_roof_terra, mat_sky_pine, mat_sky_birch, mat_sky_bark], stage=1,
+        parent_col, [mat_cream, mat_grey, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_namyv_asph, mat_namyv_gran, mat_namyv_lawn, mat_office_sky, mat_roof_green, mat_roof_terra, mat_sky_pine, mat_sky_birch, mat_sky_bark, mat_namyv_paint, mat_namyv_epdm_r, mat_namyv_epdm_g, mat_n_car_s, mat_n_car_b, mat_n_car_w, mat_n_tire, mat_n_alloy, mat_n_tail], stage=1,
     )
     if obj_namyv:
         obj_namyv["namyv_buildings_count"] = namyv_count

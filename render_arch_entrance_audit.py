@@ -235,6 +235,13 @@ def main():
         ("s43_04_vasilievsky_petrogradskaya_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
         ("s43_05_golden_flags_city_f1303.png", 1303, True, None, None, None),
         ("s43_06_night_city_windows_f1410.png", 1410, True, None, None, None),
+        # Sprint 44: Living Vibrant St. Petersburg Audit (Amphitheater Crowds, Boulevards, Namyv VO, ZSD Traffic & Bay Fleet)
+        ("s44_01_lakhta_amphitheater_plaza_alive_f1130.png", 1130, True, None, None, None),
+        ("s44_02_primorsky_boulevards_alive_f1120.png", 1120, False, (1850.0, 260.0, 185.0), (2850.0, 320.0, 35.0), 24.0),
+        ("s44_03_namyv_vo_living_district_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        ("s44_04_yakhtenny_zsd_bay_fleet_f1218.png", 1218, True, None, None, None),
+        ("s44_05_golden_flags_bay_alive_f1303.png", 1303, True, None, None, None),
+        ("s44_06_night_living_city_f1410.png", 1410, True, None, None, None),
     ]
 
     only_arg = None

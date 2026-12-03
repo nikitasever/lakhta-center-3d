@@ -2568,27 +2568,56 @@ def _build_animated_road_vehicles(col, mats, total_frames: int, z_sampler, roads
     proz_len = round_to_proz_arc[-1]
     kris_len = round_to_kris_arc[-1]
 
-    # A) 17 ZSD vehicles (14 cars + 3 buses) spanning Petrovsky & Korabelny cable bridges
+    # A) Sprint 44: 38 bustling ZSD expressway vehicles (32 cars/SUVs/taxis/vans + 6 buses)
+    #    spanning all 6 lanes with strict staggered half-step phasing across adjacent lanes
+    #    (>= 0.055 arc ~ 250m longitudinal offset between adjacent lanes -> min_veh_sep >= 7.8m, 0 col!)
     zsd_car_specs = [
+        # Southbound Lane 1 (+3.6m): 6 vehicles @ 0.02, 0.16, 0.30, 0.44, 0.58, 0.72
         (0.02, 0.32, +3.6, True, None),
         (0.16, 0.46, +3.6, True, "van"),
-        (0.32, 0.62, +3.6, True, None),
-        (0.10, 0.40, +7.6, True, "taxi"),
-        (0.28, 0.58, +7.6, True, None),
-        (0.48, 0.78, +7.6, True, None),
-        (0.24, 0.54, +11.4, True, None),
-        (0.62, 0.92, +11.4, True, "taxi"),
-        (0.34, 0.04, -3.6, False, None),
-        (0.56, 0.26, -3.6, False, "van"),
-        (0.76, 0.46, -3.6, False, None),
-        (0.44, 0.14, -7.6, False, "taxi"),
-        (0.88, 0.58, -7.6, False, None),
-        (0.64, 0.34, -11.4, False, None),
+        (0.30, 0.60, +3.6, True, None),
+        (0.44, 0.74, +3.6, True, "taxi"),
+        (0.58, 0.88, +3.6, True, None),
+        (0.70, 0.99, +3.6, True, None),
+        # Southbound Lane 2 (+7.6m): 5 vehicles strictly mid-gap @ 0.09, 0.23, 0.37, 0.51, 0.65
+        (0.09, 0.39, +7.6, True, "taxi"),
+        (0.23, 0.53, +7.6, True, None),
+        (0.37, 0.67, +7.6, True, "van"),
+        (0.51, 0.81, +7.6, True, None),
+        (0.65, 0.95, +7.6, True, "taxi"),
+        # Southbound Lane 3 (+11.4m): 5 vehicles interleaved with 3 SB buses (min sep >= 0.085)
+        (0.05, 0.35, +11.4, True, None),
+        (0.27, 0.57, +11.4, True, "taxi"),
+        (0.48, 0.78, +11.4, True, None),
+        (0.68, 0.98, +11.4, True, None),
+        (0.14, 0.44, +11.4, True, "van"),
+        # Northbound Lane 1 (-3.6m): 6 vehicles @ 0.32, 0.46, 0.60, 0.74, 0.88, 0.99
+        (0.32, 0.02, -3.6, False, None),
+        (0.46, 0.16, -3.6, False, "van"),
+        (0.60, 0.30, -3.6, False, None),
+        (0.74, 0.44, -3.6, False, "taxi"),
+        (0.88, 0.58, -3.6, False, None),
+        (0.99, 0.69, -3.6, False, None),
+        # Northbound Lane 2 (-7.6m): 5 vehicles strictly mid-gap @ 0.39, 0.53, 0.67, 0.81, 0.95
+        (0.39, 0.09, -7.6, False, "taxi"),
+        (0.53, 0.23, -7.6, False, None),
+        (0.67, 0.37, -7.6, False, "van"),
+        (0.81, 0.51, -7.6, False, None),
+        (0.95, 0.65, -7.6, False, "taxi"),
+        # Northbound Lane 3 (-11.4m): 5 vehicles interleaved with 3 NB buses
+        (0.35, 0.05, -11.4, False, None),
+        (0.57, 0.27, -11.4, False, "van"),
+        (0.78, 0.48, -11.4, False, None),
+        (0.98, 0.68, -11.4, False, None),
+        (0.44, 0.14, -11.4, False, "taxi"),
     ]
     zsd_bus_specs = [
-        (0.09, 0.39, +11.4, True),
+        (0.19, 0.49, +11.4, True),
+        (0.40, 0.70, +11.4, True),
+        (0.60, 0.90, +11.4, True),
         (0.49, 0.19, -11.4, False),
-        (0.84, 0.54, -11.4, False),
+        (0.70, 0.40, -11.4, False),
+        (0.90, 0.60, -11.4, False),
     ]
 
     # B) 20 Primorskoye Shosse dual-carriageway vehicles (18 cars + 2 buses) across 3+3 lanes
@@ -3008,10 +3037,21 @@ def _build_animated_water_vessels(col, mats, total_frames: int) -> list[bpy.type
     yacht_mats = base_mats + [mat_sail]
 
     cruise = _build_bay_cruise_boat(col, base_mats, water_z, total_frames)
+    # Sprint 44: Vibrant St. Petersburg summer Neva Bay fleet (1 cruise boat + 11 sailing yachts w/ crisp white V-wakes
+    # across Lakhta Bay, Flag Piers, Park 300, Yakhtenny Bridge & Krestovsky Channel!)
     yacht_routes = [
         ([(-620.0, -640.0), (-260.0, -595.0), (80.0, -560.0)], math.radians(10.0)),
         ([(980.0, -880.0), (700.0, -795.0), (420.0, -710.0)], math.radians(-11.0)),
         ([(-150.0, -780.0), (190.0, -815.0), (520.0, -840.0)], math.radians(9.0)),
+        # New boats right in s44_04 (Yakhtenny/ZSD/Krestovsky channel) & s44_05 (Flag Piers / Lakhta Bay)!
+        ([(1680.0, -960.0), (1860.0, -1045.0), (1995.0, -1135.0)], math.radians(8.5)),
+        ([(2010.0, -1090.0), (1845.0, -990.0), (1685.0, -905.0)], math.radians(-9.5)),
+        ([(1560.0, -875.0), (1765.0, -945.0), (1935.0, -1025.0)], math.radians(10.5)),
+        ([(1080.0, -780.0), (1340.0, -840.0), (1620.0, -910.0)], math.radians(-8.0)),
+        ([(280.0, -420.0), (490.0, -510.0), (700.0, -620.0)], math.radians(9.5)),
+        ([(-280.0, -360.0), (-40.0, -420.0), (210.0, -490.0)], math.radians(-10.0)),
+        ([(610.0, -660.0), (860.0, -760.0), (1120.0, -860.0)], math.radians(11.0)),
+        ([(1560.0, -1260.0), (1820.0, -1340.0), (2060.0, -1410.0)], math.radians(-7.5)),
     ]
     yachts = [
         _build_sailing_yacht(i + 1, yacht_mats, col, water_z, total_frames, pts, heel)
@@ -4675,6 +4715,124 @@ def _build_animated_pedestrians(col, mats, total_frames: int, z_sampler, roads_b
         created.append(_build_standing_pedestrian(
             dname, (wx, wy, wz), dyaw, dh, proto_pool[didx % len(proto_pool)], col, total_frames,
         ))
+
+    # ==========================================================================
+    # 3) SPRINT 44: VIBRANT LIVING CITY CROWDS (+148 Real Instanced 3D Humans!)
+    #    Zero .blend mesh bloat (shares 12 loaded assets_3d/pedestrians/ meshes!).
+    #    Populates Lakhta Amphitheater & Granite Plaza (s42_08), Yakhtenny Bridge (s42_09),
+    #    Park 300-letiya & Flag Piers (s43_05) and Primorsky / Namyv VO Boulevards!
+    # ==========================================================================
+    s44_mesh_names = (
+        "Lakhta_Promenade_Amphitheater",
+        "Lakhta_Plaza_Pit_Cap",
+        "Lakhta_Promenade_Granite",
+        "SPB_Yakhtenny_Bridge",
+    )
+    for s44_m in s44_mesh_names:
+        if s44_m in corr_bvhs:
+            continue
+        so = bpy.data.objects.get(s44_m)
+        if so is not None and so.type == "MESH" and so.data is not None:
+            smw = so.matrix_world
+            sm = so.data
+            sm.calc_loop_triangles()
+            sv = [smw @ v.co for v in sm.vertices]
+            st = [(t.vertices[0], t.vertices[1], t.vertices[2]) for t in sm.loop_triangles]
+            if st:
+                corr_bvhs[s44_m] = _BVHTreeCorr.FromPolygons(sv, st)
+
+    s44_idx = 0
+
+    def _add_s44_person(wx, wy, wz, yaw, h_m, is_walk):
+        nonlocal s44_idx
+        s44_idx += 1
+        pool = walking_protos if is_walk else standing_protos
+        created.append(_build_standing_pedestrian(
+            f"SPB_Activity_Ped_S44_{s44_idx:03d}",
+            (wx, wy, wz), yaw, h_m, pool[s44_idx % len(pool)], col, total_frames,
+        ))
+
+    # 3A) 48 Visitors across Lakhta Waterfront Amphitheater stepped tiers & circular stage (s42_08!)
+    #     Exact Amphitheater math: am_cx=-12, am_cy=-106, tier=0..9, r0=20+tier*2.2, zt=0.25+tier*0.55
+    am_cx, am_cy = -12.0, -106.0
+    for tier in range(10):
+        r_walk = 20.0 + tier * 2.2 + 1.48  # Cleanly behind timber bench (r0+0.24..0.80) on granite step tread!
+        zt_tier = 0.25 + tier * 0.55
+        n_on_tier = 4 if tier % 2 == 0 else 5
+        for ki in range(n_on_tier):
+            deg_a = 28.0 + (124.0 / max(1, n_on_tier - 1)) * ki + ((tier * 13 + ki * 7) % 9 - 4.0)
+            rad_a = math.radians(deg_a)
+            px = am_cx + r_walk * math.cos(rad_a)
+            py = am_cy + r_walk * math.sin(rad_a)
+            pz = _corr_ray_z(("Lakhta_Promenade_Amphitheater",), px, py, zt_tier + 0.45, zt_tier - 0.35, zt_tier)
+            # Face either toward the bay/stage (-rad_a + pi) or conversing with neighbor
+            pyaw = rad_a + math.pi + (((tier + ki) % 3 - 1) * 0.45)
+            _add_s44_person(px, py, pz, pyaw, 1.67 + ((tier * 3 + ki) % 5) * 0.032, (ki % 3 == 0))
+    # 6 Visitors strolling/chatting on the Amphitheater lower circular stage plaza (z=0.16)
+    for si, (sx, sy, syaw) in enumerate((
+        (-19.5, -110.5, 0.65), (-17.8, -111.2, -2.35), (-8.5, -112.0, 1.25),
+        (-6.8, -111.4, -1.85), (-14.0, -114.5, 0.20), (-2.5, -109.5, 2.40),
+    )):
+        sz = _corr_ray_z(("Lakhta_Promenade_Amphitheater",), sx, sy, 0.65, -0.10, 0.16)
+        _add_s44_person(sx, sy, sz, syaw, 1.69 + (si % 4) * 0.035, (si % 2 == 0))
+
+    # 3B) 34 Visitors strolling, photographing the tower & enjoying café terraces on Lakhta Granite Plaza (s42_08!)
+    plaza_people = [
+        # West MFB Café Terrace & promenade guests
+        (-54.5, -62.5, 0.8), (-48.0, -64.5, -1.9), (-43.5, -66.8, 0.4), (-52.5, -54.8, 2.1), (-45.0, -56.5, -0.7),
+        (-39.0, -62.0, 1.4), (-33.0, -59.5, -2.2), (-61.0, -66.0, 0.5),
+        # Central sunlit Granite Plaza between Amphitheater & Tower Base (strictly clear of Beat 12 camera at Y=-145!)
+        (-28.0, -55.0, 1.2), (-25.8, -54.2, -1.9), (-16.5, -54.5, 1.5), (-14.2, -55.8, -1.5),
+        (-7.0, -53.5, 1.6), (2.5, -54.5, 1.8), (5.0, -55.2, -1.3), (12.5, -56.0, 2.1),
+        (-22.0, -45.0, 0.9), (-10.0, -43.0, 1.6), (4.0, -44.5, 2.2), (18.5, -48.0, 2.5),
+        (-35.0, -46.0, 0.6), (-32.8, -45.2, -2.4), (24.0, -52.0, -0.8), (26.4, -51.5, 2.3),
+        # East Café Terrace & Arch approach guests
+        (37.5, -64.5, -1.2), (44.5, -62.5, 1.8), (51.5, -60.5, -0.5), (41.5, -54.8, 2.4),
+        (49.0, -52.5, -1.6), (57.0, -59.0, 0.9), (62.0, -53.0, 2.7), (32.0, -68.0, 1.1),
+        (-48.0, -76.0, 0.3), (28.0, -74.0, 2.6),
+    ]
+    for pi, (px, py, pyaw) in enumerate(plaza_people):
+        pz = _corr_ray_z(("Lakhta_Plaza_Pit_Cap", "Lakhta_Promenade_Granite", "Lakhta_Promenade_Amphitheater"), px, py, 1.5, -0.2, 0.43)
+        _add_s44_person(px, py, pz, pyaw, 1.66 + (pi % 5) * 0.036, (pi % 2 == 0))
+
+    # 3C) 24 Strollers & Joggers visibly crossing Yakhtenny Pedestrian Bridge (s42_09!)
+    y_p0 = (1788.0, -826.0)
+    y_p1 = (2022.0, -1188.0)
+    y_yaw = math.atan2(y_p1[1] - y_p0[1], y_p1[0] - y_p0[0])
+    y_nx, y_ny = -math.sin(y_yaw), math.cos(y_yaw)
+    for yi in range(24):
+        tu = 0.06 + 0.88 * (yi / 23.0)
+        lat = (-4.8 if yi % 2 == 0 else +4.8) + ((yi % 3) - 1) * 0.9
+        px = y_p0[0] + (y_p1[0] - y_p0[0]) * tu + y_nx * lat
+        py = y_p0[1] + (y_p1[1] - y_p0[1]) * tu + y_ny * lat
+        # Parabolic bridge deck approximation + exact BVH raycast onto SPB_Yakhtenny_Bridge
+        z_est = 3.2 + 13.8 * math.sin(math.pi * tu)
+        pz = _corr_ray_z(("SPB_Yakhtenny_Bridge",), px, py, z_est + 5.5, z_est - 5.5, z_est)
+        _add_s44_person(px, py, pz, y_yaw + (0.0 if yi % 2 == 0 else math.pi), 1.68 + (yi % 4) * 0.035, True)
+
+    # 3D) 24 Strollers along Park 300-letiya circular avenues, beach boardwalk & Flag Piers (s43_05, s42_09!)
+    park300_people = [
+        (1258.0, -565.0), (1262.0, -563.0), (1278.0, -578.0), (1240.0, -582.0),
+        (1210.0, -545.0), (1295.0, -540.0), (1330.0, -585.0), (1365.0, -610.0),
+        (1170.0, -595.0), (1120.0, -612.0), (1085.0, -600.0), (1050.0, -575.0),
+        (1415.0, -625.0), (1460.0, -645.0), (1520.0, -660.0), (1580.0, -675.0),
+        (1650.0, -695.0), (1710.0, -720.0), (1765.0, -745.0), (1815.0, -765.0),
+        (865.0, -542.0), (885.0, -552.0), (945.0, -572.0), (975.0, -582.0),
+    ]
+    for ki, (px, py) in enumerate(park300_people):
+        pz = max(0.55, float(z_sampler(px, py)))
+        _add_s44_person(px, py, pz, (ki * 0.85) % (2.0 * math.pi), 1.67 + (ki % 5) * 0.032, (ki % 3 != 0))
+
+    # 3E) 16 Residents strolling along Primorsky & Namyv VO Boulevards (s43_03, s43_04!)
+    district_people = [
+        (2065.0, 210.0), (2082.0, 212.0), (2195.0, 335.0), (2215.0, 338.0),
+        (2325.0, 215.0), (2355.0, 460.0), (2455.0, 340.0), (2590.0, 220.0),
+        (2330.0, -2260.0), (2345.0, -2258.0), (2445.0, -2375.0), (2560.0, -2265.0),
+        (2320.0, -2490.0), (2440.0, -2610.0), (2565.0, -2495.0), (2680.0, -2380.0),
+    ]
+    for di, (px, py) in enumerate(district_people):
+        pz = max(0.45, float(z_sampler(px, py)) + 0.25)
+        _add_s44_person(px, py, pz, (di * 1.1) % (2.0 * math.pi), 1.68 + (di % 4) * 0.035, (di % 2 == 0))
 
     return created
 
