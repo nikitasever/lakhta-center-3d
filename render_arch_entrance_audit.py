@@ -242,6 +242,11 @@ def main():
         ("s44_04_yakhtenny_zsd_bay_fleet_f1218.png", 1218, True, None, None, None),
         ("s44_05_golden_flags_bay_alive_f1303.png", 1303, True, None, None, None),
         ("s44_06_night_living_city_f1410.png", 1410, True, None, None, None),
+        # Sprint 45: Real St. Petersburg Urban Fabric (Wall-to-Wall Perimeter Courtyards, Malaya Neva, Smolenka, Parks & Landmarks)
+        ("s45_01_namyv_vasilievsky_real_spb_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
+        ("s45_02_malaya_neva_petrogradskaya_f1120.png", 1120, False, (2900.0, -2420.0, 210.0), (4950.0, -3550.0, 30.0), 26.0),
+        ("s45_03_obs83_real_spb_panorama_f860.png", 860, True, None, None, None),
+        ("s45_04_namyv_vasilievsky_twilight_f1380.png", 1380, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
     ]
 
     only_arg = None

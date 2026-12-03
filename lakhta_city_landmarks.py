@@ -9449,139 +9449,217 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     mat_n_tire = _resolve_mat(mats, ["car_rubber_tire", "mullion"], "Fallback_Namyv_Tire", (0.04, 0.045, 0.05, 1.0), roughness=0.84)
     mat_n_alloy = _resolve_mat(mats, ["car_alloy_wheel", "brushed_stainless"], "Fallback_Namyv_Alloy", (0.68, 0.70, 0.74, 1.0), metallic=0.92, roughness=0.20)
     mat_n_tail = _resolve_mat(mats, ["car_taillight_red", "aviation_red"], "Fallback_Namyv_Tail", (0.68, 0.04, 0.06, 1.0), roughness=0.08, emission_color=(0.82, 0.04, 0.05, 1.0), emission_strength=0.45)
+    mat_river_water = _resolve_mat(mats, ["gulf_water", "razliv_water"], "Fallback_Neva_River_Water", (0.04, 0.09, 0.15, 1.0), metallic=0.05, roughness=0.06)
+    mat_gold_dome = _resolve_mat(None, [], "Mat_SPB_Cathedral_Gold", (0.88, 0.68, 0.20, 1.0), metallic=0.94, roughness=0.16)
+    mat_tv_red = _resolve_mat(None, [], "Mat_SPB_TVTower_Red", (0.68, 0.11, 0.09, 1.0), metallic=0.35, roughness=0.45)
+    mat_tv_white = _resolve_mat(None, [], "Mat_SPB_TVTower_White", (0.82, 0.83, 0.84, 1.0), metallic=0.30, roughness=0.42)
 
-    # --- 1. VASILIEVSKY ISLAND ALLUVIUM (`НАМЫВ ВО`) ---
+    def _add_urban_canopy_tree(bm_t, tx, ty, tz, h_t, r_c, mat_f, mat_b):
+        """Full-scale 11-16m St. Petersburg park/boulevard canopy tree (lean O(1) BMesh, reads lush from 185m aerial!)."""
+        _add_disc_prism(bm_t, tx, ty, 0.34, 0.22, tz, tz + h_t * 0.44, segments=5, mat_side=mat_b, mat_top=mat_b)
+        _add_disc_prism(bm_t, tx, ty, r_c * 0.72, r_c, tz + h_t * 0.36, tz + h_t * 0.74, segments=6, mat_side=mat_f, mat_top=mat_f)
+        _add_disc_prism(bm_t, tx, ty, r_c, r_c * 0.45, tz + h_t * 0.72, tz + h_t, segments=6, mat_side=mat_f, mat_top=mat_f)
+
+    # --- 1. VASILIEVSKY ISLAND ALLUVIUM (`НАМЫВ ВО`) — REAL DENSE MODERN COURTYARD QUARTERS (SOUTH OF MALAYA NEVA) ---
+    # Real St. Petersburg river channels: Malaya Neva (flowing seamlessly from Gulf mouth under ZSD to eastern Bolshaya Neva) & Smolenka
+    malaya_neva_pts = [
+        (2060.0, -2210.0), (2280.0, -2300.0), (2550.0, -2410.0), (2810.0, -2520.0),
+        (3580.0, -2840.0), (4350.0, -3140.0), (5050.0, -3420.0),
+        (5850.0, -4080.0), (6850.0, -4680.0), (8400.0, -5100.0), (10800.0, -5520.0),
+    ]
+    smolenka_pts = [
+        (2740.0, -4040.0), (3450.0, -4320.0), (4150.0, -4480.0),
+        (4850.0, -4340.0), (5450.0, -4240.0), (6020.0, -4190.0),
+    ]
+
+    def _dist_to_river(px, py, r_pts):
+        best = 1e9
+        for ri in range(len(r_pts) - 1):
+            ax, ay = r_pts[ri]
+            bx_r, by_r = r_pts[ri + 1]
+            vx, vy = bx_r - ax, by_r - ay
+            d2 = max(1e-6, vx * vx + vy * vy)
+            t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / d2))
+            d = math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+            if d < best:
+                best = d
+        return best
+
+    def _polyline_y_at_x(px, r_pts):
+        if px <= r_pts[0][0]:
+            return r_pts[0][1]
+        for ri in range(len(r_pts) - 1):
+            x0, y0 = r_pts[ri]
+            x1, y1 = r_pts[ri + 1]
+            if x0 <= px <= x1:
+                t = (px - x0) / max(1e-6, x1 - x0)
+                return y0 + t * (y1 - y0)
+        return r_pts[-1][1]
+
+    def _add_river_ribbon_and_embankments(bm_r, r_pts, half_w, z_water, z_emb_bot, z_emb_top, emb_w, mat_w, mat_e, emb_start_idx=0):
+        """Continuous mitered quad-strip river water + twin granite embankment walls (ZERO overlapping coplanar Z-fighting!)."""
+        n_p = len(r_pts)
+        if n_p < 2:
+            return
+        normals = []
+        for i in range(n_p):
+            nx_acc, ny_acc = 0.0, 0.0
+            if i > 0:
+                dx0, dy0 = r_pts[i][0] - r_pts[i - 1][0], r_pts[i][1] - r_pts[i - 1][1]
+                l0 = max(1e-6, math.hypot(dx0, dy0))
+                nx_acc += -dy0 / l0
+                ny_acc += dx0 / l0
+            if i < n_p - 1:
+                dx1, dy1 = r_pts[i + 1][0] - r_pts[i][0], r_pts[i + 1][1] - r_pts[i][1]
+                l1 = max(1e-6, math.hypot(dx1, dy1))
+                nx_acc += -dy1 / l1
+                ny_acc += dx1 / l1
+            nl = max(1e-6, math.hypot(nx_acc, ny_acc))
+            normals.append((nx_acc / nl, ny_acc / nl))
+
+        # Single continuous water surface strip (zero segment overlaps!)
+        wl_verts, wr_verts = [], []
+        for i, (px, py) in enumerate(r_pts):
+            nx, ny = normals[i]
+            # Subtle mouth widening at Gulf entrance (i=0)
+            hw_i = half_w * (1.35 if (emb_start_idx > 0 and i == 0) else 1.0)
+            wl_verts.append(bm_r.verts.new((px + nx * hw_i, py + ny * hw_i, z_water)))
+            wr_verts.append(bm_r.verts.new((px - nx * hw_i, py - ny * hw_i, z_water)))
+        for i in range(n_p - 1):
+            try:
+                f = bm_r.faces.new((wl_verts[i], wr_verts[i], wr_verts[i + 1], wl_verts[i + 1]))
+                f.material_index = mat_w
+            except ValueError:
+                pass
+
+        # Twin continuous granite river embankments flanking both banks from emb_start_idx onward
+        for sgn in (-1.0, 1.0):
+            in_bot, in_top, out_top, out_bot = [], [], [], []
+            for i in range(emb_start_idx, n_p):
+                px, py = r_pts[i]
+                nx, ny = normals[i]
+                d_in = sgn * half_w
+                d_out = sgn * (half_w + emb_w)
+                in_bot.append(bm_r.verts.new((px + nx * d_in, py + ny * d_in, z_emb_bot)))
+                in_top.append(bm_r.verts.new((px + nx * d_in, py + ny * d_in, z_emb_top)))
+                out_top.append(bm_r.verts.new((px + nx * d_out, py + ny * d_out, z_emb_top)))
+                out_bot.append(bm_r.verts.new((px + nx * d_out, py + ny * d_out, z_emb_bot)))
+            for j in range(len(in_bot) - 1):
+                quads = [
+                    (in_top[j], out_top[j], out_top[j + 1], in_top[j + 1]),
+                    (in_bot[j], in_top[j], in_top[j + 1], in_bot[j + 1]),
+                    (out_top[j], out_bot[j], out_bot[j + 1], out_top[j + 1]),
+                ]
+                for q in quads:
+                    try:
+                        f = bm_r.faces.new(q if sgn > 0 else q[::-1])
+                        f.material_index = mat_e
+                    except ValueError:
+                        pass
+
     bm_namyv = bmesh.new()
     # mats: [0=cream, 1=grey, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd, 6=asphalt, 7=granite, 8=lawn,
     #        9=office_glass, 10=roof_green, 11=roof_terra, 12=pine, 13=birch, 14=bark,
     #        15=paint, 16=epdm_red, 17=epdm_green, 18=car_s, 19=car_b, 20=car_w, 21=tire, 22=alloy, 23=tail]
-    namyv_zones = [
-        # Northern Namyv VO (inland east of ZSD, X = 2190..2840, Y = -2560..-2020)
-        (2210.0, 2820.0, -2550.0, -2030.0, 116.0, 114.0),
-        # Central/Southern Namyv VO (X = 2070..2820, Y = -4160..-2620)
-        (2080.0, 2800.0, -4140.0, -2630.0, 120.0, 116.0),
-    ]
-    # Sprint 44: Living Namyv VO boulevards — lane markings, crosswalks, lush boulevard trees,
-    # EPDM playgrounds, warm streetlamps & sculpted 3D parked/avenue cars!
-    for xs0, xs1, ys0, ys1, stx, sty in namyv_zones:
-        cx_a = 0.5 * (xs0 + xs1)
-        cy_a = 0.5 * (ys0 + ys1)
-        zg_a = _ground_z_at(cx_a, cy_a, z_sampler)
-        _add_box_prim(bm_namyv, (cx_a + 30.0, cy_a, zg_a - 0.15), (xs1 - xs0 + 84.0, ys1 - ys0 + 84.0, 1.2), yaw=0.0, mat_index=6)
-        bx = xs0
-        while bx <= xs1:
-            by = ys0
-            while by <= ys1:
-                zg_b = _ground_z_at(bx, by, z_sampler)
-                _add_box_prim(bm_namyv, (bx, by, zg_b + 0.35), (stx - 16.0, sty - 16.0, 0.36), yaw=0.0, mat_index=7)
-                _add_box_prim(bm_namyv, (bx, by, zg_b + 0.48), (stx - 40.0, sty - 40.0, 0.24), yaw=0.0, mat_index=8)
-                # 5 lush boulevard & courtyard birch/pine trees per Namyv block
-                for ti_n, (du_n, dv_n) in enumerate(((-28.0, -26.0), (28.0, -26.0), (-28.0, 26.0), (28.0, 26.0), (0.0, 32.0))):
-                    _add_organic_foliage_cluster(
-                        bm_namyv, bx + du_n, by + dv_n, zg_b + 0.58,
-                        _det_hash(bx + du_n, by + dv_n, salt=472 + ti_n),
-                        mode="pine" if (ti_n % 3 == 0) else "birch",
-                        mat_pine=12, mat_birch=13, mat_bark=14,
-                    )
-                # EPDM playground / sports court inside courtyard lawn
-                _add_box_prim(bm_namyv, (bx, by, zg_b + 0.62), (20.0, 12.0, 0.10), yaw=0.0, mat_index=16 if _det_hash(bx, by, salt=475) > 0.48 else 17)
-                # Avenue dashed lane stripes, zebra crosswalk & warm corner streetlamps
-                av_yn = by - (sty * 0.5)
-                for dn in range(-2, 3):
-                    _add_box_prim(bm_namyv, (bx + dn * 16.0, av_yn, zg_b + 0.47), (5.5, 0.22, 0.02), yaw=0.0, mat_index=15)
-                for zbn in range(4):
-                    _add_box_prim(bm_namyv, (bx - stx * 0.42, av_yn - 2.2 + zbn * 1.45, zg_b + 0.475), (3.2, 0.52, 0.02), yaw=0.0, mat_index=15)
-                _add_lamp_unit(bm_namyv, bx - stx * 0.38, by - sty * 0.38, zg_b + 0.52, pole_h=6.6, bulb_r=0.34, mat_pole=3, mat_bulb=4)
-                # 4 sculpted 3D parked curb cars + 1 avenue car per Namyv block
-                for ci_n in range(4):
-                    cx_n = bx - 22.0 + ci_n * 14.5
-                    cy_n = by - (sty * 0.5 - 11.5)
-                    _add_sculpted_parked_car(
-                        bm_namyv, cx_n, cy_n, zg_b + 0.53, math.pi * 0.5,
-                        mat_body=(18, 19, 20, 3)[ci_n % 4],
-                        mat_glass=9, mat_wheel=21, mat_lamp=4,
-                        mat_alloy=22, mat_tail=23, mat_trim=3,
-                    )
+    # Continuous Namyv VO street grid strictly SOUTH of Malaya Neva (`Y=-4100..y_malaya_neva(X)-185, X=2170..2780`)
+    stx_n, sty_n = 110.0, 108.0
+    xs0_n, xs1_n = 2170.0, 2760.0
+    ys0_n, ys1_n = -4080.0, -2420.0
+    zg_base_n = 0.28  # Flat authentic St. Petersburg Neva Delta elevation!
+    # Continuous dark-asphalt avenue surface covering Namyv VO south of Malaya Neva (top face at Z=0.42m < river 0.58m!)
+    _add_box_prim(bm_namyv, (0.5 * (xs0_n + xs1_n) + 20.0, 0.5 * (ys0_n + (-2620.0)), -0.18), (xs1_n - xs0_n + 145.0, (-2620.0) - ys0_n + 140.0, 1.20), yaw=0.0, mat_index=6)
+
+    namyv_count = 0
+    bx = xs0_n
+    while bx <= xs1_n:
+        by = ys0_n
+        while by <= ys1_n:
+            zsd_x = 2115.0 - max(0.0, (-2500.0 - by) * 0.14)
+            if bx < zsd_x + 78.0:
+                by += sty_n
+                continue
+            # Keep Namyv VO strictly SOUTH of Malaya Neva river channel & granite embankment!
+            if by > _polyline_y_at_x(bx, malaya_neva_pts) - 185.0 or _dist_to_river(bx, by, malaya_neva_pts) < 185.0:
+                by += sty_n
+                continue
+            zg_b = 0.28
+            hs = _det_hash(bx, by, salt=71)
+            sh = _det_hash(bx, by, salt=74)
+            sw = _det_hash(bx, by, salt=75)
+            sd = _det_hash(bx, by, salt=76)
+            styp = _det_hash(bx, by, salt=473)
+
+            # 1) Local asphalt apron (only for northernmost blocks north of main slab, zero coplanar overlap!) + granite sidewalk + green courtyard
+            blk_w, blk_d = stx_n - 18.0, sty_n - 18.0
+            if by > -2560.0:
+                _add_box_prim(bm_namyv, (bx, by, -0.19), (stx_n, sty_n, 1.18), yaw=0.0, mat_index=6)
+            _add_box_prim(bm_namyv, (bx, by, zg_b + 0.26), (blk_w + 2.0, blk_d + 2.0, 0.28), yaw=0.0, mat_index=7)
+            _add_box_prim(bm_namyv, (bx, by, zg_b + 0.36), (blk_w - 26.0, blk_d - 26.0, 0.24), yaw=0.0, mat_index=8)
+            _add_box_prim(bm_namyv, (bx, by, zg_b + 0.49), (22.0, 14.0, 0.08), yaw=0.0, mat_index=16 if _det_hash(bx, by, salt=475) > 0.48 else 17)
+
+            # 2) Avenue dashed lane stripes (both E-W & N-S), zebra crosswalks, warm streetlamps & sculpted cars
+            av_yn = by - sty_n * 0.5
+            av_xn = bx - stx_n * 0.5
+            for dn in range(-2, 3):
+                _add_box_prim(bm_namyv, (bx + dn * 16.0, av_yn, zg_b + 0.16), (5.5, 0.22, 0.02), yaw=0.0, mat_index=15)
+                _add_box_prim(bm_namyv, (av_xn, by + dn * 16.0, zg_b + 0.16), (0.22, 5.5, 0.02), yaw=0.0, mat_index=15)
+            for zbn in range(4):
+                _add_box_prim(bm_namyv, (bx - stx_n * 0.40, av_yn - 2.2 + zbn * 1.45, zg_b + 0.165), (3.2, 0.52, 0.02), yaw=0.0, mat_index=15)
+            _add_lamp_unit(bm_namyv, bx - blk_w * 0.48, by - blk_d * 0.48, zg_b + 0.40, pole_h=6.8, bulb_r=0.34, mat_pole=3, mat_bulb=4)
+            _add_lamp_unit(bm_namyv, bx + blk_w * 0.48, by + blk_d * 0.48, zg_b + 0.40, pole_h=6.8, bulb_r=0.34, mat_pole=3, mat_bulb=4)
+            for ci_n in range(5):
+                cx_n = bx - 30.0 + ci_n * 15.0
+                cy_n = by - blk_d * 0.5 - 2.4
                 _add_sculpted_parked_car(
-                    bm_namyv, bx + 12.0, av_yn + 2.5, zg_b + 0.46, 0.0 if _det_hash(bx, by, salt=476) > 0.5 else math.pi,
-                    mat_body=(20, 19, 18)[int(abs(bx + by)) % 3],
+                    bm_namyv, cx_n, cy_n, zg_b + 0.16, 0.0,
+                    mat_body=(18, 19, 20, 3)[ci_n % 4],
                     mat_glass=9, mat_wheel=21, mat_lamp=4,
                     mat_alloy=22, mat_tail=23, mat_trim=3,
                 )
-                by += sty
-            bx += stx
-
-    # Sprint 44: Central tree-lined Namyv VO divider boulevard (Y=-2590, X=2200..2800) closing the empty lawn seam in s44_03!
-    for ci_div in range(10):
-        dx_d = 2215.0 + ci_div * 62.0
-        zg_d = _ground_z_at(dx_d, -2590.0, z_sampler)
-        _add_box_prim(bm_namyv, (dx_d, -2590.0, zg_d + 0.36), (62.0, 26.0, 0.32), yaw=0.0, mat_index=6)
-        _add_box_prim(bm_namyv, (dx_d, -2590.0, zg_d + 0.50), (54.0, 7.5, 0.24), yaw=0.0, mat_index=8)
-        for sd_t in (-18.0, 18.0):
-            _add_organic_foliage_cluster(
-                bm_namyv, dx_d + sd_t, -2590.0, zg_d + 0.60,
-                _det_hash(dx_d + sd_t, -2590.0, salt=478), mode="birch" if (ci_div % 2 == 0) else "pine",
-                mat_pine=12, mat_birch=13, mat_bark=14,
+            _add_sculpted_parked_car(
+                bm_namyv, bx + 14.0, av_yn + 2.8, zg_b + 0.16, 0.0 if hs > 0.5 else math.pi,
+                mat_body=(20, 19, 18)[int(abs(bx + by)) % 3],
+                mat_glass=9, mat_wheel=21, mat_lamp=4,
+                mat_alloy=22, mat_tail=23, mat_trim=3,
             )
-        _add_lamp_unit(bm_namyv, dx_d, -2590.0, zg_d + 0.60, pole_h=7.2, bulb_r=0.36, mat_pole=3, mat_bulb=4)
-        _add_sculpted_parked_car(
-            bm_namyv, dx_d + 10.0, -2598.5, zg_d + 0.52, 0.0,
-            mat_body=(18, 19, 20, 3)[ci_div % 4],
-            mat_glass=9, mat_wheel=21, mat_lamp=4, mat_alloy=22, mat_tail=23, mat_trim=3,
-        )
 
-    namyv_count = 0
-    for xs0, xs1, ys0, ys1, stx, sty in namyv_zones:
-        gx = xs0
-        while gx <= xs1:
-            gy = ys0
-            while gy <= ys1:
-                hs = _det_hash(gx, gy, salt=71)
-                if hs > 0.20:
-                    jx = gx + (_det_hash(gx, gy, salt=72) - 0.5) * 26.0
-                    jy = gy + (_det_hash(gx, gy, salt=73) - 0.5) * 26.0
-                    zsd_x = 2115.0 - max(0.0, (-2500.0 - jy) * 0.14)
-                    if jx > zsd_x + 85.0:
-                        zg = _ground_z_at(jx, jy, z_sampler) - 0.5
-                        sh = _det_hash(gx, gy, salt=74)
-                        sw = _det_hash(gx, gy, salt=75)
-                        sd = _det_hash(gx, gy, salt=76)
-                        styp = _det_hash(gx, gy, salt=473)
-                        byaw = math.radians(-16.0) + (math.pi * 0.5 if _det_hash(gx, gy, salt=77) > 0.5 else 0.0)
-                        cn, sn = math.cos(byaw), math.sin(byaw)
-                        wm = 0 if hs < 0.54 else (1 if hs < 0.84 else 2)
-                        rm_n = 10 if (_det_hash(gx, gy, salt=474) > 0.45) else 11
-                        if styp < 0.34:
-                            # Waterfront sculptural point-tower pair (Golden City / Seafront silhouette)
-                            bh1 = 54.0 + 30.0 * sh
-                            bh2 = bh1 * (0.74 + 0.20 * sw)
-                            _add_spb_modern_tower_block(bm_namyv, jx - 13.0 * cn, jy - 13.0 * sn, zg, 22.0, 18.0, bh1, byaw, wm, 3, 9, 7, rm_n, sh)
-                            _add_spb_modern_tower_block(bm_namyv, jx + 14.0 * cn, jy + 14.0 * sn, zg, 20.0, 17.0, bh2, byaw, (1 if wm == 0 else 0), 3, 9, 7, rm_n, sw, add_balconies=False)
-                        else:
-                            # Stepped contemporary Namyv VO courtyard L-block w/ glazed balcony stacks & penthouse
-                            bh = 44.0 + 30.0 * sh
-                            bw = 40.0 + 24.0 * sw
-                            bd = 15.0 + 6.5 * sd
-                            _add_spb_modern_tower_block(bm_namyv, jx, jy, zg, bw, bd, bh, byaw, wm, 3, 9, 7, rm_n, sh)
-                            if _det_hash(gx, gy, salt=78) > 0.32:
-                                wx = jx + (bw * 0.35) * cn - (bd * 1.1) * sn
-                                wy = jy + (bw * 0.35) * sn + (bd * 1.1) * cn
-                                _add_spb_modern_tower_block(bm_namyv, wx, wy, zg, bd, bw * 0.65, bh * (0.78 + 0.16 * sd), byaw, wm, 3, 9, 7, rm_n, sd, add_balconies=False)
-                        namyv_count += 1
-                gy += sty
-            gx += stx
+            # 3) Tall full-scale 13-17m boulevard & courtyard trees (reads lush & green inside courtyards!)
+            for ti_n, (du_n, dv_n) in enumerate(((-20.0, -18.0), (20.0, -18.0), (-20.0, 18.0), (20.0, 18.0), (0.0, -22.0), (0.0, 22.0))):
+                _add_urban_canopy_tree(
+                    bm_namyv, bx + du_n, by + dv_n, zg_b + 0.46,
+                    13.0 + 4.0 * _det_hash(bx + du_n, by + dv_n, salt=472 + ti_n),
+                    4.6 + 1.5 * _det_hash(bx + du_n, by + dv_n, salt=488 + ti_n),
+                    mat_f=12 if (ti_n % 3 == 0) else 13, mat_b=14,
+                )
 
-    # Sprint 25: Continuous Vasilievsky Western Granite Waterfront Seawall Embankment (arch_07 right edge!)
-    for x_sw, y_s0, y_s1 in ((2168.0, -2585.0, -1995.0), (2032.0, -4160.0, -2585.0)):
+            # 4) COHERENT CLOSED U-SHAPED / O-SHAPED NAMYV VO MODERN COURTYARD QUARTERS (100% occupancy!)
+            zg_m = zg_b - 0.15
+            wm = 0 if hs < 0.50 else (1 if hs < 0.80 else 2)
+            wm2 = 1 if wm == 0 else 0
+            rm_n = 10 if (_det_hash(bx, by, salt=474) > 0.45) else 11
+            wing_d = 15.0
+            bh_main = 38.0 + 24.0 * sh
+            _add_spb_modern_tower_block(bm_namyv, bx, by - blk_d * 0.5 + wing_d * 0.5 + 2.0, zg_m, blk_w - 6.0, wing_d, bh_main, 0.0, wm, 3, 9, 7, rm_n, sh)
+            _add_spb_modern_tower_block(bm_namyv, bx + blk_w * 0.5 - wing_d * 0.5 - 2.0, by + 4.0, zg_m, wing_d, blk_d - 22.0, bh_main * (0.78 + 0.20 * sw), 0.0, wm2, 3, 9, 7, rm_n, sw, add_balconies=False)
+            _add_spb_modern_tower_block(bm_namyv, bx - blk_w * 0.5 + wing_d * 0.5 + 2.0, by + 6.0, zg_m, wing_d, blk_d - 26.0, bh_main * (0.70 + 0.22 * sd), 0.0, wm, 3, 9, 7, rm_n, sd, add_balconies=False)
+            if styp > 0.35:
+                _add_spb_modern_tower_block(bm_namyv, bx - 10.0, by + blk_d * 0.5 - wing_d * 0.5 - 2.0, zg_m, blk_w * 0.56, wing_d, bh_main * (0.88 + 0.28 * sh), 0.0, wm2, 3, 9, 7, rm_n, (sh + 0.3) % 1.0, add_balconies=False)
+            else:
+                _add_spb_modern_tower_block(bm_namyv, bx + 20.0, by + blk_d * 0.5 - 12.0, zg_m, 22.0, 20.0, 56.0 + 22.0 * sh, 0.0, wm2, 3, 9, 7, rm_n, sh)
+            namyv_count += 1
+            by += sty_n
+        bx += stx_n
+
+    # Continuous Vasilievsky Western Granite Waterfront Seawall Embankment (stops cleanly at Malaya Neva south bank!)
+    for x_sw, y_s0, y_s1 in ((2168.0, -2585.0, -2460.0), (2032.0, -4160.0, -2585.0)):
         ym_s = 0.5 * (y_s0 + y_s1)
         yl_s = y_s1 - y_s0
-        # Armored vertical granite seawall quay (Z=-2.0..+2.25m) + 18m granite waterfront deck + safety rail
         _add_box_prim(bm_namyv, (x_sw, ym_s, 0.12), (4.2, yl_s, 4.25), yaw=0.0, mat_index=7)
         _add_box_prim(bm_namyv, (x_sw + 10.5, ym_s, 1.15), (18.0, yl_s, 2.0), yaw=0.0, mat_index=7)
         _add_box_prim(bm_namyv, (x_sw - 2.6, ym_s, -0.55), (3.4, yl_s, 2.0), yaw=0.0, mat_index=3)
         _add_strut(bm_namyv, (x_sw - 1.6, y_s0, 3.25), (x_sw - 1.6, y_s1, 3.25), radius=0.09, segments=5, mat_index=3)
 
-    for y_emb in range(-4100, -2020, 95):
+    for y_emb in range(-4100, -2480, 95):
         x_emb = 2170.0 if y_emb > -2600 else 2035.0
         _add_lamp_unit(bm_namyv, x_emb, float(y_emb), 2.18, pole_h=6.0, bulb_r=0.38, mat_pole=3, mat_bulb=4)
 
@@ -9592,111 +9670,405 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     if obj_namyv:
         obj_namyv["namyv_buildings_count"] = namyv_count
 
-    # --- 2. 3KM - 14KM ST. PETERSBURG CITY HORIZON SILHOUETTE ---
+    # --- 2. 3KM - 14KM REAL ST. PETERSBURG HISTORIC CORE (VASILIEVSKY + PETROGRADSKAYA), RIVERS, PARKS & LANDMARKS ---
     bm_hor = bmesh.new()
     # mats: [0=city, 1=horizon_distant_muted, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd,
-    #        6=roof_green, 7=roof_terra, 8=cream, 9=grey, 10=office_glass]
+    #        6=roof_green, 7=roof_terra, 8=cream, 9=grey, 10=office_glass,
+    #        11=asphalt, 12=granite, 13=lawn, 14=pine, 15=birch, 16=bark,
+    #        17=river_water, 18=gold_dome, 19=tv_red, 20=tv_white]
     mat_hor_muted = _resolve_mat(
         mats, ["osm_city_building"], "Mat_Horizon_Distant_Urban",
         (0.32, 0.31, 0.30, 1.0), roughness=0.72,
         emission_color=(1.0, 0.72, 0.34, 1.0), emission_strength=0.14,
     )
-    # Sprint 43: Authentic St. Petersburg district silhouettes:
-    # - Zone 0 (Historic Petrogradskaya & Vasilievsky Core): closed/U-shaped perimeter courtyards,
-    #   standing-seam pitched/mansard green & terracotta roofs, neoclassical cornices & corner turrets!
-    # - Zones 1-2 (Komendantsky / Kalininsky & Southern Baltic Pearl): stepped modern residential tower clusters!
-    horizon_zones = [
-        # (x_start, x_end, y_start, y_end, step_x, step_y, h_min, h_max, mat_pref, is_historic)
-        # Historic Krestovsky / Petrogradskaya / Vasilyevsky Core (2.8km - 6.8km SE)
-        (2850.0, 6800.0, -6200.0, -1450.0, 126.0, 122.0, 18.0, 31.0, 0, True),
-        # Far Eastern / Komendantsky / Kalininsky Urban Belt (4.5km - 8.6km E/NE)
-        (4500.0, 8600.0, -1350.0, 3200.0, 144.0, 140.0, 36.0, 68.0, 8, False),
-        # Far Southern Neva / Krasnoselsky / Baltic Pearl Shore (11.6km - 13.8km S/SW)
-        (-3000.0, 4600.0, -13600.0, -11700.0, 162.0, 152.0, 32.0, 58.0, 9, False),
-    ]
-    # Continuous muted urban base apron beneath each horizon city belt so buildings don't sit on green pasture
-    for xs0, xs1, ys0, ys1, _, _, _, _, _, _ in horizon_zones:
-        cx_z = 0.5 * (xs0 + xs1)
-        cy_z = 0.5 * (ys0 + ys1)
-        zg_z = _ground_z_at(cx_z, cy_z, z_sampler)
-        _add_box_prim(bm_hor, (cx_z, cy_z, zg_z - 0.15), (xs1 - xs0 + 180.0, ys1 - ys0 + 180.0, 1.4), yaw=0.0, mat_index=5)
 
+    def _is_petrovsky_park(px, py):
+        return 2280.0 <= px <= 4180.0 and -2550.0 <= py <= -1660.0 and py > _polyline_y_at_x(px, malaya_neva_pts) + 146.0
+
+    def _is_smolenskoye_park(px, py):
+        return 3200.0 <= px <= 4740.0 and -4780.0 <= py <= -4020.0 and _dist_to_river(px, py, smolenka_pts) < 285.0
+
+    def _is_historic_park(px, py):
+        return _is_petrovsky_park(px, py) or _is_smolenskoye_park(px, py)
+
+    # Flat authentic Neva Delta elevation: Z=0.28m terrain, Z=0.42m dark-asphalt urban street plane (extends all the way to X=12600 -> zero ocean behind St. Isaac's!)
+    zg_hist = 0.28
+    _add_box_prim(bm_hor, (7700.0, -4025.0, -0.18), (9840.0, 5550.0, 1.20), yaw=0.0, mat_index=11)
+
+    # Seamless single-quad-strip Malaya Neva (270m wide from Gulf mouth!) & Smolenka (56m wide) rivers + twin granite embankments
+    # Water top Z=0.58m (> 0.42m asphalt, > 0.28m flat delta terrain -> ZERO Z-fighting bands, ZERO terrain clipping!)
+    _add_river_ribbon_and_embankments(
+        bm_hor, malaya_neva_pts, half_w=132.0, z_water=0.58,
+        z_emb_bot=0.20, z_emb_top=1.28, emb_w=16.0, mat_w=17, mat_e=12, emb_start_idx=1,
+    )
+    _add_river_ribbon_and_embankments(
+        bm_hor, smolenka_pts, half_w=28.0, z_water=0.58,
+        z_emb_bot=0.20, z_emb_top=1.18, emb_w=10.0, mat_w=17, mat_e=12, emb_start_idx=0,
+    )
+
+    # Embankment life: rhythmic warm St. Petersburg riverside lanterns + boulevard trees along BOTH Malaya Neva embankments
+    for ri in range(1, len(malaya_neva_pts) - 2):
+        p0, p1 = malaya_neva_pts[ri], malaya_neva_pts[ri + 1]
+        seg_l = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        dx_r, dy_r = (p1[0] - p0[0]) / max(1e-6, seg_l), (p1[1] - p0[1]) / max(1e-6, seg_l)
+        nx_r, ny_r = -dy_r, dx_r
+        n_steps = max(2, int(seg_l / 58.0))
+        for si in range(n_steps):
+            t = (si + 0.5) / n_steps
+            ex_c, ey_c = p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])
+            for sgn_e in (-1.0, 1.0):
+                lx = ex_c + nx_r * sgn_e * 138.0
+                ly = ey_c + ny_r * sgn_e * 138.0
+                _add_lamp_unit(bm_hor, lx, ly, 1.28, pole_h=6.2, bulb_r=0.38, mat_pole=3, mat_bulb=4)
+                if si % 2 == 0 and ex_c < 5800.0:
+                    tx_e = ex_c + nx_r * sgn_e * 156.0
+                    ty_e = ey_c + ny_r * sgn_e * 156.0
+                    _add_urban_canopy_tree(bm_hor, tx_e, ty_e, 1.05, 12.5 + 2.8 * _det_hash(tx_e, ty_e, salt=631), 4.6, mat_f=15, mat_b=16)
+
+    # 4 River excursion boats & sailing yachts gliding along Malaya Neva w/ bright white hulls & subtle V-wakes!
+    for b_idx, (bx_m, by_m, byaw_m, blen_m) in enumerate((
+        (2920.0, -2565.0, math.radians(-22.0), 22.0),
+        (3780.0, -2950.0, math.radians(158.0), 19.0),
+        (4560.0, -3200.0, math.radians(-21.0), 24.0),
+        (5420.0, -3720.0, math.radians(-38.0), 18.0),
+    )):
+        cm, sm = math.cos(byaw_m), math.sin(byaw_m)
+        _add_box_prim(bm_hor, (bx_m, by_m, 1.25), (blen_m, 5.2, 1.4), yaw=byaw_m, mat_index=20)
+        _add_box_prim(bm_hor, (bx_m - blen_m * 0.08 * cm, by_m - blen_m * 0.08 * sm, 2.45), (blen_m * 0.58, 3.8, 1.3), yaw=byaw_m, mat_index=10)
+        # Subtle white foam V-wake trailing astern
+        for ws in (-1.0, 1.0):
+            wx_s = bx_m - (blen_m * 1.1) * cm + ws * 3.8 * (-sm)
+            wy_s = by_m - (blen_m * 1.1) * sm + ws * 3.8 * cm
+            _add_box_prim(bm_hor, (wx_s, wy_s, 0.62), (blen_m * 1.35, 1.1, 0.04), yaw=byaw_m + ws * 0.14, mat_index=20)
+
+    # Exact-edge continuous Petrovsky Island Park meadow polygon (hugs Malaya Neva north embankment cleanly from X=2280 -> ZERO sawtooth teeth, ZERO empty foreground!)
+    pk_xs = [2280.0, 2450.0, 2640.0, 2810.0, 3180.0, 3580.0, 3920.0, 4180.0]
+    pk_s_verts = [bm_hor.verts.new((px, _polyline_y_at_x(px, malaya_neva_pts) + 147.0, 0.72)) for px in pk_xs]
+    pk_n_verts = [bm_hor.verts.new((px, -1660.0, 0.72)) for px in pk_xs]
+    for pi in range(len(pk_xs) - 1):
+        try:
+            f = bm_hor.faces.new((pk_s_verts[pi], pk_s_verts[pi + 1], pk_n_verts[pi + 1], pk_n_verts[pi]))
+            f.material_index = 13
+        except ValueError:
+            pass
+    # Soft curved granite park promenades inside Petrovsky Park
+    _add_box_prim(bm_hor, (3260.0, -2040.0, 0.75), (1720.0, 4.5, 0.08), yaw=math.radians(-14.0), mat_index=12)
+    _add_box_prim(bm_hor, (3300.0, -1860.0, 0.75), (1680.0, 3.8, 0.08), yaw=math.radians(-4.0), mat_index=12)
+
+    # Petrovsky Island Elite Waterfront Quarters (`ЖК Петровская Ривьера / Neva Haus / Grand View`, 7-9 stories)
+    petrov_quarters = [
+        (2420.0, -2065.0, math.radians(-22.0), 76.0, 60.0, 24.0, 8),
+        (2570.0, -2140.0, math.radians(-22.0), 76.0, 62.0, 26.0, 9),
+        (2715.0, -2205.0, math.radians(-22.0), 82.0, 64.0, 29.0, 2),
+        (2860.0, -2265.0, math.radians(-22.0), 80.0, 64.0, 27.0, 8),
+        (2645.0, -1970.0, math.radians(-22.0), 78.0, 60.0, 25.0, 8),
+    ]
+    for pqx, pqy, pqyaw, pqw, pqd, pqh, pqm in petrov_quarters:
+        cq, sq = math.cos(pqyaw), math.sin(pqyaw)
+        _add_box_prim(bm_hor, (pqx, pqy, 0.78), (pqw + 8.0, pqd + 8.0, 0.16), yaw=pqyaw, mat_index=12)
+        _add_box_prim(bm_hor, (pqx, pqy, 0.86), (pqw - 28.0, pqd - 28.0, 0.14), yaw=pqyaw, mat_index=13)
+        _add_spb_modern_tower_block(bm_hor, pqx + (-pqd * 0.5 + 7.5) * (-sq), pqy + (-pqd * 0.5 + 7.5) * cq, 0.72, pqw, 14.5, pqh, pqyaw, pqm, 3, 10, 12, 6, 0.45, add_balconies=False)
+        _add_spb_modern_tower_block(bm_hor, pqx + (-pqw * 0.5 + 7.5) * cq, pqy + (-pqw * 0.5 + 7.5) * sq, 0.72, 14.5, pqd - 16.0, pqh * 0.92, pqyaw, 8 if pqm != 8 else 2, 3, 10, 12, 7, 0.55, add_balconies=False)
+        _add_spb_modern_tower_block(bm_hor, pqx + (pqw * 0.5 - 7.5) * cq, pqy + (pqw * 0.5 - 7.5) * sq, 0.72, 14.5, pqd - 16.0, pqh * 0.88, pqyaw, pqm, 3, 10, 12, 6, 0.65, add_balconies=False)
+
+    # Dense, velvety 1,300-tree Petrovsky Island Woodland Canopy (14-20m varied heights, organic clusters, clear of waterfront quarters!)
+    for pk_i in range(1450):
+        tx_p = 2290.0 + 1880.0 * _det_hash(float(pk_i), 17.0, salt=601)
+        ty_p = -2520.0 + 850.0 * _det_hash(float(pk_i), 31.0, salt=602)
+        if not _is_petrovsky_park(tx_p, ty_p):
+            continue
+        if any(math.hypot(tx_p - q[0], ty_p - q[1]) < 58.0 for q in petrov_quarters):
+            continue
+        # Natural woodland clumping (leaves subtle sunlit park glades while staying 75% velvety green canopy!)
+        clump = math.sin(tx_p * 0.011) * math.cos(ty_p * 0.013) + 0.5 * math.sin((tx_p + ty_p) * 0.021)
+        if clump < -0.68:
+            continue
+        _add_urban_canopy_tree(
+            bm_hor, tx_p, ty_p, 0.74,
+            14.5 + 6.0 * _det_hash(tx_p, ty_p, salt=603),
+            6.5 + 3.0 * _det_hash(tx_p, ty_p, salt=604),
+            mat_f=14 if (pk_i % 3 == 0) else 15, mat_b=16,
+        )
+
+    # South bank green riverside pocket park (`сквер`) filling the small Namyv-VO / Vasilievsky transition wedge cleanly!
+    _add_box_prim(bm_hor, (2835.0, -2710.0, 0.62), (110.0, 88.0, 0.28), yaw=math.radians(-20.0), mat_index=13)
+    for wti in range(18):
+        wtx = 2785.0 + 95.0 * _det_hash(float(wti), 71.0, salt=641)
+        wty = -2750.0 + 72.0 * _det_hash(float(wti), 83.0, salt=642)
+        if _dist_to_river(wtx, wty, malaya_neva_pts) > 152.0:
+            _add_urban_canopy_tree(bm_hor, wtx, wty, 0.74, 13.5 + 3.5 * _det_hash(wtx, wty, salt=643), 5.6, mat_f=15 if (wti % 2 == 0) else 14, mat_b=16)
+
+    # Continuous lush Smolenskoye & Dekabristov Woodland Park along Smolenka River (exact non-overlapping strips + dense 550-tree canopy!)
+    for s_ix in range(3200, 4720, 90):
+        sx_c = float(s_ix) + 45.0
+        sy_r = _polyline_y_at_x(sx_c, smolenka_pts)
+        _add_box_prim(bm_hor, (sx_c, sy_r + 160.0, 0.56), (90.0, 240.0, 0.34), yaw=0.0, mat_index=13)
+        _add_box_prim(bm_hor, (sx_c, sy_r - 160.0, 0.56), (90.0, 240.0, 0.34), yaw=0.0, mat_index=13)
+    for sp_i in range(560):
+        tx_s = 3220.0 + 1500.0 * _det_hash(float(sp_i), 43.0, salt=611)
+        ty_s = -4760.0 + 720.0 * _det_hash(float(sp_i), 59.0, salt=612)
+        if _dist_to_river(tx_s, ty_s, smolenka_pts) < 46.0 or not _is_smolenskoye_park(tx_s, ty_s):
+            continue
+        _add_urban_canopy_tree(
+            bm_hor, tx_s, ty_s, 0.74,
+            14.5 + 5.5 * _det_hash(tx_s, ty_s, salt=613),
+            6.4 + 2.6 * _det_hash(tx_s, ty_s, salt=614),
+            mat_f=14 if (sp_i % 3 == 0) else 15, mat_b=16,
+        )
+
+    # Betankura Cable-Stayed Bridge over Malaya Neva (4950, -3380) + Tuchkov Bridge (5920, -4130) + Birzhevoy Bridge (6780, -4640)
+    for br_x, br_y, br_yaw, is_cable in (
+        (4950.0, -3380.0, math.radians(68.0), True),
+        (5920.0, -4130.0, math.radians(52.0), False),
+        (6780.0, -4640.0, math.radians(62.0), False),
+    ):
+        _add_box_prim(bm_hor, (br_x, br_y, 10.2), (320.0, 26.0, 2.2), yaw=br_yaw, mat_index=12)
+        _add_box_prim(bm_hor, (br_x, br_y, 11.4), (316.0, 21.0, 0.25), yaw=br_yaw, mat_index=11)
+        # River concrete piers
+        for po in (-95.0, -32.0, 32.0, 95.0):
+            px_p = br_x + po * math.cos(br_yaw)
+            py_p = br_y + po * math.sin(br_yaw)
+            _add_box_prim(bm_hor, (px_p, py_p, 4.8), (6.5, 22.0, 9.2), yaw=br_yaw, mat_index=12)
+        if is_cable:
+            _add_disc_prism(bm_hor, br_x, br_y, 3.2, 1.4, 2.0, 49.0, segments=6, mat_side=20, mat_top=20)
+            for cs_o in (-108.0, -72.0, -36.0, 36.0, 72.0, 108.0):
+                cx_s = br_x + cs_o * math.cos(br_yaw)
+                cy_s = br_y + cs_o * math.sin(br_yaw)
+                _add_strut(bm_hor, (br_x, br_y, 46.5), (cx_s, cy_s, 11.2), radius=0.28, segments=4, mat_index=20)
+
+    # Helper: Closed 4-Sided St. Petersburg Historic Perimeter Courtyard Block (`квартал-колодец`) at arbitrary island street orientation `byaw`
+    def _add_spb_perimeter_block(bm_b, gx, gy, byaw, bw_blk, bd_blk, sh, sw, sd):
+        zg = 0.28
+        wing_t = 14.0
+        ch, sh_a = math.cos(byaw), math.sin(byaw)
+        half_w = bw_blk * 0.5
+        half_d = bd_blk * 0.5
+        # Granite sidewalk apron (Z top ~ 0.64m) + lush green inner courtyard (`двор-колодец`, Z top ~ 0.74m)
+        _add_box_prim(bm_b, (gx, gy, zg + 0.22), (bw_blk + 4.5, bd_blk + 4.5, 0.28), yaw=byaw, mat_index=12)
+        _add_box_prim(bm_b, (gx, gy, zg + 0.36), (bw_blk - wing_t * 2.0, bd_blk - wing_t * 2.0, 0.20), yaw=byaw, mat_index=13)
+        # 3 tall courtyard trees inside every historic block!
+        for cti, (ctu, ctv) in enumerate(((-13.0, -7.0), (13.0, 7.0), (0.0, 0.0))):
+            tx_c = gx + ctu * ch - ctv * sh_a
+            ty_c = gy + ctu * sh_a + ctv * ch
+            _add_urban_canopy_tree(
+                bm_b, tx_c, ty_c, zg + 0.44,
+                12.5 + 3.4 * _det_hash(tx_c, ty_c, salt=580 + cti),
+                4.5 + 1.3 * sw, mat_f=15 if (cti % 2 == 0) else 14, mat_b=16,
+            )
+        h_base = 18.0 + 6.8 * sh
+        # 2 touching historic houses along North & South street facades
+        for side_y in (-1.0, 1.0):
+            lv_f = side_y * (half_d - wing_t * 0.5)
+            for seg_i in (0, 1):
+                lu_f = -half_w * 0.5 if seg_i == 0 else half_w * 0.5
+                wx_f = gx + lu_f * ch - lv_f * sh_a
+                wy_f = gy + lu_f * sh_a + lv_f * ch
+                s_seg = _det_hash(wx_f, wy_f, salt=590)
+                bh_s = h_base + (s_seg - 0.5) * 4.8
+                wm_s = 0 if s_seg < 0.64 else (8 if s_seg < 0.88 else 2)
+                rm_s = 6 if (_det_hash(wx_f, wy_f, salt=591) > 0.45) else 7
+                _add_box_prim(bm_b, (wx_f, wy_f, zg + bh_s * 0.5), (half_w + 0.5, wing_t, bh_s), yaw=byaw, mat_index=wm_s)
+                _add_pitched_hip_roof(bm_b, wx_f, wy_f, zg + bh_s, half_w + 0.5, wing_t, 3.2 + 1.8 * s_seg, byaw, mat_roof=rm_s, mat_cornice=3, mansard_flat=(s_seg > 0.72))
+        # East & West closing facades
+        inner_l = bd_blk - wing_t * 2.0 + 0.9
+        for side_x in (-1.0, 1.0):
+            lu_e = side_x * (half_w - wing_t * 0.5)
+            wx_e = gx + lu_e * ch
+            wy_e = gy + lu_e * sh_a
+            s_e = _det_hash(wx_e, wy_e, salt=593)
+            bh_e = h_base + (s_e - 0.5) * 4.2
+            wm_e = 0 if s_e < 0.68 else 8
+            rm_e = 6 if (_det_hash(wx_e, wy_e, salt=594) > 0.48) else 7
+            _add_box_prim(bm_b, (wx_e, wy_e, zg + bh_e * 0.5), (wing_t, inner_l, bh_e), yaw=byaw, mat_index=wm_e)
+            _add_pitched_hip_roof(bm_b, wx_e, wy_e, zg + bh_e, wing_t, inner_l, 3.0 + 1.6 * s_e, byaw, mat_roof=rm_e, mat_cornice=3, mansard_flat=(s_e > 0.70))
+        # Classic Art Nouveau corner turret (~16%)
+        if _det_hash(gx, gy, salt=485) > 0.84:
+            lu_t, lv_t = -half_w + 5.0, -half_d + 5.0
+            tx, ty = gx + lu_t * ch - lv_t * sh_a, gy + lu_t * sh_a + lv_t * ch
+            rm_t = 6 if sd > 0.45 else 7
+            _add_disc_prism(bm_b, tx, ty, 4.2, 3.9, zg + h_base, zg + h_base + 5.5, segments=8, mat_side=0, mat_top=rm_t)
+            _add_disc_prism(bm_b, tx, ty, 4.4, 0.25, zg + h_base + 5.5, zg + h_base + 12.0, segments=8, mat_side=rm_t, mat_top=rm_t)
+        # Warm avenue streetlamp at intersection corner
+        if _det_hash(gx, gy, salt=88) > 0.50:
+            lu_l, lv_l = -half_w - 3.5, -half_d - 3.5
+            _add_disc_prism(bm_b, gx + lu_l * ch - lv_l * sh_a, gy + lu_l * sh_a + lv_l * ch, 0.85, 0.85, zg + 5.0, zg + 6.4, segments=6, mat_side=4, mat_top=4, cap_bot=True)
+
+    # Historic Core Island A: VASILIEVSKY ISLAND (South of Malaya Neva) — Authentic -20° Lines & Prospekts Orientation!
     hor_count = 0
-    for xs0, xs1, ys0, ys1, stx, sty, h_min, h_max, m_pref, is_historic in horizon_zones:
+    yaw_vo = math.radians(-20.0)
+    c_vo, s_vo = math.cos(yaw_vo), math.sin(yaw_vo)
+    ox_vo, oy_vo = 4700.0, -4450.0
+    for iu in range(-28, 30):
+        for iv in range(-22, 24):
+            u_l = iu * 104.0 + (iv % 2) * 14.0
+            v_l = iv * 92.0
+            gx = ox_vo + u_l * c_vo - v_l * s_vo
+            gy = oy_vo + u_l * s_vo + v_l * c_vo
+            if gx < 2850.0 or gx > 6740.0 or gy < -6200.0 or gy > -1500.0:
+                continue
+            if gy > _polyline_y_at_x(gx, malaya_neva_pts) - 195.0:
+                continue  # Strictly south of Malaya Neva!
+            if _dist_to_river(gx, gy, malaya_neva_pts) < 195.0 or _dist_to_river(gx, gy, smolenka_pts) < 74.0:
+                continue
+            if _is_smolenskoye_park(gx, gy) or math.hypot(gx - 6550.0, gy + 5550.0) < 135.0:
+                continue
+            hs = _det_hash(gx, gy, salt=81)
+            sh = _det_hash(gx, gy, salt=84)
+            sw = _det_hash(gx, gy, salt=85)
+            sd = _det_hash(gx, gy, salt=86)
+            if hs < 0.06:
+                # Neighborhood green garden square (`сквер`) inside Vasilievsky
+                _add_box_prim(bm_hor, (gx, gy, 0.56), (86.0, 74.0, 0.34), yaw=yaw_vo, mat_index=13)
+                for pti in range(8):
+                    tu_p = -28.0 + (pti % 4) * 19.0
+                    tv_p = -18.0 + (pti // 4) * 36.0
+                    _add_urban_canopy_tree(bm_hor, gx + tu_p * c_vo - tv_p * s_vo, gy + tu_p * s_vo + tv_p * c_vo, 0.74, 13.0 + 4.0 * _det_hash(gx, gy, salt=540 + pti), 5.2, mat_f=14 if (pti % 3 == 0) else 15, mat_b=16)
+                continue
+            _add_spb_perimeter_block(bm_hor, gx, gy, yaw_vo, 84.0 + 4.0 * sw, 72.0 + 4.0 * sd, sh, sw, sd)
+            hor_count += 1
+
+    # Historic Core Island B: PETROGRADSKAYA SIDE (North of Malaya Neva) — Authentic +14° Staggered Historic Quarter Grid (ZERO Manhattan bowling alleys!)
+    yaw_ps = math.radians(14.0)
+    c_ps, s_ps = math.cos(yaw_ps), math.sin(yaw_ps)
+    ox_ps, oy_ps = 4850.0, -2450.0
+    for iu in range(-26, 28):
+        for iv in range(-22, 22):
+            u_l = iu * 102.0 + (iv % 3) * 28.0
+            v_l = iv * 90.0
+            gx = ox_ps + u_l * c_ps - v_l * s_ps
+            gy = oy_ps + u_l * s_ps + v_l * c_ps
+            if gx < 2850.0 or gx > 6740.0 or gy < -4800.0 or gy > -1480.0:
+                continue
+            if gy < _polyline_y_at_x(gx, malaya_neva_pts) + 195.0:
+                continue  # Strictly north of Malaya Neva!
+            if _dist_to_river(gx, gy, malaya_neva_pts) < 195.0 or _is_petrovsky_park(gx, gy) or math.hypot(gx - 6650.0, gy + 4080.0) < 115.0 or math.hypot(gx - 6720.0, gy + 1620.0) < 95.0:
+                continue
+            hs = _det_hash(gx, gy, salt=91)
+            sh = _det_hash(gx, gy, salt=94)
+            sw = _det_hash(gx, gy, salt=95)
+            sd = _det_hash(gx, gy, salt=96)
+            if hs < 0.08:
+                _add_box_prim(bm_hor, (gx, gy, 0.56), (84.0, 72.0, 0.34), yaw=yaw_ps, mat_index=13)
+                for pti in range(8):
+                    tu_p = -26.0 + (pti % 4) * 18.0
+                    tv_p = -18.0 + (pti // 4) * 34.0
+                    _add_urban_canopy_tree(bm_hor, gx + tu_p * c_ps - tv_p * s_ps, gy + tu_p * s_ps + tv_p * c_ps, 0.74, 13.5 + 4.0 * _det_hash(gx, gy, salt=550 + pti), 5.4, mat_f=14 if (pti % 3 == 0) else 15, mat_b=16)
+                continue
+            _add_spb_perimeter_block(bm_hor, gx, gy, yaw_ps, 82.0 + 6.0 * sw, 70.0 + 6.0 * sd, sh, sw, sd)
+            hor_count += 1
+
+    # Continuous Eastern St. Petersburg Urban Horizon (Central / Nevsky / Vyborgskaya / Kalininsky: X=6780..11800, Y=-6600..-1150)
+    # Eliminates open-ocean cutoff behind St. Isaac's Cathedral & Peter & Paul Fortress!
+    gx_e = 6820.0
+    while gx_e <= 11650.0:
+        gy_e = -6550.0
+        while gy_e <= -1200.0:
+            if _dist_to_river(gx_e, gy_e, malaya_neva_pts) < 185.0:
+                gy_e += 155.0
+                continue
+            hse = _det_hash(gx_e, gy_e, salt=621)
+            she = _det_hash(gx_e, gy_e, salt=622)
+            swe = _det_hash(gx_e, gy_e, salt=623)
+            sde = _det_hash(gx_e, gy_e, salt=624)
+            jx_e = gx_e + (swe - 0.5) * 24.0
+            jy_e = gy_e + (sde - 0.5) * 24.0
+            if hse < 0.14:
+                # Eastern city parks (Summer Garden, Tauride Garden, Sosnovka / Polyustrovo green patches)
+                _add_box_prim(bm_hor, (jx_e, jy_e, 0.56), (138.0, 128.0, 0.34), yaw=0.0, mat_index=13)
+                for pti in range(4):
+                    _add_urban_canopy_tree(bm_hor, jx_e + (-35.0 if pti % 2 == 0 else 35.0), jy_e + (-30.0 if pti < 2 else 30.0), 0.74, 15.0 + 4.0 * swe, 7.5, mat_f=14 if (pti % 2 == 0) else 15, mat_b=16)
+            else:
+                # Historic Central SPb (6800..9000, 20-30m w/ pitched roofs) transitioning to outer Nevsky/Kalininsky blocks (9000..11650, 30-52m)
+                is_outer = gx_e > 9000.0
+                bh_e = (30.0 + 22.0 * she) if is_outer else (19.0 + 10.0 * she)
+                yaw_e = math.radians(-12.0 if jy_e < _polyline_y_at_x(jx_e, malaya_neva_pts) else 10.0)
+                rm_e = 6 if (_det_hash(jx_e, jy_e, salt=625) > 0.46) else 7
+                wm_e = (8 if hse < 0.55 else 9) if is_outer else (0 if hse < 0.70 else 8)
+                bw_e = 96.0 + 28.0 * swe
+                bd_e = 24.0 + 10.0 * sde
+                _add_box_prim(bm_hor, (jx_e, jy_e, 0.28 + bh_e * 0.5), (bw_e, bd_e, bh_e), yaw=yaw_e, mat_index=wm_e)
+                _add_pitched_hip_roof(bm_hor, jx_e, jy_e, 0.28 + bh_e, bw_e, bd_e, 3.8, yaw_e, mat_roof=rm_e, mat_cornice=3, mansard_flat=is_outer)
+                # Perpendicular L-wing closing the distant quarter
+                _add_box_prim(bm_hor, (jx_e + 22.0, jy_e + 40.0, 0.28 + bh_e * 0.45), (bd_e, bw_e * 0.72, bh_e * 0.90), yaw=yaw_e, mat_index=wm_e)
+                _add_pitched_hip_roof(bm_hor, jx_e + 22.0, jy_e + 40.0, 0.28 + bh_e * 0.90, bd_e, bw_e * 0.72, 3.4, yaw_e, mat_roof=rm_e, mat_cornice=3, mansard_flat=is_outer)
+                hor_count += 1
+            gy_e += 155.0
+        gx_e += 165.0
+
+    # Iconic Real St. Petersburg Horizon Landmarks at true geographic bearings (breaking flat skyline!)
+    # 1) St. Isaac's Cathedral (Исаакиевский собор, 101.5m Golden Dome)
+    ix, iy = 6550.0, -5550.0
+    zi = _ground_z_at(ix, iy, z_sampler)
+    _add_box_prim(bm_hor, (ix, iy, zi + 18.0), (102.0, 92.0, 36.0), yaw=0.0, mat_index=8)
+    _add_disc_prism(bm_hor, ix, iy, 17.5, 17.5, zi + 36.0, zi + 66.0, segments=16, mat_side=8, mat_top=12)
+    _add_disc_prism(bm_hor, ix, iy, 17.8, 12.0, zi + 66.0, zi + 78.0, segments=16, mat_side=18, mat_top=18)
+    _add_disc_prism(bm_hor, ix, iy, 12.0, 3.2, zi + 78.0, zi + 88.0, segments=16, mat_side=18, mat_top=18)
+    _add_disc_prism(bm_hor, ix, iy, 3.2, 0.5, zi + 88.0, zi + 101.5, segments=10, mat_side=18, mat_top=18)
+    for bdx in (-34.0, 34.0):
+        for bdy in (-30.0, 30.0):
+            _add_disc_prism(bm_hor, ix + bdx, iy + bdy, 5.2, 4.8, zi + 36.0, zi + 52.0, segments=8, mat_side=8, mat_top=18)
+            _add_disc_prism(bm_hor, ix + bdx, iy + bdy, 5.0, 0.6, zi + 52.0, zi + 60.0, segments=8, mat_side=18, mat_top=18)
+
+    # 2) Peter & Paul Cathedral (Петропавловский собор, 122.5m Golden Needle Spire!)
+    ppx, ppy = 6650.0, -4080.0
+    zpp = _ground_z_at(ppx, ppy, z_sampler)
+    _add_box_prim(bm_hor, (ppx, ppy, zpp + 16.0), (34.0, 24.0, 32.0), yaw=0.0, mat_index=8)
+    _add_box_prim(bm_hor, (ppx - 8.0, ppy, zpp + 46.0), (14.0, 14.0, 28.0), yaw=0.0, mat_index=8)
+    _add_disc_prism(bm_hor, ppx - 8.0, ppy, 6.2, 4.4, zpp + 60.0, zpp + 76.0, segments=8, mat_side=18, mat_top=18)
+    _add_disc_prism(bm_hor, ppx - 8.0, ppy, 4.2, 0.18, zpp + 76.0, zpp + 122.5, segments=8, mat_side=18, mat_top=18)
+
+    # 3) St. Petersburg TV Tower (Телебашня, 310m red-and-white lattice mast on Aptekarsky Island)
+    tvx, tvy = 6720.0, -1620.0
+    ztv = _ground_z_at(tvx, tvy, z_sampler)
+    for t_seg in range(8):
+        z_s0 = ztv + t_seg * 26.0
+        z_s1 = z_s0 + 26.0
+        r_s0 = max(2.2, 16.0 - t_seg * 1.75)
+        r_s1 = max(2.0, 16.0 - (t_seg + 1) * 1.75)
+        _add_disc_prism(bm_hor, tvx, tvy, r_s0, r_s1, z_s0, z_s1, segments=6, mat_side=(19 if t_seg % 2 == 0 else 20), mat_top=20)
+    _add_disc_prism(bm_hor, tvx, tvy, 7.8, 7.2, ztv + 198.0, ztv + 206.0, segments=12, mat_side=20, mat_top=3)
+    _add_disc_prism(bm_hor, tvx, tvy, 2.0, 0.35, ztv + 208.0, ztv + 310.0, segments=6, mat_side=19, mat_top=19)
+
+    # Outer Modern Belts (Komendantsky / Kalininsky & Southern Baltic Pearl) — stepped modern tower quarters
+    outer_zones = [
+        (4500.0, 8600.0, -1350.0, 3200.0, 144.0, 140.0, 36.0, 68.0, 8),
+        (-3000.0, 4600.0, -13600.0, -11700.0, 162.0, 152.0, 32.0, 58.0, 9),
+    ]
+    for xs0, xs1, ys0, ys1, stx, sty, h_min, h_max, m_pref in outer_zones:
+        cx_z, cy_z = 0.5 * (xs0 + xs1), 0.5 * (ys0 + ys1)
+        zg_z = _ground_z_at(cx_z, cy_z, z_sampler)
+        _add_box_prim(bm_hor, (cx_z, cy_z, zg_z - 0.15), (xs1 - xs0 + 180.0, ys1 - ys0 + 180.0, 1.4), yaw=0.0, mat_index=11)
         gx = xs0
         while gx <= xs1:
             gy = ys0
             while gy <= ys1:
                 hs = _det_hash(gx, gy, salt=81)
-                if hs > 0.24:
-                    jx = gx + (_det_hash(gx, gy, salt=82) - 0.5) * 30.0
-                    jy = gy + (_det_hash(gx, gy, salt=83) - 0.5) * 30.0
+                if hs > 0.18:
+                    jx = gx + (_det_hash(gx, gy, salt=82) - 0.5) * 26.0
+                    jy = gy + (_det_hash(gx, gy, salt=83) - 0.5) * 26.0
                     zg = _ground_z_at(jx, jy, z_sampler) - 0.7
                     sh = _det_hash(gx, gy, salt=84)
                     sw = _det_hash(gx, gy, salt=85)
                     sd = _det_hash(gx, gy, salt=86)
                     bh = h_min + (h_max - h_min) * sh
-                    # Varied historic street-grid azimuths across Vasilievsky vs Petrogradskaya vs Komendantsky
-                    zone_az = (math.radians(-18.0) if jy < -3400.0 else math.radians(14.0)) if is_historic else math.radians(11.0)
-                    byaw = zone_az + (_det_hash(gx, gy, salt=482) - 0.5) * 0.14 + (math.pi * 0.5 if _det_hash(gx, gy, salt=87) > 0.5 else 0.0)
+                    byaw = math.radians(11.0) + (math.pi * 0.5 if _det_hash(gx, gy, salt=87) > 0.5 else 0.0)
                     ch, sh_a = math.cos(byaw), math.sin(byaw)
                     roof_m = 6 if (_det_hash(gx, gy, salt=483) > 0.44) else 7
-
-                    if is_historic:
-                        # Authentic St. Petersburg Historic Perimeter Courtyard + Pitched Standing-Seam Roofs
-                        bw = 54.0 + 34.0 * sw
-                        bd = 16.0 + 7.0 * sd
-                        wm = 0 if hs < 0.78 else 8
-                        _add_box_prim(bm_hor, (jx, jy, zg + bh * 0.5), (bw, bd, bh), yaw=byaw, mat_index=wm)
-                        _add_pitched_hip_roof(
-                            bm_hor, jx, jy, zg + bh, bw, bd, 3.6 + 2.4 * sh, byaw,
-                            mat_roof=roof_m, mat_cornice=3, mansard_flat=(sw > 0.65),
-                        )
-                        # Perpendicular historic courtyard wing with matching pitched roof
-                        if _det_hash(gx, gy, salt=89) > 0.22:
-                            wx = jx + (bw * 0.36) * ch - (bd * 1.18) * sh_a
-                            wy = jy + (bw * 0.36) * sh_a + (bd * 1.18) * ch
-                            bh2 = bh * (0.84 + 0.16 * _det_hash(gx, gy, salt=90))
-                            bw2 = bw * 0.68
-                            _add_box_prim(bm_hor, (wx, wy, zg + bh2 * 0.5), (bd, bw2, bh2), yaw=byaw, mat_index=wm)
-                            _add_pitched_hip_roof(
-                                bm_hor, wx, wy, zg + bh2, bd, bw2, 3.2 + 2.0 * sd, byaw,
-                                mat_roof=roof_m, mat_cornice=3, mansard_flat=(sd > 0.65),
-                            )
-                        # Classic Petrogradskaya Art Nouveau corner turret / cupola on select intersections (~18%)
-                        if _det_hash(gx, gy, salt=485) > 0.82:
-                            tx = jx - (bw * 0.44) * ch - (bd * 0.40) * sh_a
-                            ty = jy - (bw * 0.44) * sh_a + (bd * 0.40) * ch
-                            _add_disc_prism(bm_hor, tx, ty, 3.8, 3.6, zg + bh, zg + bh + 4.8, segments=8, mat_side=wm, mat_top=roof_m)
-                            _add_disc_prism(bm_hor, tx, ty, 4.1, 0.25, zg + bh + 4.8, zg + bh + 10.5, segments=8, mat_side=roof_m, mat_top=roof_m)
-                    else:
-                        # Contemporary Komendantsky / Kalininsky / Baltic Pearl stepped residential tower clusters
-                        bw = 46.0 + 30.0 * sw
-                        bd = 16.0 + 7.0 * sd
-                        wm = m_pref if hs < 0.58 else (9 if m_pref == 8 else 8) if hs < 0.86 else 2
-                        _add_spb_modern_tower_block(
-                            bm_hor, jx, jy, zg, bw, bd, bh, byaw,
-                            mat_wall=wm, mat_trim=3, mat_glass=10, mat_plinth=3, mat_roof_accent=roof_m, seed=sh,
-                            add_balconies=False,
-                        )
-                        if _det_hash(gx, gy, salt=89) > 0.28:
-                            wx = jx + (bw * 0.36) * ch - (bd * 1.15) * sh_a
-                            wy = jy + (bw * 0.36) * sh_a + (bd * 1.15) * ch
-                            bh2 = bh * (0.74 + 0.24 * _det_hash(gx, gy, salt=90))
-                            _add_spb_modern_tower_block(
-                                bm_hor, wx, wy, zg, bd, bw * 0.68, bh2, byaw,
-                                mat_wall=wm, mat_trim=3, mat_glass=10, mat_plinth=3, mat_roof_accent=roof_m, seed=sd,
-                                add_balconies=False,
-                            )
+                    bw = 48.0 + 30.0 * sw
+                    bd = 16.0 + 7.0 * sd
+                    wm = m_pref if hs < 0.58 else (9 if m_pref == 8 else 8) if hs < 0.86 else 2
+                    _add_spb_modern_tower_block(bm_hor, jx, jy, zg, bw, bd, bh, byaw, wm, 3, 10, 3, roof_m, sh, add_balconies=False)
+                    if _det_hash(gx, gy, salt=89) > 0.25:
+                        wx = jx + (bw * 0.36) * ch - (bd * 1.15) * sh_a
+                        wy = jy + (bw * 0.36) * sh_a + (bd * 1.15) * ch
+                        _add_spb_modern_tower_block(bm_hor, wx, wy, zg, bd, bw * 0.68, bh * (0.76 + 0.22 * sd), byaw, wm, 3, 10, 3, roof_m, sd, add_balconies=False)
                     hor_count += 1
-                    if _det_hash(gx, gy, salt=88) > 0.68:
-                        _add_disc_prism(bm_hor, jx + bw * 0.42, jy, 0.9, 0.9, zg + 3.5, zg + 5.0, segments=6, mat_side=4, mat_top=4, cap_bot=True)
                 gy += sty
             gx += stx
 
     obj_hor = _finalize_bmesh_obj(
         bm_hor, "Mesh_SPB_City_Horizon_Skyline", "SPB_City_Horizon_Skyline",
-        parent_col, [mat_city, mat_hor_muted, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_roof_green, mat_roof_terra, mat_cream, mat_grey, mat_office_sky], stage=1,
+        parent_col, [mat_city, mat_hor_muted, mat_brick, mat_mullion, mat_lamp, mat_urb_gnd, mat_roof_green, mat_roof_terra, mat_cream, mat_grey, mat_office_sky, mat_namyv_asph, mat_namyv_gran, mat_namyv_lawn, mat_sky_pine, mat_sky_birch, mat_sky_bark, mat_river_water, mat_gold_dome, mat_tv_red, mat_tv_white], stage=1,
     )
     if obj_hor:
         obj_hor["horizon_buildings_count"] = hor_count
