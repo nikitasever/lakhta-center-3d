@@ -140,8 +140,8 @@ def setup_compositor(scene):
             scene.view_layers[0].use_pass_mist = True
         if scene.world and hasattr(scene.world, "mist_settings"):
             scene.world.mist_settings.use_mist = True
-            scene.world.mist_settings.start = 1800.0
-            scene.world.mist_settings.depth = 12000.0
+            scene.world.mist_settings.start = 1850.0
+            scene.world.mist_settings.depth = 13500.0
             scene.world.mist_settings.falloff = "QUADRATIC"
 
         ng = bpy.data.node_groups.get("Compositor")
@@ -155,7 +155,7 @@ def setup_compositor(scene):
         rl = nodes.new(type="CompositorNodeRLayers")
         rl.location = (-300, 0)
 
-        # Aerial perspective mask: Mist * Alpha * 0.28 (only affects distant geometry, never sky)
+        # Aerial perspective mask: Mist * Alpha * 0.36 (zero washout < 1.85 km, silky azure Baltic horizon depth!)
         mul_alpha = nodes.new(type="ShaderNodeMath")
         mul_alpha.operation = "MULTIPLY"
         mul_alpha.location = (-80, -180)
@@ -163,7 +163,7 @@ def setup_compositor(scene):
         mul_strength = nodes.new(type="ShaderNodeMath")
         mul_strength.operation = "MULTIPLY"
         mul_strength.location = (100, -180)
-        mul_strength.inputs[1].default_value = 0.34
+        mul_strength.inputs[1].default_value = 0.36
 
         haze_mix = nodes.new(type="ShaderNodeMix")
         haze_mix.data_type = "RGBA"
@@ -173,14 +173,14 @@ def setup_compositor(scene):
         in_a, in_b = rgba_ins[0], rgba_ins[1]
         out_res = next(s for s in haze_mix.outputs if s.type == "RGBA")
 
-        # Keyframe aerial haze tint across day -> golden hour (1265..1345) -> blue hour (1350..1385) -> night (1390..1440)
+        # Keyframe Baltic aerial mist matched 1-to-1 to Sprint 54b azure horizon radiance
         haze_keys = [
-            (1, (0.58, 0.68, 0.78, 1.0)),
-            (1235, (0.58, 0.68, 0.78, 1.0)),
-            (1305, (0.50, 0.32, 0.25, 1.0)),
-            (1365, (0.08, 0.12, 0.19, 1.0)),
-            (1405, (0.032, 0.040, 0.058, 1.0)),
-            (1440, (0.032, 0.040, 0.058, 1.0)),
+            (1, (0.50, 0.66, 0.84, 1.0)),
+            (1245, (0.50, 0.66, 0.84, 1.0)),
+            (1303, (0.82, 0.40, 0.18, 1.0)),
+            (1365, (0.058, 0.095, 0.165, 1.0)),
+            (1405, (0.022, 0.034, 0.058, 1.0)),
+            (1440, (0.022, 0.034, 0.058, 1.0)),
         ]
         for f, col in haze_keys:
             in_b.default_value = col

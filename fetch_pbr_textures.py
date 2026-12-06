@@ -49,6 +49,7 @@ STAGE2_SETS = {
     "velvet_fabric": "velour_velvet",
     "stadium_turf": "grass_ground",
     "forest_ground": "forest_ground_04",
+    "foliage_leaves": "forest_leaves_03",
 }
 
 ALL_SETS = {**STAGE1_SETS, **STAGE2_SETS}

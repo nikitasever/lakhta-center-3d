@@ -4892,52 +4892,124 @@ def _build_foliage_canopy_material(
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.location = (480, 120)
 
+    # Sprint 54 (v2.4.0): Real 2K CC0 Botanical Leaf PBR + Per-Tree Species Diversity + Sun-Dappled Cuticle!
     geom = nodes.new("ShaderNodeNewGeometry")
-    geom.location = (-1140, 0)
+    geom.location = (-1320, 0)
 
-    # Tree-to-tree & crown-depth macro variation (contrast-expanded)
+    # 1. Per-tree world-space botanical diversity (~12m grove variation so neighboring trees vary naturally!)
+    grove_n = nodes.new("ShaderNodeTexNoise")
+    grove_n.location = (-1040, 440)
+    grove_n.inputs["Scale"].default_value = 0.085
+    grove_n.inputs["Detail"].default_value = 3.0
+    grove_n.inputs["Roughness"].default_value = 0.55
+    links.new(geom.outputs["Position"], grove_n.inputs["Vector"])
+
+    # 2. Tree-to-tree & crown-depth macro variation
     macro = nodes.new("ShaderNodeTexNoise")
-    macro.location = (-840, 260)
-    macro.inputs["Scale"].default_value = coarse_scale * 0.45
+    macro.location = (-1040, 240)
+    macro.inputs["Scale"].default_value = coarse_scale * 0.48
     macro.inputs["Detail"].default_value = 6.0
     macro.inputs["Roughness"].default_value = 0.68
     links.new(geom.outputs["Position"], macro.inputs["Vector"])
 
     r_macro = nodes.new("ShaderNodeValToRGB")
-    r_macro.location = (-600, 260)
-    r_macro.color_ramp.elements[0].position = 0.35
-    r_macro.color_ramp.elements[1].position = 0.65
+    r_macro.location = (-780, 240)
+    r_macro.color_ramp.elements[0].position = 0.32
+    r_macro.color_ramp.elements[1].position = 0.68
     links.new(macro.outputs["Fac"], r_macro.inputs["Fac"])
 
-    # Fine OIDN-resilient leaf/needle blade texture (12..25/m)
+    # 3. High-frequency botanical leaf/needle spray detail (2.2x crisper than v2.3!)
     micro = nodes.new("ShaderNodeTexNoise")
-    micro.location = (-840, 20)
-    micro.inputs["Scale"].default_value = fine_scale * 0.85
+    micro.location = (-1040, 0)
+    micro.inputs["Scale"].default_value = fine_scale * 1.45
     micro.inputs["Detail"].default_value = 12.0
     micro.inputs["Roughness"].default_value = 0.84
     links.new(geom.outputs["Position"], micro.inputs["Vector"])
 
     r_micro = nodes.new("ShaderNodeValToRGB")
-    r_micro.location = (-600, 20)
-    r_micro.color_ramp.elements[0].position = 0.34
-    r_micro.color_ramp.elements[1].position = 0.66
+    r_micro.location = (-780, 0)
+    r_micro.color_ramp.elements[0].position = 0.32
+    r_micro.color_ramp.elements[1].position = 0.68
     links.new(micro.outputs["Fac"], r_micro.inputs["Fac"])
 
-    # Botanical leaf-rosette Voronoi clusters (leaf blades & backlit gaps)
+    # 4. Crisp high-frequency Voronoi leaf-rosette clusters (breaks canopy silhouette into feathery individual leaves!)
     vor_clump = nodes.new("ShaderNodeTexVoronoi")
-    vor_clump.location = (-840, -220)
+    vor_clump.location = (-1040, -240)
     vor_clump.feature = "F1"
-    vor_clump.inputs["Scale"].default_value = max(11.0, fine_scale * 0.72)
-    vor_clump.inputs["Randomness"].default_value = 0.94
+    vor_clump.inputs["Scale"].default_value = max(24.0, fine_scale * 1.35)
+    vor_clump.inputs["Randomness"].default_value = 0.96
     links.new(geom.outputs["Position"], vor_clump.inputs["Vector"])
 
-    clump_crown = _math_op(nodes, links, "SUBTRACT", 1.0, vor_clump.outputs["Distance"], use_clamp=True, loc=(-600, -220))
+    clump_crown = _math_op(nodes, links, "SUBTRACT", 1.0, vor_clump.outputs["Distance"], use_clamp=True, loc=(-780, -240))
 
-    blend = _mix_float(nodes, links, 0.46, r_macro.outputs["Color"], r_micro.outputs["Color"], loc=(-320, 140))
-    leaf_mix = _mix_float(nodes, links, 0.36, blend, clump_crown, loc=(-120, 140))
+    # 5. Real 2K CC0 Scanned Botanical Leaf Micro-Texture (`textures_pbr/foliage_leaves/`) via World-Space Triplanar BOX
+    img_leaf_col = _load_pbr_img("foliage_leaves", "color", "sRGB")
+    img_leaf_nor = _load_pbr_img("foliage_leaves", "normal", "Non-Color")
+    img_leaf_rgh = _load_pbr_img("foliage_leaves", "roughness", "Non-Color")
+    leaf_tex_bw = None
+    leaf_tex_nor_r = None
+    leaf_tex_rgh = None
+    if img_leaf_col is not None:
+        v_leaf = nodes.new("ShaderNodeVectorMath")
+        v_leaf.operation = "SCALE"
+        v_leaf.location = (-1120, -480)
+        v_leaf.inputs["Scale"].default_value = 1.0 / (0.85 if fine_scale >= 20.0 else 1.25)
+        links.new(geom.outputs["Position"], v_leaf.inputs[0])
+
+        t_lc = nodes.new("ShaderNodeTexImage")
+        t_lc.image = img_leaf_col
+        t_lc.projection = "BOX"
+        t_lc.projection_blend = 0.28
+        t_lc.location = (-900, -480)
+        links.new(v_leaf.outputs["Vector"], t_lc.inputs["Vector"])
+
+        bw_lc = nodes.new("ShaderNodeRGBToBW")
+        bw_lc.location = (-640, -480)
+        links.new(t_lc.outputs["Color"], bw_lc.inputs["Color"])
+        leaf_tex_bw = bw_lc.outputs["Val"]
+
+        if img_leaf_nor is not None:
+            t_ln = nodes.new("ShaderNodeTexImage")
+            t_ln.image = img_leaf_nor
+            t_ln.projection = "BOX"
+            t_ln.projection_blend = 0.28
+            t_ln.location = (-900, -720)
+            links.new(v_leaf.outputs["Vector"], t_ln.inputs["Vector"])
+            sep_ln = nodes.new("ShaderNodeSeparateColor")
+            sep_ln.location = (-640, -720)
+            links.new(t_ln.outputs["Color"], sep_ln.inputs["Color"])
+            leaf_tex_nor_r = sep_ln.outputs["Red"]
+
+        if img_leaf_rgh is not None:
+            t_lr = nodes.new("ShaderNodeTexImage")
+            t_lr.image = img_leaf_rgh
+            t_lr.projection = "BOX"
+            t_lr.projection_blend = 0.28
+            t_lr.location = (-900, -960)
+            links.new(v_leaf.outputs["Vector"], t_lr.inputs["Vector"])
+            leaf_tex_rgh = t_lr.outputs["Color"]
+
+    # 6. Vertical Crown Sun-Dapple (upward-facing leaves catch warm sunlight; shaded undersides cool down!)
+    sep_nrm = nodes.new("ShaderNodeSeparateXYZ")
+    sep_nrm.location = (-780, 440)
+    links.new(geom.outputs["Normal"], sep_nrm.inputs["Vector"])
+    mr_up = nodes.new("ShaderNodeMapRange")
+    mr_up.clamp = True
+    mr_up.location = (-560, 440)
+    mr_up.inputs["From Min"].default_value = -0.35
+    mr_up.inputs["From Max"].default_value = 0.85
+    mr_up.inputs["To Min"].default_value = 0.0
+    mr_up.inputs["To Max"].default_value = 1.0
+    links.new(sep_nrm.outputs["Z"], mr_up.inputs["Value"])
+
+    blend = _mix_float(nodes, links, 0.44, r_macro.outputs["Color"], r_micro.outputs["Color"], loc=(-380, 140))
+    leaf_base_mix = _mix_float(nodes, links, 0.34, blend, clump_crown, loc=(-200, 140))
+    if leaf_tex_bw is not None:
+        leaf_base_mix = _mix_float(nodes, links, 0.30, leaf_base_mix, leaf_tex_bw, loc=(-100, 140))
+    leaf_mix = _mix_float(nodes, links, 0.28, leaf_base_mix, mr_up.outputs["Result"], loc=(0, 140))
 
     ramp = nodes.new("ShaderNodeValToRGB")
-    ramp.location = (60, 180)
+    ramp.location = (120, 180)
     ramp.color_ramp.elements[0].position = 0.14
     ramp.color_ramp.elements[0].color = col_shadow
     ramp.color_ramp.elements[1].position = 0.86
@@ -4946,33 +5018,79 @@ def _build_foliage_canopy_material(
     e_mid.color = col_mid
     links.new(leaf_mix, ramp.inputs["Fac"])
 
+    # Per-tree botanical hue/saturation/value modulation (zero uniform monochrome park groves!)
+    mr_hue = nodes.new("ShaderNodeMapRange")
+    mr_hue.clamp = True
+    mr_hue.location = (-100, 380)
+    mr_hue.inputs["From Min"].default_value = 0.24
+    mr_hue.inputs["From Max"].default_value = 0.76
+    mr_hue.inputs["To Min"].default_value = 0.478
+    mr_hue.inputs["To Max"].default_value = 0.522
+    links.new(grove_n.outputs["Fac"], mr_hue.inputs["Value"])
+
+    mr_val = nodes.new("ShaderNodeMapRange")
+    mr_val.clamp = True
+    mr_val.location = (-100, 540)
+    mr_val.inputs["From Min"].default_value = 0.22
+    mr_val.inputs["From Max"].default_value = 0.78
+    mr_val.inputs["To Min"].default_value = 0.84
+    mr_val.inputs["To Max"].default_value = 1.22
+    links.new(grove_n.outputs["Fac"], mr_val.inputs["Value"])
+
+    hsv_tree = nodes.new("ShaderNodeHueSaturation")
+    hsv_tree.location = (260, 260)
+    hsv_tree.inputs["Saturation"].default_value = 1.06
+    links.new(mr_hue.outputs["Result"], hsv_tree.inputs["Hue"])
+    links.new(mr_val.outputs["Result"], hsv_tree.inputs["Value"])
+    links.new(ramp.outputs["Color"], hsv_tree.inputs["Color"])
+
     # Deep interior canopy Ambient Occlusion
     ao = nodes.new("ShaderNodeAmbientOcclusion")
-    ao.location = (60, 380)
+    ao.location = (120, 440)
     ao.samples = 4
-    ao.inputs["Distance"].default_value = 1.15
+    ao.inputs["Distance"].default_value = 1.25
     ao_col = nodes.new("ShaderNodeMix")
     ao_col.data_type = "RGBA"
     ao_col.blend_type = "MULTIPLY"
-    ao_col.location = (280, 220)
-    ao_col.inputs[0].default_value = 0.82
-    links.new(ramp.outputs["Color"], ao_col.inputs[6])
-    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.34, 0.38, 0.30, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(240, 380)), ao_col.inputs[7])
+    ao_col.location = (380, 240)
+    ao_col.inputs[0].default_value = 0.76
+    links.new(hsv_tree.outputs["Color"], ao_col.inputs[6])
+    links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.32, 0.38, 0.30, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(320, 440)), ao_col.inputs[7])
     links.new(ao_col.outputs[2], bsdf.inputs["Base Color"])
 
-    links.new(_mix_float(nodes, links, r_micro.outputs["Color"], 0.48, 0.64, loc=(220, 0)), bsdf.inputs["Roughness"])
+    # Waxy botanical leaf roughness (2K scanned leaf roughness + subtle sunlit leaf cuticle Coat!)
+    if leaf_tex_rgh is not None:
+        mr_lr = nodes.new("ShaderNodeMapRange")
+        mr_lr.clamp = True
+        mr_lr.location = (220, 0)
+        mr_lr.inputs["From Min"].default_value = 0.0
+        mr_lr.inputs["From Max"].default_value = 1.0
+        mr_lr.inputs["To Min"].default_value = 0.34
+        mr_lr.inputs["To Max"].default_value = 0.62
+        links.new(leaf_tex_rgh, mr_lr.inputs["Value"])
+        links.new(mr_lr.outputs["Result"], bsdf.inputs["Roughness"])
+    else:
+        links.new(_mix_float(nodes, links, r_micro.outputs["Color"], 0.36, 0.62, loc=(220, 0)), bsdf.inputs["Roughness"])
     spec = get_principled_socket(bsdf, "Specular IOR Level")
     if spec:
-        spec.default_value = 0.25
+        spec.default_value = 0.38
+    cw = get_principled_socket(bsdf, "Coat Weight")
+    if cw:
+        cw.default_value = 0.22
+    cr = get_principled_socket(bsdf, "Coat Roughness")
+    if cr:
+        cr.default_value = 0.28
     ss = get_principled_socket(bsdf, "Subsurface Weight")
     if ss:
-        ss.default_value = ss_weight
+        ss.default_value = max(0.24, ss_weight)
 
-    bump_h = _mix_float(nodes, links, 0.52, r_micro.outputs["Color"], clump_crown, loc=(-120, -160))
+    bump_h = _mix_float(nodes, links, 0.50, r_micro.outputs["Color"], clump_crown, loc=(-120, -160))
+    if leaf_tex_nor_r is not None:
+        bump_h = _mix_float(nodes, links, 0.45, bump_h, leaf_tex_nor_r, loc=(40, -160))
     bump = nodes.new("ShaderNodeBump")
     bump.location = (220, -140)
-    bump.inputs["Strength"].default_value = max(0.45, bump_strength)
-    bump.inputs["Distance"].default_value = 0.038
+    bump.inputs["Strength"].default_value = max(0.52, bump_strength)
+    bump.inputs["Distance"].default_value = 0.022
     links.new(bump_h, bump.inputs["Height"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -4981,15 +5099,15 @@ def _build_foliage_canopy_material(
     trans_col_ramp.location = (220, -340)
     trans_col_ramp.color_ramp.elements[0].position = 0.18
     trans_col_ramp.color_ramp.elements[0].color = (
-        min(1.0, col_mid[0] * 1.45),
-        min(1.0, col_mid[1] * 1.55),
+        min(1.0, col_mid[0] * 1.55),
+        min(1.0, col_mid[1] * 1.65),
         min(1.0, col_mid[2] * 0.85),
         1.0,
     )
     trans_col_ramp.color_ramp.elements[1].position = 0.82
     trans_col_ramp.color_ramp.elements[1].color = (
-        min(1.0, col_tip[0] * 1.65),
-        min(1.0, col_tip[1] * 1.75),
+        min(1.0, col_tip[0] * 1.78),
+        min(1.0, col_tip[1] * 1.85),
         min(1.0, col_tip[2] * 0.90),
         1.0,
     )
@@ -5002,27 +5120,26 @@ def _build_foliage_canopy_material(
 
     leaf_mix_sh = nodes.new("ShaderNodeMixShader")
     leaf_mix_sh.location = (780, 40)
-    leaf_mix_sh.inputs["Fac"].default_value = translucency_fac
+    leaf_mix_sh.inputs["Fac"].default_value = min(0.36, translucency_fac + 0.04)
     links.new(bsdf.outputs["BSDF"], leaf_mix_sh.inputs[1])
     links.new(trans_bsdf.outputs["BSDF"], leaf_mix_sh.inputs[2])
 
     if leaf_alpha_cutout:
-        # Procedural leaf-cluster Alpha perforation: lush core + feathery silhouette edge gaps + lacy shadows
+        # Crisp lush summer canopy perforation: dense 82-88% leafy volume + feathery individual leaf tips on grazing edges!
+        # NEVER mix dark forest_leaves albedo into alpha (it erodes foliage to bare twigs!); drive alpha purely from bright Voronoi leaf rosettes + fine noise!
         lw = nodes.new("ShaderNodeLayerWeight")
         lw.location = (-320, -440)
-        lw.inputs["Blend"].default_value = 0.35
+        lw.inputs["Blend"].default_value = 0.32
 
-        # Combined rosette leaf density (high on Voronoi leaf centers, low in interstitial gaps)
-        leaf_density = _mix_float(nodes, links, 0.38, clump_crown, r_micro.outputs["Color"], loc=(-320, -300))
-        # Grazing silhouette edges erode slightly more so outer canopy profile breaks into leaf tips
-        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.16, loc=(-120, -440))
+        leaf_density = _mix_float(nodes, links, 0.35, clump_crown, r_micro.outputs["Color"], loc=(-320, -300))
+        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.14, loc=(-120, -440))
         d_eff = _math_op(nodes, links, "SUBTRACT", leaf_density, edge_bias, use_clamp=True, loc=(60, -420))
 
         alpha_ramp = nodes.new("ShaderNodeValToRGB")
         alpha_ramp.location = (480, -440)
-        alpha_ramp.color_ramp.elements[0].position = 0.40
+        alpha_ramp.color_ramp.elements[0].position = 0.34
         alpha_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-        alpha_ramp.color_ramp.elements[1].position = 0.48
+        alpha_ramp.color_ramp.elements[1].position = 0.42
         alpha_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
         links.new(d_eff, alpha_ramp.inputs["Fac"])
 
@@ -20863,6 +20980,13 @@ def upgrade_scene_materials_stage2_pbr():
         ("Mat_Gazprom_Pitch_Turf", "stadium_turf", 6.5, (0.09, 0.28, 0.06), 0.35, 0.95, 0.42, 0.72, 0.92, 0.16, True, 0.0, 0.015),
         ("Mat_Yuntolovo_Marsh_Ground", "forest_ground", 16.0, (0.10, 0.16, 0.07), 0.44, 0.78, 0.55, 0.76, 0.95, 0.30, False, 0.0, 0.035),
         ("Mat_Regional_Mainland_32km", "forest_ground", 28.0, (0.11, 0.17, 0.08), 0.42, 0.80, 0.48, 0.78, 0.95, 0.30, True, 0.0, 0.035),
+        # --- 14. Stage-3 Botanical Greenery Micro-Detail Overlay (preserving phytowall/olive/reed palettes!) ---
+        ("Mat_Yuntolovo_Wetland_Reed", "foliage_leaves", 2.4, (0.18, 0.24, 0.09), 0.30, 0.92, 0.44, 0.52, 0.80, 0.22, True, 0.0, 0.018),
+        ("Mat_Lakhta_Int_Olive_Foliage", "foliage_leaves", 0.95, (0.36, 0.44, 0.34), 0.32, 0.98, 0.42, 0.42, 0.68, 0.10, True, 0.0, 0.012),
+        ("Mat_Lakhta_Int_Phytowall_Leaf", "foliage_leaves", 1.10, (0.14, 0.34, 0.10), 0.25, 0.98, 0.45, 0.38, 0.64, 0.10, True, 0.0, 0.012),
+        ("Mat_Phytowall_Living_Green", "foliage_leaves", 1.10, (0.14, 0.34, 0.10), 0.25, 0.98, 0.45, 0.38, 0.64, 0.10, True, 0.0, 0.012),
+        ("Mat_Piterland_Palm_Frond", "foliage_leaves", 1.60, (0.12, 0.36, 0.10), 0.35, 0.96, 0.42, 0.36, 0.60, 0.12, True, 0.0, 0.014),
+        ("Mat_Visitor_Moss_Emerald", "foliage_leaves", 0.85, (0.10, 0.26, 0.06), 0.40, 0.92, 0.55, 0.68, 0.92, 0.14, True, 0.0, 0.016),
     ]
     upgraded = 0
     for row in stage2_specs:

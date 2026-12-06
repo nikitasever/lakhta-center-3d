@@ -29,6 +29,10 @@ def configure_hip_56_samples(scene):
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     if hasattr(scene.cycles, "denoising_use_gpu"):
         scene.cycles.denoising_use_gpu = False
+    if hasattr(scene.cycles, "denoising_quality"):
+        scene.cycles.denoising_quality = "BALANCED"
+    if hasattr(scene.cycles, "denoising_prefilter"):
+        scene.cycles.denoising_prefilter = "FAST"
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.018
     scene.render.use_persistent_data = True
@@ -295,6 +299,12 @@ def main():
         ("s53_03_pbr2_lakhta_waterfront_birches_pavilion_f1120.png", 1120, False, (-125.0, -128.0, 5.5), (-205.0, -82.0, 3.0), 22.0),
         ("s53_04_pbr2_yakhtenny_piterland_trivetra_f1120.png", 1120, False, (1925.05, -897.56, 15.20), (2031.47, -1126.37, 21.11), 22.0),
         ("s53_05_pbr2_metro_zenit_granite_esplanade_f1120.png", 1120, False, (1844.00, -1626.00, 3.60), (1889.40, -1607.50, 4.40), 22.0),
+        # Sprint 54: Stage-3 Real Baltic Sky, Perspective Cumulus Clouds, Horizon Mist & Botanical Foliage PBR (v2.4.0)
+        ("s54_01_sky_foliage_lakhta_waterfront_day_f1120.png", 1120, False, (-125.0, -128.0, 5.5), (-205.0, -82.0, 3.0), 22.0),
+        ("s54_02_sky_foliage_park300_flags_horizon_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
+        ("s54_03_sky_golden_hour_flags_tower_f1303.png", 1303, True, None, None, None),
+        ("s54_04_sky_foliage_gazprom_arena_birches_f1120.png", 1120, False, (2715.0, -1618.0, 32.0), (2420.0, -1570.0, 38.0), 23.0),
+        ("s54_05_sky_night_stars_lakhta_reflections_f1410.png", 1410, True, None, None, None),
     ]
 
     only_arg = None

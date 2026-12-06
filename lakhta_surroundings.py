@@ -3410,8 +3410,10 @@ def import_3dgs_foliage_splats(parent_col, z_sampler=None):
 
 def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     """
-    Configures authentic Poly Haven 4K HDRI day/sunset/blue-hour blending + directional Sun key
-    over Gulf of Finland. Calibrated for zero white blowout under AgX Medium High Contrast.
+    Sprint 54 (v2.4.0) — Real Physical St. Petersburg Baltic Sky, Perspective-Projected
+    Volumetric-Look Cumulus & Cirrus Clouds, Animated Wind Drift (f=1..1440), Sun-Aligned
+    Mie Horizon Glow, Midnight Nordic Stars, and Camera/Glossy vs Diffuse Dual-Strength IBL.
+    Calibrated for crisp azure sky reflections & zero white blowout under AgX Medium High Contrast.
     """
     world = scene.world or bpy.data.worlds.new("World_Lakhta_HDRI_Atmosphere")
     scene.world = world
@@ -3420,50 +3422,249 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     links = world.node_tree.links
     nodes.clear()
 
-    out = nodes.new("ShaderNodeOutputWorld"); out.location = (820, 0)
-    mix_dn = nodes.new("ShaderNodeMixShader"); mix_dn.name = "Mix_Day_Sunset"; mix_dn.location = (380, 60)
-    mix_night = nodes.new("ShaderNodeMixShader"); mix_night.name = "Mix_Dusk_Night"; mix_night.location = (600, 0)
+    def _m_op(op, a, b=None, clamp=False, loc=(0, 0)):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        n.location = loc
+        if hasattr(a, "node"):
+            links.new(a, n.inputs[0])
+        else:
+            n.inputs[0].default_value = float(a)
+        if b is not None:
+            if hasattr(b, "node"):
+                links.new(b, n.inputs[1])
+            else:
+                n.inputs[1].default_value = float(b)
+        return n.outputs[0]
+
+    def _mix_rgba(fac, a, b, blend="MIX", loc=(0, 0)):
+        n = nodes.new("ShaderNodeMix")
+        n.data_type = "RGBA"
+        n.blend_type = blend
+        n.clamp_factor = True
+        n.location = loc
+        if hasattr(fac, "node"):
+            links.new(fac, n.inputs[0])
+        else:
+            n.inputs[0].default_value = float(fac)
+        if hasattr(a, "node"):
+            links.new(a, n.inputs[6])
+        else:
+            n.inputs[6].default_value = a
+        if hasattr(b, "node"):
+            links.new(b, n.inputs[7])
+        else:
+            n.inputs[7].default_value = b
+        return n.outputs[2]
+
+    def _map_r(val, f0, f1, t0, t1, clamp=True, loc=(0, 0)):
+        n = nodes.new("ShaderNodeMapRange")
+        n.clamp = clamp
+        n.location = loc
+        n.inputs["From Min"].default_value = float(f0)
+        n.inputs["From Max"].default_value = float(f1)
+        n.inputs["To Min"].default_value = float(t0)
+        n.inputs["To Max"].default_value = float(t1)
+        links.new(val, n.inputs["Value"])
+        return n.outputs["Result"]
+
+    # 1. View Ray Direction & Curved-Dome Perspective Cloud Projection
+    tc = nodes.new("ShaderNodeTexCoord"); tc.location = (-1800, 120)
+    sep = nodes.new("ShaderNodeSeparateXYZ"); sep.location = (-1600, 120)
+    links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+
+    dz_raw = sep.outputs["Z"]
+    dz_abs = _m_op("MAXIMUM", dz_raw, 0.0, loc=(-1380, 260))
+    dz_denom = _m_op("ADD", _m_op("MAXIMUM", dz_raw, 0.020, loc=(-1380, 120)), 0.24, loc=(-1180, 120))
+    proj_u = _m_op("DIVIDE", sep.outputs["X"], dz_denom, loc=(-980, 180))
+    proj_v = _m_op("DIVIDE", sep.outputs["Y"], dz_denom, loc=(-980, 40))
+
+    comb_cloud = nodes.new("ShaderNodeCombineXYZ"); comb_cloud.location = (-780, 110)
+    links.new(proj_u, comb_cloud.inputs["X"])
+    links.new(proj_v, comb_cloud.inputs["Y"])
+    comb_cloud.inputs["Z"].default_value = 0.0
+
+    # Animated WSW->ENE Baltic cloud wind drift across 1..total_frames
+    mp_wind = nodes.new("ShaderNodeMapping"); mp_wind.name = "Baltic_Cloud_Wind"; mp_wind.location = (-580, 110)
+    links.new(comb_cloud.outputs["Vector"], mp_wind.inputs["Vector"])
+    for _f_w, _loc_w in [(1, (0.0, 0.0, 0.0)), (int(total_frames), (-0.68, -0.28, 0.0))]:
+        mp_wind.inputs["Location"].default_value = _loc_w
+        mp_wind.inputs["Location"].keyframe_insert("default_value", frame=_f_w)
+
+    # 2. Two-Layer Baltic Cloud Deck (Bold Sculpted Fair-Weather Cumulus + High Cirrus Streaks)
+    # Domain warp for natural wind-sheared cumulus puffs
+    warp_n = nodes.new("ShaderNodeTexNoise"); warp_n.location = (-360, 260)
+    warp_n.inputs["Scale"].default_value = 1.65
+    warp_n.inputs["Detail"].default_value = 5.0
+    warp_n.inputs["Roughness"].default_value = 0.56
+    links.new(mp_wind.outputs["Vector"], warp_n.inputs["Vector"])
+
+    warp_vec = nodes.new("ShaderNodeMix"); warp_vec.data_type = "VECTOR"; warp_vec.location = (-160, 160)
+    warp_vec.inputs[0].default_value = 0.14
+    links.new(mp_wind.outputs["Vector"], warp_vec.inputs[4])
+    links.new(warp_n.outputs["Color"], warp_vec.inputs[5])
+
+    # Primary cumulus cloud density (crisp billowy fair-weather Baltic cumulus banks visible in 3°..35° camera band!)
+    cum_n = nodes.new("ShaderNodeTexNoise"); cum_n.location = (40, 200)
+    cum_n.inputs["Scale"].default_value = 1.05
+    cum_n.inputs["Detail"].default_value = 9.0
+    cum_n.inputs["Roughness"].default_value = 0.58
+    cum_n.inputs["Distortion"].default_value = 0.18
+    links.new(warp_vec.outputs[1], cum_n.inputs["Vector"])
+
+    cum_raw = _map_r(cum_n.outputs["Fac"], 0.49, 0.67, 0.0, 1.0, clamp=True, loc=(240, 200))
+
+    # Directional Sunlit Self-Shadowing Sample (offset toward afternoon sun -> crisp bright-white tops & cool slate undersides!)
+    mp_sh = nodes.new("ShaderNodeMapping"); mp_sh.location = (-160, -20)
+    mp_sh.inputs["Location"].default_value = (0.085, 0.065, 0.0)
+    links.new(warp_vec.outputs[1], mp_sh.inputs["Vector"])
+
+    cum_sh_n = nodes.new("ShaderNodeTexNoise"); cum_sh_n.location = (40, -20)
+    cum_sh_n.inputs["Scale"].default_value = 1.05
+    cum_sh_n.inputs["Detail"].default_value = 6.0
+    cum_sh_n.inputs["Roughness"].default_value = 0.56
+    cum_sh_n.inputs["Distortion"].default_value = 0.18
+    links.new(mp_sh.outputs["Vector"], cum_sh_n.inputs["Vector"])
+
+    cum_sh_d = _map_r(cum_sh_n.outputs["Fac"], 0.49, 0.67, 0.0, 1.0, clamp=True, loc=(240, -20))
+    lit_diff = _m_op("SUBTRACT", cum_raw, cum_sh_d, loc=(440, 100))
+    elev_lit = _map_r(dz_abs, 0.03, 0.35, 0.16, 0.68, clamp=True, loc=(440, -60))
+    cloud_lit = _m_op("ADD", _m_op("MULTIPLY", lit_diff, 1.65, loc=(620, 100)), elev_lit, clamp=True, loc=(800, 60))
+
+    # High-altitude wispy Baltic cirrus streaks
+    mp_cir = nodes.new("ShaderNodeMapping"); mp_cir.location = (-360, -220)
+    mp_cir.inputs["Scale"].default_value = (2.4, 0.55, 1.0)
+    mp_cir.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-24.0))
+    links.new(mp_wind.outputs["Vector"], mp_cir.inputs["Vector"])
+
+    cir_n = nodes.new("ShaderNodeTexNoise"); cir_n.location = (-140, -220)
+    cir_n.inputs["Scale"].default_value = 1.15
+    cir_n.inputs["Detail"].default_value = 6.5
+    cir_n.inputs["Roughness"].default_value = 0.62
+    cir_n.inputs["Distortion"].default_value = 0.48
+    links.new(mp_cir.outputs["Vector"], cir_n.inputs["Vector"])
+    cir_mask = _map_r(cir_n.outputs["Fac"], 0.56, 0.80, 0.0, 0.34, clamp=True, loc=(80, -220))
+
+    # Crisp maritime horizon fade (only lowest 1.5°..4.5° so cumulus banks stand boldly behind Lakhta & Gazprom Arena!)
+    h_fade = _map_r(dz_raw, 0.015, 0.075, 0.0, 1.0, clamp=True, loc=(240, -220))
+    cum_mask = _m_op("MULTIPLY", cum_raw, h_fade, clamp=True, loc=(440, 220))
+    cir_eff = _m_op("MULTIPLY", cir_mask, h_fade, clamp=True, loc=(440, -220))
+
+    # 3. Sun-Aligned Mie Solar Aureole (Day & Sunset Directions)
+    dot_day = nodes.new("ShaderNodeVectorMath"); dot_day.operation = "DOT_PRODUCT"; dot_day.location = (-780, 440)
+    links.new(tc.outputs["Generated"], dot_day.inputs[0])
+    dot_day.inputs[1].default_value = (-0.64, -0.58, 0.44)
+    mie_day_raw = _m_op("MAXIMUM", dot_day.outputs["Value"], 0.0, loc=(-560, 440))
+    mie_day = _m_op("POWER", mie_day_raw, 8.0, clamp=True, loc=(-360, 440))
+
+    dot_sun = nodes.new("ShaderNodeVectorMath"); dot_sun.operation = "DOT_PRODUCT"; dot_sun.location = (-780, -440)
+    links.new(tc.outputs["Generated"], dot_sun.inputs[0])
+    dot_sun.inputs[1].default_value = (-0.82, -0.52, 0.14)
+    mie_sun_raw = _m_op("MAXIMUM", dot_sun.outputs["Value"], 0.0, loc=(-560, -440))
+    mie_sun_wide = _m_op("POWER", mie_sun_raw, 4.5, clamp=True, loc=(-360, -440))
+    mie_sun_core = _m_op("POWER", mie_sun_raw, 26.0, clamp=True, loc=(-360, -560))
+
+    # 4. Physical Rayleigh Sky Gradients Calibrated to Actual Camera Elevation Band (Dz = 0.00..0.38!)
+    # --- 4A. DAYTIME ST. PETERSBURG BALTIC AZURE SKY ---
+    z_mid_day = _map_r(dz_abs, 0.00, 0.075, 0.0, 1.0, clamp=True, loc=(-140, 560))
+    z_zen_day = _map_r(dz_abs, 0.065, 0.42, 0.0, 1.0, clamp=True, loc=(-140, 440))
+    sky_day_low = _mix_rgba(z_mid_day, (0.56, 0.72, 0.86, 1.0), (0.14, 0.36, 0.76, 1.0), loc=(80, 560))
+    sky_day_base = _mix_rgba(z_zen_day, sky_day_low, (0.042, 0.155, 0.48, 1.0), loc=(280, 520))
+    sky_day_mie = _mix_rgba(_m_op("MULTIPLY", mie_day, 0.30, clamp=True, loc=(280, 380)), sky_day_base, (1.24, 1.04, 0.82, 1.0), loc=(480, 520))
+    sky_day_cir = _mix_rgba(cir_eff, sky_day_mie, (0.98, 1.00, 1.04, 1.0), loc=(680, 520))
+    cum_col_day = _mix_rgba(cloud_lit, (0.28, 0.36, 0.50, 1.0), (1.46, 1.44, 1.38, 1.0), loc=(680, 320))
+    sky_day_phys = _mix_rgba(cum_mask, sky_day_cir, cum_col_day, loc=(920, 440))
+
+    # --- 4B. GOLDEN HOUR BALTIC SUNSET SKY (peak f=1303 — dramatic deep indigo zenith + fiery sunset clouds!) ---
+    z_mid_sun = _map_r(dz_abs, 0.00, 0.085, 0.0, 1.0, clamp=True, loc=(-140, -560))
+    z_zen_sun = _map_r(dz_abs, 0.075, 0.38, 0.0, 1.0, clamp=True, loc=(-140, -680))
+    sky_sun_low = _mix_rgba(z_mid_sun, (1.28, 0.46, 0.16, 1.0), (0.28, 0.16, 0.32, 1.0), loc=(80, -560))
+    sky_sun_base = _mix_rgba(z_zen_sun, sky_sun_low, (0.028, 0.058, 0.19, 1.0), loc=(280, -600))
+    sky_sun_glow = _mix_rgba(_m_op("MULTIPLY", mie_sun_wide, 0.60, clamp=True, loc=(280, -460)), sky_sun_base, (1.52, 0.62, 0.20, 1.0), loc=(480, -560))
+    sky_sun_core = _mix_rgba(_m_op("MULTIPLY", mie_sun_core, 0.82, clamp=True, loc=(480, -700)), sky_sun_glow, (2.40, 1.28, 0.50, 1.0), loc=(680, -560))
+    cum_col_sun = _mix_rgba(cloud_lit, (0.085, 0.075, 0.165, 1.0), (1.75, 0.58, 0.20, 1.0), loc=(680, -380))
+    sky_sun_phys = _mix_rgba(cum_mask, sky_sun_core, cum_col_sun, loc=(920, -480))
+
+    # --- 4C. ST. PETERSBURG BLUE-HOUR / NIGHT SKY + SUBTLE NORDIC STARS (peak f=1410) ---
+    z_mid_ngt = _map_r(dz_abs, 0.00, 0.18, 0.0, 1.0, clamp=True, loc=(-140, -860))
+    sky_ngt_base = _mix_rgba(z_mid_ngt, (0.042, 0.068, 0.128, 1.0), (0.009, 0.016, 0.042, 1.0), loc=(80, -860))
+    cum_col_ngt = _mix_rgba(cloud_lit, (0.012, 0.020, 0.045, 1.0), (0.052, 0.072, 0.118, 1.0), loc=(280, -860))
+    sky_ngt_cl = _mix_rgba(_m_op("MULTIPLY", cum_mask, 0.65, clamp=True, loc=(280, -760)), sky_ngt_base, cum_col_ngt, loc=(480, -860))
+    # Pinpoint Nordic stars above Dz > 0.18 where sky is clear of clouds
+    vor_st = nodes.new("ShaderNodeTexVoronoi"); vor_st.location = (80, -1040)
+    vor_st.inputs["Scale"].default_value = 185.0
+    links.new(tc.outputs["Generated"], vor_st.inputs["Vector"])
+    st_pt = _map_r(vor_st.outputs["Distance"], 0.0, 0.036, 1.0, 0.0, clamp=True, loc=(280, -1040))
+    st_alt = _map_r(dz_raw, 0.14, 0.36, 0.0, 1.0, clamp=True, loc=(280, -1160))
+    st_clr = _m_op("SUBTRACT", 1.0, cum_mask, clamp=True, loc=(480, -1040))
+    st_fac = _m_op("MULTIPLY", _m_op("MULTIPLY", st_pt, st_alt, clamp=True, loc=(480, -1140)), st_clr, clamp=True, loc=(680, -1040))
+    sky_ngt_phys = _mix_rgba(_m_op("MULTIPLY", st_fac, 0.55, clamp=True, loc=(760, -960)), sky_ngt_cl, (0.85, 0.92, 1.0, 1.0), loc=(920, -860))
+
+    # 5. Subtle 4K Poly Haven HDRI directional modulation (strongest at sunset/night where photo clouds shine!)
+    mp_hdri = nodes.new("ShaderNodeMapping"); mp_hdri.location = (-1400, -980)
+    mp_hdri.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(115.0))
+    links.new(tc.outputs["Generated"], mp_hdri.inputs["Vector"])
+
+    def _blend_with_hdri(phys_col, fname, hdri_weight, loc_y):
+        path = os.path.join(HDRI_DIR, fname)
+        if os.path.isfile(path) and hdri_weight > 0.01:
+            env = nodes.new("ShaderNodeTexEnvironment"); env.location = (920, loc_y - 160)
+            env.image = bpy.data.images.load(path, check_existing=True)
+            links.new(mp_hdri.outputs["Vector"], env.inputs["Vector"])
+            return _mix_rgba(hdri_weight, phys_col, env.outputs["Color"], loc=(1140, loc_y))
+        return phys_col
+
+    col_day = _blend_with_hdri(sky_day_phys, "kloofendal_48d_partly_cloudy_puresky_4k.hdr", 0.12, 440)
+    col_sun = _blend_with_hdri(sky_sun_phys, "belfast_sunset_puresky_4k.hdr", 0.34, -480)
+    col_ngt = _blend_with_hdri(sky_ngt_phys, "kloppenheim_06_puresky_4k.hdr", 0.45, -860)
+
+    # 6. Camera/Glossy vs Diffuse Dual-Strength IBL (vivid sky reflections + balanced AgX lighting!)
+    lp = nodes.new("ShaderNodeLightPath"); lp.location = (1140, 200)
+    is_vis_or_ref = _m_op("MAXIMUM", lp.outputs["Is Camera Ray"], lp.outputs["Is Glossy Ray"], clamp=True, loc=(1340, 200))
+
+    def _make_dual_bg(label, col_soc, str_diff, str_vis, loc_y):
+        bg_d = nodes.new("ShaderNodeBackground"); bg_d.name = f"BG_{label}_Diff"; bg_d.location = (1380, loc_y + 40)
+        bg_d.inputs["Strength"].default_value = str_diff
+        links.new(col_soc, bg_d.inputs["Color"])
+        bg_v = nodes.new("ShaderNodeBackground"); bg_v.name = f"BG_{label}_Vis"; bg_v.location = (1380, loc_y - 80)
+        bg_v.inputs["Strength"].default_value = str_vis
+        links.new(col_soc, bg_v.inputs["Color"])
+        mx = nodes.new("ShaderNodeMixShader"); mx.name = f"BG_{label}"; mx.location = (1580, loc_y)
+        links.new(is_vis_or_ref, mx.inputs["Fac"])
+        links.new(bg_d.outputs["Background"], mx.inputs[1])
+        links.new(bg_v.outputs["Background"], mx.inputs[2])
+        return mx
+
+    bg_day = _make_dual_bg("Day", col_day, 0.56, 0.92, 340)
+    bg_sun = _make_dual_bg("Sunset", col_sun, 0.44, 0.84, -120)
+    bg_ngt = _make_dual_bg("BlueHour", col_ngt, 0.15, 0.34, -560)
+
+    out = nodes.new("ShaderNodeOutputWorld"); out.location = (2240, 0)
+    mix_dn = nodes.new("ShaderNodeMixShader"); mix_dn.name = "Mix_Day_Sunset"; mix_dn.location = (1820, 80)
+    mix_night = nodes.new("ShaderNodeMixShader"); mix_night.name = "Mix_Dusk_Night"; mix_night.location = (2040, 0)
+    links.new(bg_day.outputs["Shader"], mix_dn.inputs[1])
+    links.new(bg_sun.outputs["Shader"], mix_dn.inputs[2])
     links.new(mix_dn.outputs["Shader"], mix_night.inputs[1])
+    links.new(bg_ngt.outputs["Shader"], mix_night.inputs[2])
     links.new(mix_night.outputs["Shader"], out.inputs["Surface"])
 
-    tc = nodes.new("ShaderNodeTexCoord"); tc.location = (-860, 100)
-    mp = nodes.new("ShaderNodeMapping"); mp.location = (-660, 100)
-    mp.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(115.0))
-    links.new(tc.outputs["Generated"], mp.inputs["Vector"])
-
-    def add_hdri_branch(label, fname, strength, loc_y):
-        bg = nodes.new("ShaderNodeBackground"); bg.name = f"BG_{label}"; bg.location = (120, loc_y)
-        bg.inputs["Strength"].default_value = strength
-        path = os.path.join(HDRI_DIR, fname)
-        if os.path.isfile(path):
-            env = nodes.new("ShaderNodeTexEnvironment"); env.location = (-260, loc_y)
-            env.image = bpy.data.images.load(path, check_existing=True)
-            links.new(mp.outputs["Vector"], env.inputs["Vector"])
-            links.new(env.outputs["Color"], bg.inputs["Color"])
-        else:
-            bg.inputs["Color"].default_value = (0.16, 0.28, 0.48, 1.0)
-        return bg
-
-    bg_day = add_hdri_branch("Day", "kloofendal_48d_partly_cloudy_puresky_4k.hdr", 0.52, 240)
-    bg_sun = add_hdri_branch("Sunset", "belfast_sunset_puresky_4k.hdr", 0.48, 40)
-    bg_ngt = add_hdri_branch("BlueHour", "kloppenheim_06_puresky_4k.hdr", 0.14, -180)
-
-    links.new(bg_day.outputs["Background"], mix_dn.inputs[1])
-    links.new(bg_sun.outputs["Background"], mix_dn.inputs[2])
-    links.new(bg_ngt.outputs["Background"], mix_night.inputs[2])
-
+    # Exact St. Petersburg day -> golden hour (peak f=1303!) -> blue hour -> night timeline
     f_sunset = dusk_start
-    f_blue = dusk_start + 35
-    for f, fac in [(1, 0.0), (f_sunset - 10, 0.0), (f_sunset + 15, 0.85), (total_frames, 1.0)]:
+    f_gold_peak = min(total_frames - 40, dusk_start + 38)   # 1303 when dusk_start=1265!
+    f_blue = min(total_frames - 20, dusk_start + 100)       # 1365
+    f_night = min(total_frames - 5, dusk_start + 140)       # 1405
+    for f, fac in [(1, 0.0), (f_sunset - 15, 0.0), (f_gold_peak, 1.0), (total_frames, 1.0)]:
         mix_dn.inputs["Factor"].default_value = fac
         mix_dn.inputs["Factor"].keyframe_insert("default_value", frame=f)
 
-    for f, fac in [(1, 0.0), (f_sunset + 10, 0.0), (f_blue, 0.72), (total_frames, 0.96)]:
+    for f, fac in [(1, 0.0), (f_gold_peak + 10, 0.0), (f_blue, 0.78), (f_night, 0.98), (total_frames, 1.0)]:
         mix_night.inputs["Factor"].default_value = fac
         mix_night.inputs["Factor"].keyframe_insert("default_value", frame=f)
 
+    # Directional Sun key aligned with sky Mie glow
     sun_data = bpy.data.lights.get("Sun_Lakhta_Data") or bpy.data.lights.new("Sun_Lakhta_Data", type='SUN')
-    sun_data.angle = math.radians(1.6)
+    sun_data.angle = math.radians(1.25)
     sun_obj = bpy.data.objects.get("Sun_Lakhta")
     if not sun_obj:
         sun_obj = bpy.data.objects.new("Sun_Lakhta", sun_data)
@@ -3471,11 +3672,12 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     sun_obj.location = (180.0, -350.0, 600.0)
 
     sun_keys = [
-        (1, (math.radians(52.0), math.radians(12.0), math.radians(-42.0)), 2.2, (1.0, 0.97, 0.92)),
-        (f_sunset - 10, (math.radians(52.0), math.radians(12.0), math.radians(-42.0)), 2.2, (1.0, 0.97, 0.92)),
-        (f_sunset + 15, (math.radians(82.0), math.radians(8.0), math.radians(-58.0)), 1.35, (1.0, 0.72, 0.44)),
-        (f_blue, (math.radians(102.0), math.radians(2.0), math.radians(-68.0)), 0.30, (0.58, 0.70, 0.95)),
-        (total_frames, (math.radians(108.0), math.radians(0.0), math.radians(-72.0)), 0.18, (0.50, 0.65, 0.92)),
+        (1, (math.radians(64.0), math.radians(10.0), math.radians(-48.0)), 2.85, (1.0, 0.94, 0.84)),
+        (f_sunset - 12, (math.radians(64.0), math.radians(10.0), math.radians(-48.0)), 2.85, (1.0, 0.94, 0.84)),
+        (f_gold_peak, (math.radians(83.0), math.radians(6.0), math.radians(-58.0)), 2.15, (1.0, 0.66, 0.34)),
+        (f_blue, (math.radians(96.0), math.radians(2.0), math.radians(-68.0)), 0.26, (0.55, 0.68, 0.96)),
+        (f_night, (math.radians(108.0), math.radians(0.0), math.radians(-72.0)), 0.14, (0.45, 0.60, 0.92)),
+        (total_frames, (math.radians(108.0), math.radians(0.0), math.radians(-72.0)), 0.14, (0.45, 0.60, 0.92)),
     ]
     for f, rot, energy, col in sun_keys:
         sun_obj.rotation_euler = rot
