@@ -275,6 +275,12 @@ def main():
         ("s50_01_sat3_exact_park300_primorsky_match_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
         ("s50_02_sat2_exact_primorsky_zsd_match_f1120.png", 1120, False, (3020.0, -450.0, 2450.0), (3020.0, -280.0, 0.0), 26.0),
         ("s50_03_park300_golden_beach_flags_aerial_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
+        # Sprint 51: Stage-1 Real 2K CC0 PBR Texture Audit (Satellite + Eye-Level Close-Ups, v2.1.0)
+        ("s51_01_sat3_real_pbr_park300_primorsky_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
+        ("s51_02_sat1_real_pbr_krestovsky_malaya_nevka_f1120.png", 1120, False, (3280.0, -1900.0, 2250.0), (3280.0, -1720.0, 0.0), 26.0),
+        ("s51_03_closeup_lakhta_plaza_granite_wood_f1130.png", 1130, True, None, None, None),
+        ("s51_04_closeup_park300_sand_granite_flags_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
+        ("s51_05_closeup_primorsky_streets_roofs_f1120.png", 1120, False, (1750.0, -480.0, 145.0), (2450.0, 180.0, 20.0), 24.0),
     ]
 
     only_arg = None

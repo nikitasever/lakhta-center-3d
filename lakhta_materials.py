@@ -17,6 +17,7 @@ RAASN and Gorproject construction documentation:
 """
 
 import math
+import os
 import bpy
 
 GAZPROM_ARENA_CENTER_XY = (2371.5, -1565.4)
@@ -20264,7 +20265,331 @@ def create_all_materials() -> dict:
         "car_taillight_red": create_car_taillight_red_material(),
         "neva_cab_speedo": create_neva_cab_speedo_material(),
     }
+    _upgrade_materials_to_real_pbr(materials)
     return materials
+
+
+# ==============================================================================
+# STAGE 1 REAL PHOTO PBR TEXTURE ENGINE (2K CC0 Poly Haven Triplanar Anti-Tiling)
+# ==============================================================================
+
+_PBR_TEX_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures_pbr")
+
+
+def _load_pbr_img(set_name: str, channel: str, colorspace: str):
+    """Loads each real 2K PBR map from `textures_pbr/<set_name>/<channel>.(jpg|png)` EXACTLY ONCE (deduplicated by unique name)."""
+    img_name = f"PBR_{set_name}_{channel}"
+    existing = bpy.data.images.get(img_name)
+    if existing is not None:
+        return existing
+    set_dir = os.path.join(_PBR_TEX_ROOT, set_name)
+    found = None
+    for ext in ("jpg", "png"):
+        cand = os.path.join(set_dir, f"{channel}.{ext}")
+        if os.path.isfile(cand) and os.path.getsize(cand) > 10000:
+            found = cand
+            break
+    if not found:
+        return None
+    img = bpy.data.images.load(found, check_existing=True)
+    img.name = img_name
+    try:
+        img.colorspace_settings.name = colorspace
+    except Exception:
+        pass
+    return img
+
+
+def _apply_real_pbr_to_mat(
+    mat,
+    set_name: str,
+    tile_m: float = 6.0,
+    tint_rgb=None,
+    tint_fac: float = 0.28,
+    val_mult: float = 1.0,
+    normal_strength: float = 0.60,
+    rough_min: float = 0.35,
+    rough_max: float = 0.92,
+    macro_breakup: float = 0.24,
+    blend_existing_color: bool = False,
+    wet_shore_z: float = None,
+):
+    """
+    Upgrades an existing Principled BSDF material to real 2K CC0 photo PBR textures using
+    world-space meter-scaled Triplanar BOX projection + large-scale anti-tiling macro breakup.
+    Preserves all existing Emission / keyframed day-night animations untouched!
+    """
+    if mat is None or not mat.use_nodes or mat.node_tree is None:
+        return False
+    img_col = _load_pbr_img(set_name, "color", "sRGB")
+    img_nor = _load_pbr_img(set_name, "normal", "Non-Color")
+    img_rgh = _load_pbr_img(set_name, "roughness", "Non-Color")
+    if img_col is None:
+        return False
+
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return False
+
+    # World-space meter-scaled triplanar coordinates (zero UV stretching on procedural BMesh city!)
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-1350, -520)
+
+    v_scale = nodes.new("ShaderNodeVectorMath")
+    v_scale.operation = "SCALE"
+    v_scale.location = (-1120, -520)
+    v_scale.inputs["Scale"].default_value = 1.0 / max(0.25, float(tile_m))
+    links.new(geom.outputs["Position"], v_scale.inputs[0])
+
+    # Color (Albedo) Image Texture — Triplanar BOX projection
+    tex_col = nodes.new("ShaderNodeTexImage")
+    tex_col.image = img_col
+    tex_col.projection = "BOX"
+    tex_col.projection_blend = 0.25
+    tex_col.location = (-860, -340)
+    links.new(v_scale.outputs["Vector"], tex_col.inputs["Vector"])
+    col_soc = tex_col.outputs["Color"]
+
+    # Optional St. Petersburg architectural color tint calibration
+    if tint_rgb is not None and tint_fac > 0.001:
+        mx_t = nodes.new("ShaderNodeMix")
+        mx_t.data_type = "RGBA"
+        mx_t.blend_type = "MIX"
+        mx_t.clamp_factor = True
+        mx_t.location = (-540, -300)
+        mx_t.inputs["Factor"].default_value = float(tint_fac)
+        links.new(col_soc, mx_t.inputs[6])
+        mx_t.inputs[7].default_value = (tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0)
+        col_soc = mx_t.outputs[2]
+
+    # Exposure / value calibration (prevents washed-out asphalt or overly bright roofs under AgX)
+    if abs(val_mult - 1.0) > 0.01:
+        hsv = nodes.new("ShaderNodeHueSaturation")
+        hsv.location = (-360, -300)
+        hsv.inputs["Value"].default_value = float(val_mult)
+        links.new(col_soc, hsv.inputs["Color"])
+        col_soc = hsv.outputs["Color"]
+
+    # Large-scale organic anti-tiling macro modulation (eliminates repeating tiles from 2.2 km satellite view!)
+    if macro_breakup > 0.01:
+        mac_n = nodes.new("ShaderNodeTexNoise")
+        mac_n.location = (-860, -90)
+        mac_n.inputs["Scale"].default_value = 0.018
+        mac_n.inputs["Detail"].default_value = 4.5
+        mac_n.inputs["Roughness"].default_value = 0.62
+        links.new(geom.outputs["Position"], mac_n.inputs["Vector"])
+
+        mr_m = nodes.new("ShaderNodeMapRange")
+        mr_m.clamp = True
+        mr_m.location = (-640, -90)
+        mr_m.inputs["From Min"].default_value = 0.22
+        mr_m.inputs["From Max"].default_value = 0.78
+        mr_m.inputs["To Min"].default_value = max(0.45, 1.0 - macro_breakup)
+        mr_m.inputs["To Max"].default_value = min(1.35, 1.0 + macro_breakup * 0.55)
+        links.new(mac_n.outputs["Fac"], mr_m.inputs["Value"])
+
+        mx_m = nodes.new("ShaderNodeMix")
+        mx_m.data_type = "RGBA"
+        mx_m.blend_type = "MULTIPLY"
+        mx_m.clamp_factor = True
+        mx_m.location = (-180, -260)
+        mx_m.inputs["Factor"].default_value = 1.0
+        links.new(col_soc, mx_m.inputs[6])
+        links.new(mr_m.outputs["Result"], mx_m.inputs[7])
+        col_soc = mx_m.outputs[2]
+
+    # Optional wet-shoreline darkening for real Baltic beach sand (Z < wet_shore_z glistens dark & damp!)
+    wet_fac_soc = None
+    if wet_shore_z is not None:
+        sep_z = nodes.new("ShaderNodeSeparateXYZ")
+        sep_z.location = (-860, 120)
+        links.new(geom.outputs["Position"], sep_z.inputs["Vector"])
+        mr_w = nodes.new("ShaderNodeMapRange")
+        mr_w.clamp = True
+        mr_w.location = (-640, 120)
+        mr_w.inputs["From Min"].default_value = wet_shore_z - 0.30
+        mr_w.inputs["From Max"].default_value = wet_shore_z + 0.12
+        mr_w.inputs["To Min"].default_value = 1.0
+        mr_w.inputs["To Max"].default_value = 0.0
+        links.new(sep_z.outputs["Z"], mr_w.inputs["Value"])
+        wet_fac_soc = mr_w.outputs["Result"]
+
+        mx_w = nodes.new("ShaderNodeMix")
+        mx_w.data_type = "RGBA"
+        mx_w.blend_type = "MULTIPLY"
+        mx_w.clamp_factor = True
+        mx_w.location = (-20, -180)
+        links.new(wet_fac_soc, mx_w.inputs["Factor"])
+        links.new(col_soc, mx_w.inputs[6])
+        mx_w.inputs[7].default_value = (0.48, 0.44, 0.38, 1.0)
+        col_soc = mx_w.outputs[2]
+
+    base_in = get_principled_socket(bsdf, "Base Color")
+    if base_in is not None:
+        if blend_existing_color and base_in.is_linked:
+            # Non-destructive detail overlay for windowed facades (keeps 100% of apartment windows & night lights!)
+            orig_soc = base_in.links[0].from_socket
+            mx_ov = nodes.new("ShaderNodeMix")
+            mx_ov.data_type = "RGBA"
+            mx_ov.blend_type = "OVERLAY"
+            mx_ov.clamp_factor = True
+            mx_ov.location = (80, -180)
+            mx_ov.inputs["Factor"].default_value = 0.40
+            links.new(orig_soc, mx_ov.inputs[6])
+            links.new(col_soc, mx_ov.inputs[7])
+            links.new(mx_ov.outputs[2], base_in)
+        else:
+            links.new(col_soc, base_in)
+
+    # Roughness Image Texture (Non-Color, remapped cleanly to physical range)
+    rgh_in = get_principled_socket(bsdf, "Roughness")
+    if img_rgh is not None and rgh_in is not None and not blend_existing_color:
+        tex_rgh = nodes.new("ShaderNodeTexImage")
+        tex_rgh.image = img_rgh
+        tex_rgh.projection = "BOX"
+        tex_rgh.projection_blend = 0.25
+        tex_rgh.location = (-860, -640)
+        links.new(v_scale.outputs["Vector"], tex_rgh.inputs["Vector"])
+
+        mr_r = nodes.new("ShaderNodeMapRange")
+        mr_r.clamp = True
+        mr_r.location = (-440, -640)
+        mr_r.inputs["From Min"].default_value = 0.0
+        mr_r.inputs["From Max"].default_value = 1.0
+        mr_r.inputs["To Min"].default_value = float(rough_min)
+        mr_r.inputs["To Max"].default_value = float(rough_max)
+        links.new(tex_rgh.outputs["Color"], mr_r.inputs["Value"])
+        rgh_soc = mr_r.outputs["Result"]
+
+        if wet_fac_soc is not None:
+            mx_wr = nodes.new("ShaderNodeMix")
+            mx_wr.data_type = "FLOAT"
+            mx_wr.clamp_factor = True
+            mx_wr.location = (-160, -640)
+            links.new(wet_fac_soc, mx_wr.inputs["Factor"])
+            links.new(rgh_soc, mx_wr.inputs[2])
+            mx_wr.inputs[3].default_value = 0.16
+            rgh_soc = mx_wr.outputs[0]
+        links.new(rgh_soc, rgh_in)
+
+    # Normal / Micro-Relief Bump Map (Non-Color, World-Space Box-Projected -> works cleanly without UV seams!)
+    norm_in = get_principled_socket(bsdf, "Normal")
+    if img_nor is not None and norm_in is not None and normal_strength > 0.01:
+        tex_nor = nodes.new("ShaderNodeTexImage")
+        tex_nor.image = img_nor
+        tex_nor.projection = "BOX"
+        tex_nor.projection_blend = 0.25
+        tex_nor.location = (-860, -940)
+        links.new(v_scale.outputs["Vector"], tex_nor.inputs["Vector"])
+
+        # Combine real photo albedo micro-relief + normal X-slope into crisp UV-free triplanar Bump relief!
+        sep_n = nodes.new("ShaderNodeSeparateColor")
+        sep_n.location = (-580, -940)
+        links.new(tex_nor.outputs["Color"], sep_n.inputs["Color"])
+
+        bw_c = nodes.new("ShaderNodeRGBToBW")
+        bw_c.location = (-580, -780)
+        links.new(tex_col.outputs["Color"], bw_c.inputs["Color"])
+
+        mx_h = nodes.new("ShaderNodeMix")
+        mx_h.data_type = "FLOAT"
+        mx_h.clamp_factor = True
+        mx_h.location = (-400, -880)
+        mx_h.inputs["Factor"].default_value = 0.45
+        links.new(bw_c.outputs["Val"], mx_h.inputs[2])
+        links.new(sep_n.outputs["Red"], mx_h.inputs[3])
+
+        bump = nodes.new("ShaderNodeBump")
+        bump.location = (-200, -900)
+        bump.inputs["Strength"].default_value = float(normal_strength)
+        bump.inputs["Distance"].default_value = 0.035
+        links.new(mx_h.outputs[0], bump.inputs["Height"])
+        if norm_in.is_linked:
+            orig_norm = norm_in.links[0].from_socket
+            links.new(orig_norm, bump.inputs["Normal"])
+        links.new(bump.outputs["Normal"], norm_in)
+
+    return True
+
+
+def _upgrade_materials_to_real_pbr(materials: dict):
+    """Stage 1 Real Photo PBR Upgrade: applies 14 downloaded CC0 2K Poly Haven texture sets across 40 core materials."""
+    if not os.path.isdir(_PBR_TEX_ROOT):
+        return 0
+    # (mat_key, set_name, tile_m, tint_rgb, tint_fac, val_mult, norm_str, r_min, r_max, macro_b, blend_existing, wet_z)
+    specs = [
+        # 1. Asphalt Roads, Boulevards & Embankments
+        ("road_asphalt", "asphalt_road", 8.0, (0.075, 0.080, 0.090), 0.35, 0.72, 0.55, 0.58, 0.88, 0.22, False, None),
+        ("gazprom_podium_asphalt", "asphalt_road", 7.5, (0.095, 0.100, 0.110), 0.30, 0.78, 0.50, 0.55, 0.86, 0.20, False, None),
+        # 2. Light St. Petersburg Granite Plazas & Promenades
+        ("promenade_granite", "granite_light", 4.8, (0.60, 0.56, 0.52), 0.25, 0.92, 0.55, 0.38, 0.68, 0.18, False, None),
+        ("plaza_granite_radial", "granite_light", 5.2, (0.58, 0.55, 0.52), 0.24, 0.90, 0.52, 0.38, 0.66, 0.16, False, None),
+        ("park300_granite_warm", "granite_light", 5.0, (0.62, 0.54, 0.48), 0.30, 0.90, 0.52, 0.42, 0.72, 0.18, False, None),
+        ("hercules_striped_granite", "granite_light", 4.5, (0.56, 0.54, 0.52), 0.22, 0.88, 0.50, 0.40, 0.70, 0.16, False, None),
+        ("east_pavilion_stone", "granite_light", 4.2, (0.66, 0.63, 0.59), 0.22, 0.95, 0.48, 0.44, 0.72, 0.14, False, None),
+        # 3. Dark Granite Seawalls & Curbs
+        ("waterfront_granite", "granite_dark", 4.5, (0.28, 0.29, 0.31), 0.25, 0.84, 0.62, 0.44, 0.78, 0.18, False, None),
+        ("embankment", "granite_dark", 4.8, (0.30, 0.29, 0.28), 0.25, 0.86, 0.62, 0.45, 0.78, 0.20, False, None),
+        ("gazprom_kirov_granite", "granite_dark", 4.0, (0.32, 0.30, 0.29), 0.22, 0.88, 0.55, 0.36, 0.68, 0.14, False, None),
+        # 4. Warm Red-Brown Karelian Rapakivi Granite
+        ("park300_rapakivi_granite", "granite_rapakivi", 4.2, (0.42, 0.24, 0.19), 0.34, 0.86, 0.55, 0.30, 0.62, 0.14, False, None),
+        ("victory_fountain_granite", "granite_rapakivi", 3.8, (0.44, 0.25, 0.20), 0.34, 0.88, 0.52, 0.28, 0.58, 0.12, False, None),
+        ("station_granite_red", "granite_rapakivi", 4.2, (0.40, 0.22, 0.18), 0.32, 0.86, 0.52, 0.32, 0.62, 0.14, False, None),
+        # 5. Golden Sunlit Baltic Beach Sand (with World-Z wet shoreline darkening!)
+        ("park300_beach_sand", "beach_sand", 9.5, (0.76, 0.62, 0.40), 0.30, 0.96, 0.58, 0.76, 0.92, 0.26, False, 0.32),
+        ("sandy_beach", "beach_sand", 10.5, (0.74, 0.60, 0.39), 0.30, 0.94, 0.58, 0.76, 0.92, 0.26, False, 0.32),
+        # 6. Lush St. Petersburg Park Lawns & Grass (calibrated to rich Baltic summer emerald-green — removes autumn leaf yellow cast!)
+        ("promenade_lawn", "park_grass", 11.0, (0.075, 0.195, 0.046), 0.58, 0.72, 0.52, 0.78, 0.95, 0.30, False, None),
+        ("terrain_biome_grass", "park_grass", 14.0, (0.070, 0.185, 0.044), 0.58, 0.70, 0.52, 0.80, 0.95, 0.32, False, None),
+        # 7. Urban Courtyard Ground, Gravel & Park Towpaths
+        ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
+        ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),
+        ("park_gravel_otsev", "urban_ground", 6.5, (0.48, 0.44, 0.39), 0.30, 0.94, 0.55, 0.74, 0.92, 0.20, False, None),
+        ("exposed_aggregate_concrete", "urban_ground", 5.5, (0.42, 0.41, 0.39), 0.24, 0.92, 0.55, 0.68, 0.88, 0.18, False, None),
+        # 8. Architectural Concrete (ZSD Viaducts, Seawalls, Tunnels, Core)
+        ("zsd_concrete_pylon", "concrete_raw", 7.5, (0.56, 0.58, 0.60), 0.26, 0.92, 0.52, 0.58, 0.82, 0.20, False, None),
+        ("krestovsky_seawall_concrete", "concrete_raw", 6.0, (0.48, 0.49, 0.50), 0.24, 0.88, 0.58, 0.62, 0.86, 0.22, False, None),
+        ("tunnel_concrete", "concrete_raw", 6.5, (0.38, 0.39, 0.40), 0.25, 0.82, 0.58, 0.66, 0.88, 0.20, False, None),
+        ("concrete_core", "concrete_raw", 7.0, (0.50, 0.51, 0.52), 0.24, 0.90, 0.52, 0.62, 0.84, 0.18, False, None),
+        ("concrete_slab", "concrete_raw", 7.0, (0.46, 0.47, 0.48), 0.24, 0.88, 0.52, 0.65, 0.86, 0.18, False, None),
+        ("gazprom_aisle_concrete", "concrete_raw", 6.0, (0.52, 0.53, 0.55), 0.24, 0.92, 0.48, 0.56, 0.80, 0.16, False, None),
+        # 9. Real Flat Residential St. Petersburg Gravel Roofs & Stone Podiums
+        ("travertine_warm", "roof_gravel", 11.0, (0.58, 0.54, 0.48), 0.32, 0.95, 0.52, 0.72, 0.92, 0.26, False, None),
+        ("podium", "roof_gravel", 10.0, (0.50, 0.49, 0.47), 0.28, 0.90, 0.50, 0.68, 0.88, 0.22, False, None),
+        # 10. Historic St. Petersburg Patinated Green & Terracotta Metal Roofs
+        ("spb_roof_zinc_green", "roof_metal_green", 8.0, (0.14, 0.28, 0.22), 0.62, 0.86, 0.52, 0.38, 0.68, 0.24, False, None),
+        ("victory_verdigris_copper", "roof_metal_green", 5.5, (0.18, 0.38, 0.30), 0.62, 0.92, 0.48, 0.36, 0.64, 0.18, False, None),
+        ("spb_roof_terracotta_slate", "roof_metal_terra", 8.0, (0.40, 0.17, 0.12), 0.62, 0.88, 0.52, 0.42, 0.72, 0.24, False, None),
+        ("cottage_roof_slate", "roof_metal_terra", 6.5, (0.36, 0.18, 0.14), 0.55, 0.86, 0.55, 0.46, 0.76, 0.22, False, None),
+        # 11. Architectural Timber Decking, Amphitheater & Piers
+        ("visitor_wood_slat", "timber_deck", 3.6, (0.46, 0.28, 0.14), 0.32, 0.92, 0.52, 0.52, 0.78, 0.16, False, None),
+        ("hercules_lighthouse_timber", "timber_deck", 3.8, (0.40, 0.24, 0.12), 0.32, 0.88, 0.55, 0.56, 0.82, 0.18, False, None),
+        ("piterland_frigate_oak", "timber_deck", 3.4, (0.34, 0.19, 0.09), 0.34, 0.86, 0.55, 0.54, 0.80, 0.16, False, None),
+        # 12. Pure Masonry & Stucco Facades
+        ("brick_industrial_tpk", "brick_facade", 4.5, (0.46, 0.26, 0.18), 0.30, 0.90, 0.60, 0.66, 0.88, 0.20, False, None),
+        ("victory_rotunda_plaster", "plaster_facade", 5.0, (0.82, 0.78, 0.68), 0.38, 0.96, 0.42, 0.60, 0.82, 0.14, False, None),
+        ("atlantic_podium_cream", "plaster_facade", 6.0, (0.76, 0.72, 0.64), 0.36, 0.94, 0.40, 0.54, 0.78, 0.16, False, None),
+        # 13. Non-Destructive Real Brick & Plaster Detail Overlay on Windowed SPb Facades (preserves 100% of windows & night lights!)
+        ("primorsky_brick_warm", "brick_facade", 4.5, None, 0.0, 1.0, 0.45, 0.60, 0.85, 0.18, True, None),
+        ("primorsky_porcelain_cream", "plaster_facade", 6.0, None, 0.0, 1.0, 0.35, 0.50, 0.78, 0.16, True, None),
+        ("primorsky_porcelain_grey", "concrete_raw", 6.5, None, 0.0, 1.0, 0.38, 0.52, 0.80, 0.18, True, None),
+        ("osm_city_building", "plaster_facade", 7.0, None, 0.0, 1.0, 0.38, 0.58, 0.84, 0.20, True, None),
+    ]
+    upgraded = 0
+    for row in specs:
+        mkey, sname, tm, tint, tfac, vmul, nstr, r0, r1, mb, b_ex, wz = row
+        m = materials.get(mkey)
+        if m is not None:
+            if _apply_real_pbr_to_mat(
+                m, sname, tile_m=tm, tint_rgb=tint, tint_fac=tfac, val_mult=vmul,
+                normal_strength=nstr, rough_min=r0, rough_max=r1, macro_breakup=mb,
+                blend_existing_color=b_ex, wet_shore_z=wz,
+            ):
+                upgraded += 1
+    print(f"[Lakhta Materials] Stage-1 Real 2K CC0 PBR upgraded {upgraded}/{len(specs)} materials from textures_pbr/")
+    return upgraded
 
 if __name__ == "__main__":
     mats = create_all_materials()

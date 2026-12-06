@@ -649,15 +649,18 @@ def build_scene(light_mode=None):
     # 8. Setup Compositor Post-Processing (Fog Glow Bloom & Tone Curve)
     setup_compositor(scene)
 
-    # 8A. Ensure all imported PBR textures (e.g. pedestrian assets) are packed inside .blend
+    # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
+    # externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
         for _img in bpy.data.images:
+            _fp = (_img.filepath or "").replace("\\", "/")
+            if "textures_pbr" in _fp:
+                continue  # Keep 2K CC0 PBR library external & portable via relative_remap=True!
             if _img.packed_file is None and _img.source == "FILE" and _img.filepath:
                 try:
                     _img.pack()
                 except Exception:
                     pass
-        bpy.ops.file.pack_all()
     except Exception as _pack_exc:
         print(f"[build_lakhta_scene] Pack note: {_pack_exc}")
 
@@ -668,9 +671,13 @@ def build_scene(light_mode=None):
     except Exception as e:
         print(f"[build_lakhta_scene] QA audit note: {e}")
 
-    # 9. Save Production Blend File
+    # 9. Save Production Blend File (disable .blend1 backup to save ~354 MB on drive E:, remap textures_pbr/ to portable relative paths!)
+    try:
+        bpy.context.preferences.filepaths.save_version = 0
+    except Exception:
+        pass
     blend_path = os.path.join(PROJECT_DIR, "lakhta_center_construction.blend")
-    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, relative_remap=True)
     print(f"\n[SUCCESS] Master scene saved to: {blend_path}")
 
     return blend_path

@@ -9,6 +9,7 @@ lakhta_center_construction.blend
 
 # Scratch, logs, caches & raw media
 _tmp/
+textures_pbr/
 __pycache__/
 *.pyc
 *.pyo

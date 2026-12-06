@@ -738,6 +738,8 @@ def audit_stage_isolation_and_environment(scene) -> tuple[list[dict], dict]:
                 continue
             for node in nt.nodes:
                 if node.type == "TEX_IMAGE" and getattr(node, "image", None) is not None:
+                    if _is_valid_real_pbr_image(node.image):
+                        continue  # Verified real CC0 PBR texture from textures_pbr/ (not a raw satellite ortho!)
                     img_name = node.image.name or os.path.basename(getattr(node.image, "filepath", ""))
                     raw_ortho_hits.append(f"{obj.name}:{mat.name}->{img_name}")
 
@@ -1644,7 +1646,7 @@ def audit_sprint6_landmarks_and_begovaya(scene, total_frames=1440) -> tuple[list
             elif s.material.name not in seen_mats:
                 seen_mats.add(s.material.name)
                 nt = getattr(s.material, "node_tree", None)
-                if nt and any(True for _ in _iter_tex_image_nodes(nt)):
+                if nt and any(not _is_valid_real_pbr_image(img) for _, img in _iter_tex_image_nodes(nt)):
                     tex_imgs.append(s.material.name)
 
     scene.frame_set(orig_f)
@@ -1755,7 +1757,7 @@ def audit_radius2km_realism(scene, total_frames=1440) -> tuple[list[dict], dict]
             elif s.material.name not in seen_mats:
                 seen_mats.add(s.material.name)
                 nt = getattr(s.material, "node_tree", None)
-                if nt and any(True for _ in _iter_tex_image_nodes(nt)):
+                if nt and any(not _is_valid_real_pbr_image(img) for _, img in _iter_tex_image_nodes(nt)):
                     tex_imgs.append(s.material.name)
 
     scene.frame_set(orig_f)
@@ -1783,6 +1785,23 @@ def audit_radius2km_realism(scene, total_frames=1440) -> tuple[list[dict], dict]
         "tex_imgs": tex_imgs,
     }
     return checks, metrics
+
+
+def _is_valid_real_pbr_image(img) -> bool:
+    """Returns True when `img` is a verified real PBR texture from `textures_pbr/` (exists on disk or packed, >= 512x512)."""
+    if img is None:
+        return False
+    fp = getattr(img, "filepath", "") or ""
+    if "textures_pbr" not in fp.replace("\\", "/"):
+        return False
+    if getattr(img, "packed_file", None) is not None:
+        sz = tuple(getattr(img, "size", (0, 0)))
+        return len(sz) >= 2 and sz[0] >= 512 and sz[1] >= 512
+    abs_p = bpy.path.abspath(fp)
+    if not os.path.isfile(abs_p) or os.path.getsize(abs_p) < 10000:
+        return False
+    sz = tuple(getattr(img, "size", (0, 0)))
+    return len(sz) >= 2 and sz[0] >= 512 and sz[1] >= 512
 
 
 def _iter_tex_image_nodes(node_tree, _visited=None):
@@ -1893,17 +1912,22 @@ def audit_living_city_activity(scene, total_frames=1440) -> tuple[list[dict], di
                         if not ok_img:
                             broken_tex_imgs.add(f"veh/{mat.name}:{n.name}:{info}")
                     else:
+                        if _is_valid_real_pbr_image(img):
+                            continue  # Verified external 2K CC0 PBR texture from textures_pbr/
                         non_ped_tex_imgs.add(f"{mat.name}:{img.name if img else 'None'}")
                         ok_img, info = _check_packed_image_valid(img)
                         if not ok_img:
                             broken_tex_imgs.add(f"act/{mat.name}:{n.name}:{info}")
 
-    # Sprint 21 (#613): Strictly fail on ANY unpacked / missing / zero-size TEX_IMAGE anywhere in .blend
+    # Sprint 21 (#613) + Sprint 51: Strictly fail on ANY missing / zero-size / invalid TEX_IMAGE anywhere in .blend
+    # (approved 2K CC0 PBR maps in textures_pbr/ verified via _is_valid_real_pbr_image; all other images must be packed!)
     for mat in bpy.data.materials:
         nt = getattr(mat, "node_tree", None)
         if nt is None:
             continue
         for n, img in _iter_tex_image_nodes(nt):
+            if _is_valid_real_pbr_image(img):
+                continue
             ok_img, info = _check_packed_image_valid(img)
             if not ok_img:
                 broken_tex_imgs.add(f"blend/{mat.name}:{n.name}:{info}")
@@ -2397,7 +2421,10 @@ def audit_peninsula_primorskoye_topology(scene, total_frames: int = 1440):
         if mat is None or not mat.use_nodes or mat.node_tree is None:
             road_mats_present = False
         else:
-            road_tex_img += sum(1 for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
+            road_tex_img += sum(
+                1 for n in mat.node_tree.nodes
+                if n.type == "TEX_IMAGE" and not _is_valid_real_pbr_image(getattr(n, "image", None))
+            )
 
     # 6. Sprint 20 (#584): Zero stray dome/building structures inside Roundabout inner island
     #    (r < 24.5m around (164.5, 159.25) outside Monument + compass-rose paving/curbs)
@@ -2662,7 +2689,7 @@ def audit_metro_line3_tunnel_and_stations(scene, total_frames: int = 1440) -> tu
             elif s.material.name not in seen_mats:
                 seen_mats.add(s.material.name)
                 nt = getattr(s.material, "node_tree", None)
-                if nt and any(True for _ in _iter_tex_image_nodes(nt)):
+                if nt and any(not _is_valid_real_pbr_image(img) for _, img in _iter_tex_image_nodes(nt)):
                     tex_imgs.append(s.material.name)
 
     scene.frame_set(orig_f)
