@@ -30,6 +30,29 @@ STAGE1_SETS = {
     "plaster_facade": "painted_plaster_wall",
 }
 
+# 17 curated CC0 Poly Haven real-world PBR texture sets (Stage 2: Metals, Marble, Terrazzo, Woods, Precast, Boulders, Pavers, Bark, Fabric & Turf)
+STAGE2_SETS = {
+    "brushed_metal": "metal_plate",
+    "ribbed_metal": "box_profile_metal_sheet",
+    "marble_white": "marble_01",
+    "slate_dark": "slate_floor_02",
+    "terrazzo_tile": "terrazzo_tiles",
+    "oak_veneer": "oak_veneer_01",
+    "walnut_veneer": "american_walnut_veneer",
+    "precast_concrete": "precast_concrete_wall",
+    "granite_boulder": "coast_land_rocks_01",
+    "railway_ballast": "gravel_floor_03",
+    "paver_brick": "red_brick_pavers",
+    "paver_stone": "interlocking_concrete_pavers",
+    "birch_bark": "bark_platanus",
+    "pine_bark": "pine_bark",
+    "velvet_fabric": "velour_velvet",
+    "stadium_turf": "grass_ground",
+    "forest_ground": "forest_ground_04",
+}
+
+ALL_SETS = {**STAGE1_SETS, **STAGE2_SETS}
+
 UA = {"User-Agent": "LakhtaCenter3D-PBR-Fetcher/2.1"}
 
 
@@ -95,16 +118,16 @@ def main():
     grand_total = 0
     missing = []
     with ThreadPoolExecutor(max_workers=6) as ex:
-        futs = [ex.submit(fetch_one_set, k, v) for k, v in STAGE1_SETS.items()]
+        futs = [ex.submit(fetch_one_set, k, v) for k, v in ALL_SETS.items()]
         for fut in as_completed(futs):
             local_name, ph_id, sz, res = fut.result()
             grand_total += sz
             summary = ", ".join(f"{k}={v[0]}({v[1]//1024}KB)" for k, v in res.items())
-            print(f"[PBR] {local_name:18s} ({ph_id:22s}): {summary}")
+            print(f"[PBR] {local_name:18s} ({ph_id:28s}): {summary}")
             for k, v in res.items():
                 if v[2] == "miss":
                     missing.append((local_name, ph_id, k))
-    print(f"[PBR] TOTAL DOWNLOADED: {grand_total / (1024 * 1024):.2f} MB across {len(STAGE1_SETS)} sets | missing={missing}")
+    print(f"[PBR] TOTAL LIBRARY: {grand_total / (1024 * 1024):.2f} MB across {len(ALL_SETS)} sets | missing={missing}")
     if missing:
         sys.exit(1)
 

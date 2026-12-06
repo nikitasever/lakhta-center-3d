@@ -649,6 +649,12 @@ def build_scene(light_mode=None):
     # 8. Setup Compositor Post-Processing (Fog Glow Bloom & Tone Curve)
     setup_compositor(scene)
 
+    # 8.0 Stage-2 Real 2K CC0 PBR Post-Build Pass (upgrades ALL landmark, metal, marble, wood, boulder, bark, interior & metro Mat_* materials!)
+    try:
+        lakhta_materials.upgrade_scene_materials_stage2_pbr()
+    except Exception as _pbr2_exc:
+        print(f"[build_lakhta_scene] Stage-2 PBR note: {_pbr2_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:

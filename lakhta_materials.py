@@ -20441,6 +20441,8 @@ def _apply_real_pbr_to_mat(
     macro_breakup: float = 0.24,
     blend_existing_color: bool = False,
     wet_shore_z: float = None,
+    metallic_override: float = None,
+    bump_distance: float = 0.035,
 ):
     """
     Upgrades an existing Principled BSDF material to real 2K CC0 photo PBR textures using
@@ -20448,6 +20450,9 @@ def _apply_real_pbr_to_mat(
     Preserves all existing Emission / keyframed day-night animations untouched!
     """
     if mat is None or not mat.use_nodes or mat.node_tree is None:
+        return False
+    # Never double-apply PBR nodes if already upgraded
+    if any(n.type == "TEX_IMAGE" and n.image and n.image.name.startswith("PBR_") for n in mat.node_tree.nodes):
         return False
     img_col = _load_pbr_img(set_name, "color", "sRGB")
     img_nor = _load_pbr_img(set_name, "normal", "Non-Color")
@@ -20460,6 +20465,10 @@ def _apply_real_pbr_to_mat(
     bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is None:
         return False
+    if metallic_override is not None:
+        met_in = get_principled_socket(bsdf, "Metallic")
+        if met_in is not None and not met_in.is_linked:
+            met_in.default_value = float(metallic_override)
 
     # World-space meter-scaled triplanar coordinates (zero UV stretching on procedural BMesh city!)
     geom = nodes.new("ShaderNodeNewGeometry")
@@ -20632,7 +20641,7 @@ def _apply_real_pbr_to_mat(
         bump = nodes.new("ShaderNodeBump")
         bump.location = (-200, -900)
         bump.inputs["Strength"].default_value = float(normal_strength)
-        bump.inputs["Distance"].default_value = 0.035
+        bump.inputs["Distance"].default_value = float(bump_distance)
         links.new(mx_h.outputs[0], bump.inputs["Height"])
         if norm_in.is_linked:
             orig_norm = norm_in.links[0].from_socket
@@ -20717,6 +20726,156 @@ def _upgrade_materials_to_real_pbr(materials: dict):
             ):
                 upgraded += 1
     print(f"[Lakhta Materials] Stage-1 Real 2K CC0 PBR upgraded {upgraded}/{len(specs)} materials from textures_pbr/")
+    return upgraded
+
+
+def upgrade_scene_materials_stage2_pbr():
+    """
+    Stage 2 Real 2K CC0 PBR Upgrade (post-build pass across ALL bpy.data.materials):
+    Upgrades architectural brushed metals, mullions, spire steel, champagne bronze,
+    Gazprom Arena saucer/masts/interiors, Piterland glulam/cladding, Entrance 13 & lobby
+    marbles/terrazzo/oak/walnut, Metro tunnels & granite, coastal Baltic boulders,
+    railway ballast, interlocking pavers, Nordic birch/pine bark, auditorium velvet/felt,
+    and stadium turf/forest ground using studio-scanned 2K Poly Haven CC0 maps.
+    """
+    if not os.path.isdir(_PBR_TEX_ROOT):
+        return 0
+    # (mat_name, set_name, tile_m, tint_rgb, tint_fac, val_mult, norm_str, r_min, r_max, macro_b, blend_ex, met_ovr, bump_d)
+    stage2_specs = [
+        # --- 1. Architectural Brushed Stainless, Spire, Mullions & Gazprom Arena Metal ---
+        ("Mat_Lakhta_Brushed_Stainless", "brushed_metal", 2.2, (0.76, 0.78, 0.81), 0.58, 1.05, 0.22, 0.16, 0.34, 0.10, False, 0.92, 0.006),
+        ("Mat_Lakhta_Mullion", "brushed_metal", 2.8, (0.48, 0.52, 0.57), 0.58, 0.96, 0.20, 0.20, 0.38, 0.12, False, 0.88, 0.006),
+        ("Mat_Lakhta_Spire_Steel", "brushed_metal", 3.5, (0.74, 0.77, 0.80), 0.58, 1.02, 0.22, 0.18, 0.36, 0.12, False, 0.90, 0.007),
+        ("Mat_Spire_Brushed_Steel", "brushed_metal", 2.4, (0.76, 0.78, 0.81), 0.58, 1.04, 0.22, 0.16, 0.34, 0.10, False, 0.92, 0.006),
+        ("Mat_Lakhta_Obs_Silver_Steel", "brushed_metal", 2.0, (0.80, 0.82, 0.85), 0.62, 1.08, 0.18, 0.15, 0.30, 0.08, False, 0.90, 0.005),
+        ("Mat_Lakhta_Steel_Columns", "brushed_metal", 3.0, (0.64, 0.67, 0.70), 0.55, 0.98, 0.24, 0.22, 0.40, 0.12, False, 0.86, 0.008),
+        ("Mat_Lakhta_Fluted_Corner_Alu", "brushed_metal", 2.2, (0.68, 0.71, 0.75), 0.58, 1.00, 0.20, 0.18, 0.34, 0.10, False, 0.90, 0.006),
+        ("Mat_Interior_Elevator_Stainless", "brushed_metal", 1.8, (0.76, 0.78, 0.80), 0.58, 1.04, 0.18, 0.16, 0.30, 0.08, False, 0.92, 0.005),
+        ("Mat_Elevator_Stainless", "brushed_metal", 1.8, (0.76, 0.78, 0.80), 0.58, 1.04, 0.18, 0.16, 0.30, 0.08, False, 0.92, 0.005),
+        ("Mat_Arena_Int_Stainless", "brushed_metal", 1.8, (0.75, 0.77, 0.80), 0.58, 1.04, 0.18, 0.16, 0.32, 0.08, False, 0.92, 0.005),
+        ("Mat_Metro_Chrome_Mirror", "brushed_metal", 1.6, (0.84, 0.86, 0.88), 0.65, 1.08, 0.12, 0.08, 0.20, 0.06, False, 0.96, 0.004),
+        ("Mat_Machined_Guide_Rail_Steel", "brushed_metal", 2.0, (0.60, 0.63, 0.66), 0.52, 0.96, 0.24, 0.20, 0.38, 0.10, False, 0.90, 0.006),
+        ("Mat_Cast_Aluminum_Bracket", "brushed_metal", 1.6, (0.66, 0.68, 0.71), 0.55, 0.98, 0.22, 0.22, 0.40, 0.10, False, 0.86, 0.006),
+        ("Mat_Interior_Stair_Rail", "brushed_metal", 1.5, (0.76, 0.78, 0.80), 0.60, 1.04, 0.18, 0.16, 0.30, 0.08, False, 0.92, 0.005),
+        ("Mat_Lakhta_Catwalk_Grating_Steel", "brushed_metal", 2.0, (0.42, 0.44, 0.47), 0.50, 0.90, 0.30, 0.28, 0.48, 0.12, False, 0.85, 0.009),
+        ("Mat_Lakhta_Int_Lace_Chrome", "brushed_metal", 1.5, (0.82, 0.83, 0.85), 0.65, 1.08, 0.14, 0.10, 0.24, 0.06, False, 0.94, 0.004),
+        ("Mat_HVAC_Insulated_Duct", "brushed_metal", 2.6, (0.64, 0.66, 0.68), 0.52, 0.96, 0.26, 0.26, 0.46, 0.14, False, 0.82, 0.008),
+        ("Mat_Gazprom_Arena_Saucer", "brushed_metal", 9.0, (0.76, 0.80, 0.84), 0.60, 1.04, 0.24, 0.24, 0.44, 0.18, False, 0.78, 0.010),
+        ("Mat_Gazprom_Hull_Belly", "brushed_metal", 8.0, (0.62, 0.66, 0.71), 0.56, 0.96, 0.26, 0.28, 0.48, 0.18, False, 0.72, 0.012),
+        ("Mat_Gazprom_Mast_Steel", "brushed_metal", 5.5, (0.78, 0.80, 0.83), 0.62, 1.02, 0.22, 0.24, 0.42, 0.14, False, 0.75, 0.009),
+        ("Mat_Gazprom_Interior_Truss_White", "brushed_metal", 4.5, (0.82, 0.84, 0.86), 0.66, 1.05, 0.20, 0.28, 0.46, 0.12, False, 0.40, 0.008),
+        ("Mat_Tinkoff_Drum_Composite", "brushed_metal", 4.2, (0.72, 0.75, 0.79), 0.60, 1.02, 0.22, 0.22, 0.40, 0.14, False, 0.80, 0.008),
+        # --- 2. Champagne Bronze, Architectural Brass & Monumental Bronze ---
+        ("Mat_Lakhta_Int_Champagne_Bronze", "brushed_metal", 1.8, (0.76, 0.60, 0.38), 0.72, 1.04, 0.18, 0.18, 0.34, 0.08, False, 0.92, 0.005),
+        ("Mat_Visitor_Brass_Stanchion", "brushed_metal", 1.4, (0.80, 0.64, 0.32), 0.74, 1.06, 0.16, 0.14, 0.28, 0.06, False, 0.94, 0.004),
+        ("Mat_Planetarium_Collar_Bronze", "brushed_metal", 2.0, (0.68, 0.50, 0.30), 0.72, 1.00, 0.18, 0.20, 0.36, 0.08, False, 0.92, 0.005),
+        ("Mat_Metro_Salon_Brass_Trim", "brushed_metal", 1.4, (0.78, 0.62, 0.32), 0.74, 1.04, 0.16, 0.16, 0.30, 0.06, False, 0.92, 0.004),
+        ("Mat_Yakhtenny_Gold_Rail", "brushed_metal", 2.2, (0.78, 0.60, 0.28), 0.72, 1.02, 0.20, 0.20, 0.36, 0.10, False, 0.88, 0.006),
+        ("Mat_Gazprom_Kirov_Bronze", "brushed_metal", 1.8, (0.24, 0.18, 0.12), 0.70, 0.86, 0.28, 0.28, 0.52, 0.12, False, 0.86, 0.009),
+        ("Mat_TMD_Mass_Gold_Steel", "brushed_metal", 2.4, (0.78, 0.62, 0.26), 0.72, 1.02, 0.20, 0.20, 0.36, 0.10, False, 0.90, 0.006),
+        ("Mat_SPB_Cathedral_Gold", "brushed_metal", 3.0, (0.90, 0.72, 0.24), 0.78, 1.12, 0.14, 0.10, 0.24, 0.08, False, 0.96, 0.004),
+        # --- 3. Dark Structural Steel, Ribbed Cladding, Louvers & Rail Tracks ---
+        ("Mat_Lakhta_Hall_Rigging_Steel", "ribbed_metal", 2.8, (0.10, 0.11, 0.12), 0.62, 0.76, 0.24, 0.32, 0.52, 0.10, False, 0.84, 0.009),
+        ("Mat_Interior_Steel_Beam", "ribbed_metal", 3.4, (0.20, 0.22, 0.25), 0.58, 0.84, 0.26, 0.34, 0.54, 0.12, False, 0.82, 0.010),
+        ("Mat_HISTAR_Primer_Steel", "ribbed_metal", 3.2, (0.34, 0.20, 0.16), 0.64, 0.88, 0.28, 0.42, 0.64, 0.14, False, 0.48, 0.010),
+        ("Mat_Lakhta_Crane_Dark", "ribbed_metal", 3.6, (0.14, 0.16, 0.18), 0.62, 0.80, 0.26, 0.34, 0.54, 0.12, False, 0.78, 0.010),
+        ("Mat_Outrigger_Dark_Louver", "ribbed_metal", 2.4, (0.12, 0.14, 0.16), 0.64, 0.78, 0.30, 0.30, 0.50, 0.12, False, 0.82, 0.010),
+        ("Mat_Aluminum_Louver", "ribbed_metal", 2.2, (0.58, 0.61, 0.65), 0.60, 0.96, 0.28, 0.24, 0.42, 0.10, False, 0.86, 0.008),
+        ("Mat_Passage_Patina_Graphite", "ribbed_metal", 2.6, (0.15, 0.16, 0.18), 0.62, 0.82, 0.24, 0.28, 0.48, 0.10, False, 0.82, 0.008),
+        ("Mat_Krestovsky_Heritage_Iron", "ribbed_metal", 2.4, (0.09, 0.10, 0.11), 0.66, 0.76, 0.28, 0.34, 0.56, 0.12, False, 0.84, 0.009),
+        ("Arena_Fallback_DarkSteel", "ribbed_metal", 3.5, (0.16, 0.18, 0.20), 0.62, 0.82, 0.26, 0.32, 0.52, 0.12, False, 0.82, 0.010),
+        ("Mat_Piterland_Cladding_Ribbed", "ribbed_metal", 4.0, (0.34, 0.38, 0.43), 0.56, 0.90, 0.36, 0.30, 0.52, 0.16, False, 0.68, 0.014),
+        ("Mat_Lakhta_MFB_Perforated_Roof", "ribbed_metal", 6.0, (0.48, 0.51, 0.55), 0.55, 0.94, 0.32, 0.34, 0.56, 0.18, False, 0.72, 0.012),
+        ("Mat_Tram_Rails_Steel", "brushed_metal", 2.4, (0.38, 0.36, 0.35), 0.50, 0.86, 0.26, 0.22, 0.46, 0.12, False, 0.88, 0.008),
+        ("Mat_Metro_Steel_Rail", "brushed_metal", 2.4, (0.40, 0.38, 0.36), 0.50, 0.88, 0.26, 0.20, 0.44, 0.12, False, 0.90, 0.008),
+        ("Mat_Arena_Int_Grilyato_Black", "ribbed_metal", 2.0, (0.08, 0.09, 0.10), 0.68, 0.74, 0.22, 0.38, 0.58, 0.08, False, 0.65, 0.007),
+        ("Mat_Arena_Int_Grilyato_White", "ribbed_metal", 2.0, (0.82, 0.83, 0.85), 0.68, 1.04, 0.20, 0.36, 0.54, 0.08, False, 0.35, 0.006),
+        # --- 4. Polished Ivory/White Marble, Corian & Architectural Limestone ---
+        ("Mat_Lakhta_Int_Ivory_Marble", "marble_white", 3.2, (0.88, 0.85, 0.80), 0.32, 1.02, 0.16, 0.08, 0.20, 0.08, False, 0.0, 0.004),
+        ("Mat_Interior_Lobby_Floor", "marble_white", 3.8, (0.80, 0.79, 0.76), 0.30, 0.98, 0.18, 0.10, 0.24, 0.10, False, 0.0, 0.005),
+        ("Mat_Visitor_White_Sculptural", "marble_white", 3.6, (0.88, 0.88, 0.86), 0.44, 1.04, 0.14, 0.18, 0.34, 0.08, False, 0.0, 0.004),
+        ("Mat_Lakhta_Int_Corian_White", "marble_white", 3.2, (0.90, 0.90, 0.89), 0.52, 1.04, 0.12, 0.16, 0.30, 0.06, False, 0.0, 0.003),
+        ("Mat_Atrium_Corian_White", "marble_white", 3.2, (0.90, 0.90, 0.89), 0.52, 1.04, 0.12, 0.16, 0.30, 0.06, False, 0.0, 0.003),
+        ("Mat_Lakhta_Int_Ent13_Ceil_Ivory", "marble_white", 4.5, (0.88, 0.86, 0.82), 0.56, 1.02, 0.12, 0.44, 0.64, 0.06, False, 0.0, 0.004),
+        ("Mat_Lakhta_Plaza_Ribbon_White", "marble_white", 4.5, (0.86, 0.86, 0.85), 0.46, 1.02, 0.18, 0.24, 0.42, 0.10, False, 0.0, 0.006),
+        ("Mat_Gazprom_Nikolsky_Stone", "marble_white", 4.2, (0.78, 0.74, 0.66), 0.44, 0.96, 0.30, 0.42, 0.66, 0.14, False, 0.0, 0.012),
+        ("Mat_Metro_Cube_Matte_White", "marble_white", 3.8, (0.86, 0.86, 0.85), 0.54, 1.02, 0.16, 0.36, 0.56, 0.08, False, 0.0, 0.005),
+        ("Mat_TriVetra_Ivory_Porcelain", "marble_white", 4.8, (0.82, 0.80, 0.75), 0.42, 0.98, 0.22, 0.28, 0.48, 0.12, False, 0.0, 0.008),
+        # --- 5. Dark Slate, Polished Black Granite & Emperador Marble ---
+        ("Mat_Lakhta_Int_Emperador_Marble", "slate_dark", 2.8, (0.24, 0.17, 0.13), 0.48, 0.88, 0.20, 0.10, 0.24, 0.08, False, 0.0, 0.005),
+        ("Mat_Visitor_Dark_Marble", "slate_dark", 3.0, (0.14, 0.15, 0.16), 0.42, 0.84, 0.20, 0.10, 0.24, 0.08, False, 0.0, 0.005),
+        ("Mat_Metro_Floor_Granite_Black", "slate_dark", 3.2, (0.10, 0.11, 0.12), 0.44, 0.80, 0.24, 0.14, 0.30, 0.10, False, 0.0, 0.006),
+        ("Mat_Metro_Floor_Granite_Polished", "slate_dark", 3.4, (0.26, 0.27, 0.29), 0.38, 0.92, 0.22, 0.12, 0.28, 0.10, False, 0.0, 0.006),
+        ("Mat_Lakhta_Plaza_Charcoal_Porcelain", "slate_dark", 4.0, (0.14, 0.15, 0.17), 0.40, 0.84, 0.28, 0.24, 0.44, 0.12, False, 0.0, 0.008),
+        ("Mat_Arena_Int_Slate_Tile", "slate_dark", 3.0, (0.18, 0.19, 0.22), 0.40, 0.88, 0.26, 0.20, 0.38, 0.10, False, 0.0, 0.007),
+        ("Mat_Visitor_Dark_Slot", "slate_dark", 2.6, (0.08, 0.09, 0.10), 0.50, 0.76, 0.22, 0.28, 0.48, 0.08, False, 0.0, 0.006),
+        # --- 6. Architectural Terrazzo, Porcelain Tiles & Interior Stairs ---
+        ("Mat_Visitor_Light_Terrazzo", "terrazzo_tile", 3.0, (0.78, 0.76, 0.72), 0.32, 0.98, 0.22, 0.18, 0.36, 0.10, False, 0.0, 0.006),
+        ("Mat_Visitor_WC_Beige_Tile", "terrazzo_tile", 2.4, (0.76, 0.70, 0.62), 0.38, 0.96, 0.22, 0.18, 0.36, 0.08, False, 0.0, 0.006),
+        ("Mat_Arena_Int_Foyer_Tile", "terrazzo_tile", 3.6, (0.72, 0.74, 0.76), 0.34, 0.96, 0.22, 0.16, 0.34, 0.10, False, 0.0, 0.006),
+        ("Mat_Metro_Floor_Granite_Ochre", "terrazzo_tile", 3.2, (0.64, 0.52, 0.36), 0.44, 0.94, 0.26, 0.22, 0.42, 0.10, False, 0.0, 0.008),
+        ("Mat_TriVetra_Greige_Porcelain", "terrazzo_tile", 4.5, (0.58, 0.55, 0.50), 0.38, 0.94, 0.24, 0.28, 0.48, 0.12, False, 0.0, 0.008),
+        ("Mat_Interior_Stair_Steps", "terrazzo_tile", 2.8, (0.66, 0.66, 0.64), 0.34, 0.94, 0.26, 0.32, 0.52, 0.10, False, 0.0, 0.008),
+        ("Mat_Piterland_Pool_Deck", "terrazzo_tile", 3.4, (0.74, 0.70, 0.64), 0.34, 0.96, 0.28, 0.20, 0.44, 0.12, False, 0.0, 0.009),
+        ("Mat_Lakhta_Int_Obs_Floor_Tri", "terrazzo_tile", 3.2, (0.68, 0.70, 0.73), 0.38, 0.96, 0.20, 0.18, 0.36, 0.08, False, 0.0, 0.006),
+        ("Mat_Lakhta_Int_Obs_Core_Tri", "terrazzo_tile", 3.4, (0.76, 0.78, 0.80), 0.44, 0.98, 0.20, 0.26, 0.44, 0.08, False, 0.0, 0.006),
+        # --- 7. Architectural Light Oak & Dark Smoked Walnut Veneers ---
+        ("Mat_Visitor_Oak_Treads", "oak_veneer", 2.4, (0.62, 0.44, 0.26), 0.30, 0.96, 0.28, 0.34, 0.56, 0.10, False, 0.0, 0.008),
+        ("Mat_Piterland_Glulam_Timber", "oak_veneer", 4.2, (0.56, 0.38, 0.20), 0.32, 0.94, 0.32, 0.38, 0.62, 0.12, False, 0.0, 0.010),
+        ("Mat_Arena_Int_VIP_Walnut", "walnut_veneer", 2.6, (0.26, 0.16, 0.10), 0.32, 0.90, 0.26, 0.28, 0.50, 0.10, False, 0.0, 0.008),
+        ("Mat_Lakhta_Hall_Acoustic_Panel", "walnut_veneer", 2.8, (0.14, 0.10, 0.08), 0.42, 0.84, 0.32, 0.44, 0.66, 0.10, False, 0.0, 0.012),
+        ("Mat_Lakhta_Hall_Stage_Podium", "walnut_veneer", 3.2, (0.09, 0.08, 0.08), 0.52, 0.78, 0.24, 0.42, 0.62, 0.10, False, 0.0, 0.008),
+        # --- 8. Precast Concrete, Fireproofing, Metro Tunnels & Gypsum Partitions ---
+        ("Mat_Lakhta_Fireproof_Steel", "precast_concrete", 4.0, (0.38, 0.40, 0.42), 0.34, 0.90, 0.48, 0.72, 0.90, 0.16, False, 0.04, 0.022),
+        ("Mat_Lakhta_Foundation_Slab", "precast_concrete", 8.0, (0.46, 0.47, 0.48), 0.28, 0.90, 0.52, 0.66, 0.88, 0.22, False, 0.0, 0.026),
+        ("Mat_Lakhta_Slurry_Wall", "precast_concrete", 6.5, (0.40, 0.41, 0.41), 0.30, 0.86, 0.56, 0.70, 0.90, 0.22, False, 0.0, 0.030),
+        ("Mat_Metro_Tunnel_Concrete_Bed", "precast_concrete", 5.5, (0.34, 0.35, 0.36), 0.32, 0.84, 0.52, 0.64, 0.86, 0.18, False, 0.0, 0.024),
+        ("Mat_Metro_Tunnel_Tubbing", "precast_concrete", 5.0, (0.38, 0.40, 0.42), 0.32, 0.86, 0.54, 0.66, 0.88, 0.18, False, 0.0, 0.028),
+        ("Mat_Metro_Tunnel_Wet_Invert", "precast_concrete", 4.8, (0.20, 0.22, 0.23), 0.38, 0.76, 0.44, 0.18, 0.46, 0.18, False, 0.0, 0.020),
+        ("Mat_Metro_Zenit_Concrete_Pier", "precast_concrete", 5.5, (0.54, 0.56, 0.58), 0.30, 0.92, 0.48, 0.58, 0.82, 0.18, False, 0.0, 0.022),
+        ("Mat_Metro_Concrete_Threshold_Matte", "precast_concrete", 4.0, (0.44, 0.45, 0.46), 0.30, 0.90, 0.46, 0.62, 0.84, 0.16, False, 0.0, 0.018),
+        ("Mat_Arena_Int_Tunnel_Floor", "precast_concrete", 4.5, (0.30, 0.34, 0.38), 0.40, 0.86, 0.36, 0.40, 0.68, 0.14, False, 0.0, 0.014),
+        ("Mat_Interior_Partition_Wall", "plaster_facade", 4.2, (0.86, 0.86, 0.85), 0.52, 1.00, 0.18, 0.58, 0.78, 0.08, False, 0.0, 0.006),
+        ("Mat_Arena_Int_VIP_Wall_Grey", "plaster_facade", 3.6, (0.32, 0.34, 0.37), 0.52, 0.90, 0.22, 0.54, 0.76, 0.10, False, 0.0, 0.008),
+        # --- 9. Coastal Baltic Granite Boulders, Riprap & Railway Ballast ---
+        ("Mat_Breakwater_Granite_Boulder", "granite_boulder", 4.5, (0.36, 0.34, 0.33), 0.28, 0.88, 0.72, 0.64, 0.90, 0.24, False, 0.0, 0.055),
+        ("Mat_Park300_Shore_Boulder", "granite_boulder", 4.2, (0.38, 0.35, 0.33), 0.28, 0.90, 0.72, 0.62, 0.88, 0.24, False, 0.0, 0.055),
+        ("Mat_Park300_Boulder_Pink", "granite_boulder", 4.0, (0.48, 0.34, 0.29), 0.36, 0.90, 0.70, 0.60, 0.86, 0.22, False, 0.0, 0.050),
+        ("Mat_TriVetra_Gabion_Stone", "granite_boulder", 2.8, (0.42, 0.40, 0.38), 0.26, 0.90, 0.70, 0.66, 0.90, 0.20, False, 0.0, 0.045),
+        ("Mat_Sestroretsk_Railway_Ballast", "railway_ballast", 4.5, (0.34, 0.33, 0.32), 0.26, 0.88, 0.68, 0.72, 0.94, 0.24, False, 0.0, 0.045),
+        # --- 10. Interlocking Architectural Pavers & Red Bike Lanes ---
+        ("Mat_Primorsky_Terracotta_Paver", "paver_brick", 3.4, (0.48, 0.24, 0.18), 0.36, 0.90, 0.56, 0.60, 0.86, 0.18, False, 0.0, 0.018),
+        ("Mat_Yakhtenny_Red_Bikelane", "paver_brick", 3.8, (0.50, 0.14, 0.12), 0.52, 0.88, 0.44, 0.58, 0.84, 0.16, False, 0.0, 0.014),
+        ("Mat_Passage_Boucle_Stone", "paver_stone", 3.6, (0.58, 0.56, 0.52), 0.32, 0.94, 0.48, 0.50, 0.78, 0.16, False, 0.0, 0.015),
+        ("Mat_Gazprom_Pitch_Apron", "paver_stone", 5.5, (0.22, 0.34, 0.52), 0.56, 0.90, 0.36, 0.54, 0.80, 0.16, False, 0.0, 0.012),
+        # --- 11. Real Nordic Birch & Baltic Scots Pine Tree Bark ---
+        ("Mat_Nordic_Birch_Bark", "birch_bark", 1.8, (0.84, 0.82, 0.78), 0.48, 1.12, 0.58, 0.68, 0.92, 0.14, False, 0.0, 0.025),
+        ("Mat_Baltic_Tree_Bark", "pine_bark", 2.2, (0.28, 0.19, 0.13), 0.30, 0.88, 0.68, 0.74, 0.94, 0.18, False, 0.0, 0.032),
+        ("Mat_Visitor_Tree_Bark", "pine_bark", 1.8, (0.30, 0.22, 0.15), 0.30, 0.90, 0.64, 0.72, 0.92, 0.16, False, 0.0, 0.028),
+        # --- 12. Auditorium Velvet, Acoustic Felt & VIP Carpets ---
+        ("Mat_Lakhta_Hall_Velvet_Seat", "velvet_fabric", 1.2, (0.36, 0.05, 0.07), 0.66, 0.88, 0.28, 0.78, 0.94, 0.08, False, 0.0, 0.006),
+        ("Mat_Arena_Int_VIP_Velvet", "velvet_fabric", 1.2, (0.10, 0.22, 0.44), 0.66, 0.88, 0.28, 0.76, 0.94, 0.08, False, 0.0, 0.006),
+        ("Mat_Office_Acoustic_Felt", "velvet_fabric", 1.6, (0.48, 0.50, 0.54), 0.60, 0.94, 0.26, 0.80, 0.95, 0.08, False, 0.0, 0.006),
+        ("Mat_Arena_Int_VIP_Carpet", "velvet_fabric", 2.0, (0.14, 0.18, 0.26), 0.64, 0.86, 0.30, 0.82, 0.95, 0.10, False, 0.0, 0.007),
+        ("Mat_Planetarium_Carpet", "velvet_fabric", 2.0, (0.08, 0.10, 0.18), 0.68, 0.82, 0.28, 0.82, 0.95, 0.10, False, 0.0, 0.007),
+        ("Mat_Interior_Ceiling_Acoustic", "velvet_fabric", 2.4, (0.80, 0.81, 0.82), 0.68, 1.00, 0.22, 0.76, 0.92, 0.08, False, 0.0, 0.005),
+        # --- 13. Stadium Turf (preserving white FIFA lines!) & Boreal Forest/Marsh Ground ---
+        ("Mat_Gazprom_Pitch_Turf", "stadium_turf", 6.5, (0.09, 0.28, 0.06), 0.35, 0.95, 0.42, 0.72, 0.92, 0.16, True, 0.0, 0.015),
+        ("Mat_Yuntolovo_Marsh_Ground", "forest_ground", 16.0, (0.10, 0.16, 0.07), 0.44, 0.78, 0.55, 0.76, 0.95, 0.30, False, 0.0, 0.035),
+        ("Mat_Regional_Mainland_32km", "forest_ground", 28.0, (0.11, 0.17, 0.08), 0.42, 0.80, 0.48, 0.78, 0.95, 0.30, True, 0.0, 0.035),
+    ]
+    upgraded = 0
+    for row in stage2_specs:
+        mname, sname, tm, tint, tfac, vmul, nstr, r0, r1, mb, b_ex, movr, bdist = row
+        m = bpy.data.materials.get(mname)
+        if m is not None:
+            if _apply_real_pbr_to_mat(
+                m, sname, tile_m=tm, tint_rgb=tint, tint_fac=tfac, val_mult=vmul,
+                normal_strength=nstr, rough_min=r0, rough_max=r1, macro_breakup=mb,
+                blend_existing_color=b_ex, metallic_override=movr, bump_distance=bdist,
+            ):
+                upgraded += 1
+    print(f"[Lakhta Materials] Stage-2 Real 2K CC0 PBR upgraded {upgraded}/{len(stage2_specs)} additional materials across scene!")
     return upgraded
 
 if __name__ == "__main__":

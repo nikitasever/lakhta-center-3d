@@ -4795,19 +4795,20 @@ def _build_animated_pedestrians(col, mats, total_frames: int, z_sampler, roads_b
         pz = _corr_ray_z(("Lakhta_Plaza_Pit_Cap", "Lakhta_Promenade_Granite", "Lakhta_Promenade_Amphitheater"), px, py, 1.5, -0.2, 0.43)
         _add_s44_person(px, py, pz, pyaw, 1.66 + (pi % 5) * 0.036, (pi % 2 == 0))
 
-    # 3C) 24 Strollers & Joggers visibly crossing Yakhtenny Pedestrian Bridge (s42_09!)
-    y_p0 = (1788.0, -826.0)
-    y_p1 = (2022.0, -1188.0)
-    y_yaw = math.atan2(y_p1[1] - y_p0[1], y_p1[0] - y_p0[0])
-    y_nx, y_ny = -math.sin(y_yaw), math.cos(y_yaw)
+    # 3C) 24 Strollers & Joggers visibly crossing Yakhtenny Pedestrian Bridge (exact spine + BVH raycast — zero floating!)
+    yakh_s44_pts = _resample_polyline(list(YAKHTENNY_FALLBACK_SPINE), step=14.0)
+    yakh_s44_arc = _polyline_arc_lengths(yakh_s44_pts)
+    yakh_s44_len = max(1.0, yakh_s44_arc[-1])
     for yi in range(24):
-        tu = 0.06 + 0.88 * (yi / 23.0)
-        lat = (-4.8 if yi % 2 == 0 else +4.8) + ((yi % 3) - 1) * 0.9
-        px = y_p0[0] + (y_p1[0] - y_p0[0]) * tu + y_nx * lat
-        py = y_p0[1] + (y_p1[1] - y_p0[1]) * tu + y_ny * lat
-        # Parabolic bridge deck approximation + exact BVH raycast onto SPB_Yakhtenny_Bridge
-        z_est = 3.2 + 13.8 * math.sin(math.pi * tu)
-        pz = _corr_ray_z(("SPB_Yakhtenny_Bridge",), px, py, z_est + 5.5, z_est - 5.5, z_est)
+        tu = 0.08 + 0.84 * (yi / 23.0)
+        bx, by, y_yaw = _sample_polyline_at_s(yakh_s44_pts, yakh_s44_arc, tu * yakh_s44_len)
+        y_nx, y_ny = -math.sin(y_yaw), math.cos(y_yaw)
+        # Keep pedestrians strictly on the grey asphalt pedestrian walkway (+1.0..+4.6m east side, clear of red bike lane!)
+        lat = (1.4 if yi % 2 == 0 else 3.8) + ((yi % 3) - 1) * 0.45
+        px = bx + y_nx * lat
+        py = by + y_ny * lat
+        z_est = 3.2 + 1.3 * tu + 13.7 * (math.sin(math.pi * tu) ** 1.15) + 0.08
+        pz = _corr_ray_z(("SPB_Yakhtenny_Bridge",), px, py, z_est + 4.0, z_est - 4.0, z_est)
         _add_s44_person(px, py, pz, y_yaw + (0.0 if yi % 2 == 0 else math.pi), 1.68 + (yi % 4) * 0.035, True)
 
     # 3D) 24 Strollers along Park 300-letiya circular avenues, beach boardwalk & Flag Piers (s43_05, s42_09!)

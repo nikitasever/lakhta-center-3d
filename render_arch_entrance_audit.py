@@ -289,6 +289,12 @@ def main():
         ("s52_03_gulf_golden_hour_shimmer_f1303.png", 1303, True, None, None, None),
         ("s52_04_gulf_lakhta_waterfront_waves_f1120.png", 1120, False, (-220.0, -280.0, 16.0), (880.0, -680.0, 12.0), 28.0),
         ("s52_05_gulf_night_reflections_f1410.png", 1410, True, None, None, None),
+        # Sprint 53: Stage-2 Real 2K CC0 PBR Landmark, Metal, Marble, Wood, Boulder, Bark & Metro Audit (v2.3.0)
+        ("s53_01_pbr2_entrance13_marble_oak_bronze_f1120.png", 1120, False, (65.0, -23.5, 2.50), (64.0, -9.5, 2.70), 18.0),
+        ("s53_02_pbr2_gazprom_arena_saucer_nikolsky_f1120.png", 1120, False, (2715.0, -1618.0, 32.0), (2420.0, -1570.0, 38.0), 23.0),
+        ("s53_03_pbr2_lakhta_waterfront_birches_pavilion_f1120.png", 1120, False, (-125.0, -128.0, 5.5), (-205.0, -82.0, 3.0), 22.0),
+        ("s53_04_pbr2_yakhtenny_piterland_trivetra_f1120.png", 1120, False, (1925.05, -897.56, 15.20), (2031.47, -1126.37, 21.11), 22.0),
+        ("s53_05_pbr2_metro_zenit_granite_esplanade_f1120.png", 1120, False, (1844.00, -1626.00, 3.60), (1889.40, -1607.50, 4.40), 22.0),
     ]
 
     only_arg = None
