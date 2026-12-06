@@ -55,6 +55,28 @@ HERO_PENINSULA_POLY = [
 GAZPROM_ARENA_CENTER = (2371.5, -1565.4)
 ZSD_PYLON_N = (2088.0, -1068.0)
 ZSD_PYLON_S = (1984.0, -1262.0)
+# Shared canonical Northern ZSD / Planernaya Street highway corridor (used by ZSD viaduct AND every building/superblock exclusion!)
+ZSD_NORTH_CORRIDOR_PTS = (
+    (3140.0, 3200.0), (3140.0, 2200.0), (3140.0, 1300.0),
+    (3120.0, 550.0), (3060.0, -50.0), (2955.0, -370.0),
+    (2850.0, -520.0), (2750.0, -615.0), (2647.4, -689.6),
+)
+ZSD_PRIMORSKIY_INTERCHANGE_XY = (2955.0, -370.0)
+
+
+def _dist_to_zsd_north(px, py):
+    """Exact minimum 2D distance (meters) from (px, py) to the northern ZSD viaduct centerline."""
+    best = 1e9
+    for i in range(len(ZSD_NORTH_CORRIDOR_PTS) - 1):
+        ax, ay = ZSD_NORTH_CORRIDOR_PTS[i]
+        bx, by = ZSD_NORTH_CORRIDOR_PTS[i + 1]
+        vx, vy = bx - ax, by - ay
+        d2 = max(1e-6, vx * vx + vy * vy)
+        t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / d2))
+        d = math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+        if d < best:
+            best = d
+    return best
 TINKOFF_ARENA_CENTER = (577.62, 221.69)
 PITERLAND_DOME_CENTER = (1808.40, -695.96)
 PARK300_LIGHTHOUSE_XY = (1265.5, -613.5)
@@ -3583,8 +3605,11 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
         while px_u <= xs1:
             py_u = ys0
             while py_u <= ys1:
-                # Skip Park 300-letiya & coastal water zone
+                # Skip Park 300-letiya, coastal water zone & wide ZSD / Planernaya highway corridor + Primorskiy interchange!
                 if (620.0 <= px_u <= 1820.0 and py_u < -150.0) or _in_peninsula_kz2_zone(px_u, py_u):
+                    py_u += sty
+                    continue
+                if _dist_to_zsd_north(px_u, py_u) < 105.0 or math.hypot(px_u - ZSD_PRIMORSKIY_INTERCHANGE_XY[0], py_u - ZSD_PRIMORSKIY_INTERCHANGE_XY[1]) < 155.0:
                     py_u += sty
                     continue
                 zg_u = _ground_z_at(px_u, py_u, z_sampler)
@@ -3669,6 +3694,50 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                 py_u += sty
             px_u += stx
 
+    # Sprint 48: Real Planernaya Street / Northern ZSD Acoustic Corridor + Primorskiy Prospekt / Savushkina Interchange!
+    # Clean wide green sound-buffer corridor & flanking dark-asphalt ground service roads under ZSD (ZERO buildings inside!)
+    zsd_corr_pts = _resample_polyline(list(ZSD_NORTH_CORRIDOR_PTS), step=45.0)
+    for ci_z in range(len(zsd_corr_pts) - 1):
+        p0, p1 = zsd_corr_pts[ci_z], zsd_corr_pts[ci_z + 1]
+        mx_z, my_z = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+        if my_z < -560.0:
+            continue
+        zg_c = _ground_z_at(mx_z, my_z, z_sampler)
+        if zg_c < 0.05:
+            continue
+        seg_l = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        zyaw = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+        nx_z, ny_z = -math.sin(zyaw), math.cos(zyaw)
+        # Wide green acoustic lawn corridor (112m wide) + twin Planernaya service roads (offset +/-32m, 11m wide) + dashed center stripes
+        _add_box_prim(bm_prim_drives, (mx_z, my_z, zg_c + 0.04), (seg_l + 6.0, 112.0, 0.22), yaw=zyaw, mat_index=2)
+        for s_rd in (-32.0, 32.0):
+            rx_c, ry_c = mx_z + nx_z * s_rd, my_z + ny_z * s_rd
+            _add_box_prim(bm_prim_drives, (rx_c, ry_c, zg_c + 0.12), (seg_l + 6.0, 11.5, 0.16), yaw=zyaw, mat_index=0)
+            _add_box_prim(bm_prim_drives, (rx_c, ry_c, zg_c + 0.21), (seg_l * 0.45, 0.22, 0.02), yaw=zyaw, mat_index=15)
+            # Neat sound-buffer birch/pine trees strictly outside the 17m ZSD bridge overhang (offset +/-46m)
+            if ci_z % 2 == 0 and my_z < 2100.0:
+                tx_z, ty_z = mx_z + nx_z * (s_rd * 1.44), my_z + ny_z * (s_rd * 1.44)
+                _add_organic_foliage_cluster(
+                    bm_prim_drives, tx_z, ty_z, zg_c + 0.18,
+                    _det_hash(tx_z, ty_z, salt=741 + ci_z),
+                    mode="pine" if (ci_z % 4 == 0) else "birch",
+                    mat_pine=4, mat_birch=5, mat_bark=6,
+                )
+    # Primorskiy Prospekt / Savushkina E-W Arterial & ZSD Cloverleaf Interchange Loops at (2955, -370)
+    icx, icy = ZSD_PRIMORSKIY_INTERCHANGE_XY
+    zg_ic = _ground_z_at(icx, icy, z_sampler)
+    _add_box_prim(bm_prim_drives, (icx, icy, zg_ic + 0.06), (295.0, 265.0, 0.22), yaw=math.radians(-6.0), mat_index=2)
+    _add_box_prim(bm_prim_drives, (3450.0, -405.0, zg_ic + 0.14), (1950.0, 26.0, 0.18), yaw=math.radians(-4.5), mat_index=0)
+    for d_ic in range(-18, 19):
+        _add_box_prim(bm_prim_drives, (3450.0 + d_ic * 50.0, -405.0 - d_ic * 3.9, zg_ic + 0.24), (14.0, 0.28, 0.02), yaw=math.radians(-4.5), mat_index=15)
+    # 4 Curved Cloverleaf On/Off-Ramp Rings & Green Loop Islands around ZSD ↔ Primorskiy Interchange
+    for qx_s in (-68.0, 68.0):
+        for qy_s in (-62.0, 62.0):
+            lx_i, ly_i = icx + qx_s, icy + qy_s
+            _add_disc_prism(bm_prim_drives, lx_i, ly_i, 46.0, 46.0, zg_ic + 0.08, zg_ic + 0.19, segments=18, mat_side=0, mat_top=0)
+            _add_disc_prism(bm_prim_drives, lx_i, ly_i, 34.0, 34.0, zg_ic + 0.14, zg_ic + 0.24, segments=16, mat_side=2, mat_top=2)
+            _add_organic_foliage_cluster(bm_prim_drives, lx_i, ly_i, zg_ic + 0.24, _det_hash(lx_i, ly_i, salt=749), mode="birch", mat_pine=4, mat_birch=5, mat_bark=6)
+
     # Sprint 43: Seamless Mid-Far Primorsky District Continuation (X = 2560..4550m, Y = -420..2150m)
     # 5 varied St. Petersburg architectural typologies (twin-tower courtyard, 3-wing U-block, point tower,
     # 3-step terraced cascade slab & low-rise school/civic courtyard) — ZERO bare flat boxes!
@@ -3686,6 +3755,15 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                 if h_s > 0.20:
                     jx = gx + (_det_hash(gx, gy, salt=32) - 0.5) * 28.0
                     jy = gy + (_det_hash(gx, gy, salt=33) - 0.5) * 28.0
+                    # CRITICAL (Sprint 48): Keep >= 98m center clearance from Northern ZSD / Planernaya corridor
+                    # and >= 155m from Primorskiy Prospekt interchange so ZERO buildings EVER intersect ZSD!
+                    if (
+                        _dist_to_zsd_north(jx, jy) < 98.0
+                        or _dist_to_zsd_north(gx, gy) < 92.0
+                        or math.hypot(jx - ZSD_PRIMORSKIY_INTERCHANGE_XY[0], jy - ZSD_PRIMORSKIY_INTERCHANGE_XY[1]) < 155.0
+                    ):
+                        gy += sty
+                        continue
                     s_typ = _det_hash(gx, gy, salt=434)
                     s_h = _det_hash(gx, gy, salt=34)
                     s_w = _det_hash(gx, gy, salt=35)
@@ -10080,7 +10158,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     for zti in range(95):
         ztx = 2720.0 + 620.0 * _det_hash(float(zti), 61.0, salt=735)
         zty = -620.0 + 185.0 * _det_hash(float(zti), 73.0, salt=736)
-        if math.hypot(ztx - stx_p, zty - sty_p) < 92.0 or _dist_to_river(ztx, zty, zsd_north_clear_pts) < 28.0:
+        if math.hypot(ztx - stx_p, zty - sty_p) < 92.0 or _dist_to_zsd_north(ztx, zty) < 38.0 or math.hypot(ztx - ZSD_PRIMORSKIY_INTERCHANGE_XY[0], zty - ZSD_PRIMORSKIY_INTERCHANGE_XY[1]) < 120.0:
             continue
         _add_hor_tree(ztx, zty, 0.52, 12.5 + 4.0 * _det_hash(ztx, zty, salt=737), 5.0, is_pine=(zti % 3 == 0), detailed=True)
 
@@ -10117,7 +10195,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 continue  # Keep Primorets orange stadium clear!
             if sd_x >= 4500 and sd_y >= -520:
                 continue  # Handled by outer_zones north of -560
-            if _dist_to_river(float(sd_x), float(sd_y), zsd_north_clear_pts) < 64.0:
+            if _dist_to_zsd_north(float(sd_x), float(sd_y)) < 102.0 or math.hypot(float(sd_x) - ZSD_PRIMORSKIY_INTERCHANGE_XY[0], float(sd_y) - ZSD_PRIMORSKIY_INTERCHANGE_XY[1]) < 155.0:
                 continue
             hs_sd = _det_hash(float(sd_x), float(sd_y), salt=691)
             sh_sd = _det_hash(float(sd_x), float(sd_y), salt=692)
@@ -10414,7 +10492,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 if hs > 0.10:
                     jx = gx + (_det_hash(gx, gy, salt=82) - 0.5) * 20.0
                     jy = gy + (_det_hash(gx, gy, salt=83) - 0.5) * 20.0
-                    if _dist_to_river(jx, jy, bolshaya_nevka_pts) < 130.0 or _dist_to_river(jx, jy, srednyaya_nevka_pts) < 95.0 or _dist_to_river(jx, jy, zsd_north_clear_pts) < 52.0:
+                    if _dist_to_river(jx, jy, bolshaya_nevka_pts) < 130.0 or _dist_to_river(jx, jy, srednyaya_nevka_pts) < 95.0 or _dist_to_zsd_north(jx, jy) < 102.0:
                         gy += sty
                         continue
                     zg = _ground_z_at(jx, jy, z_sampler)

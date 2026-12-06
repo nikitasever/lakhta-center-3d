@@ -260,6 +260,11 @@ def main():
         ("s47_03_obs83_real_delta_panorama_f860.png", 860, True, None, None, None),
         ("s47_04_elagin_zsd_twilight_f1380.png", 1380, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
         ("s47_05_satellite_topdown_match_f1120.png", 1120, False, (3150.0, -1250.0, 3250.0), (3150.0, -950.0, 0.0), 22.0),
+        # Sprint 48: Northern ZSD / Planernaya Street Wide Corridor & Primorskiy Interchange Zero-Collision Audit
+        ("s48_01_zsd_north_corridor_closeup_f1120.png", 1120, False, (2620.0, -820.0, 125.0), (3140.0, 1100.0, 22.0), 26.0),
+        ("s48_02_zsd_interchange_primorets_f1120.png", 1120, False, (2180.0, -1080.0, 195.0), (3550.0, -580.0, 22.0), 24.0),
+        ("s48_03_elagin_zsd_exact_f1120.png", 1120, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
+        ("s48_04_satellite_topdown_zsd_clean_f1120.png", 1120, False, (3150.0, -1250.0, 3250.0), (3150.0, -950.0, 0.0), 22.0),
     ]
 
     only_arg = None
