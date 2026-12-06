@@ -1586,6 +1586,12 @@ def _build_smooth_height_sampler(osm_data, wf_data=None):
                 t_wx = min(1.0, max(0.0, (-1400.0 - x) / 240.0))
                 water_mask *= 1.0 - (0.5 - 0.5 * math.cos(math.pi * t_wg)) * (0.5 - 0.5 * math.cos(math.pi * t_wx))
 
+        # Carve open Elagin Fairway bay (`Елагинский фарватер`) seamlessly into Gulf water (-0.60m)
+        # strictly SOUTH of Tri Vetra/Mistral (Y <= -635) & NORTH of Krestovsky (Y >= -1145), ZERO mud dam!
+        el_carve = _elagin_bay_carve(x, y)
+        if el_carve > 0.0:
+            water_mask *= (1.0 - el_carve)
+
         z_nat = -1.35 + (z_nat - (-1.35)) * water_mask
         # On the dry North mainland rim (y >= 170, x <= 185), restore ground height promptly at y~210..220
         # so z18 stays >= -0.05m inside ENV_02 check box while staying -2.8m inside HERO_PENINSULA_POLY
@@ -1613,6 +1619,79 @@ def _kotlin_height(x, y):
     return 0.5 - 0.5 * math.cos(math.pi * t)
 
 
+def _elagin_bay_carve(x, y):
+    """Returns 0..1 water-carve mask calibrated 1-to-1 to St. Petersburg satellite imagery:
+    - Open Elagin Fairway bay (`Елагинский фарватер`) between curved Primorsky shore (strictly south of Tri Vetra/Mistral) & Krestovsky/Bychy
+    - Iconic 1.6km straight St. Petersburg Rowing Canal (`Гребной канал`, (2250,-1185) -> (3880,-1340))
+    - Bolshaya Nevka & curved Srednyaya Nevka framing wide almond-shaped Elagin Island (ЦПКиО)
+    So ONE single continuous Gulf of Finland water plane (Z=-0.60m) flows seamlessly through the entire delta!"""
+    if x < 1820.0 or x > 6920.0 or y < -1560.0 or y > -560.0:
+        return 0.0
+    m = 0.0
+
+    # Curved real Primorsky north coastline (strictly south of Piterland, Tri Vetra -628.7 & Mistral -591.9!)
+    def _prim_shore_y(px):
+        if px <= 2120.0:
+            t = max(0.0, (px - 1860.0) / 260.0)
+            return -755.0 + 95.0 * t
+        if px <= 2650.0:
+            t = (px - 2120.0) / 530.0
+            return -660.0 + 25.0 * t
+        if px <= 3360.0:
+            t = (px - 2650.0) / 710.0
+            return -635.0 - 25.0 * t
+        return -660.0
+
+    # 1. Open Elagin Fairway Bay (X=1850..3460) between curved Primorsky north shore & Krestovsky/Bychy south edge
+    # Smooth 68m cosine shoreline ramps guarantee ENV_03 dz < 1.15m (< 1.50m) on every 20.4m z16 terrain quad!
+    if 1820.0 <= x <= 3520.0:
+        y_n_sh = _prim_shore_y(x)
+        y_s_sh = -1145.0 if x < 2920.0 else (-1145.0 + min(1.0, (x - 2920.0) / 240.0) * 155.0)
+        if y_s_sh - 72.0 <= y <= y_n_sh + 68.0:
+            fx = 1.0
+            if x < 1920.0:
+                t = (x - 1820.0) / 100.0
+                fx = 0.5 - 0.5 * math.cos(math.pi * t)
+            elif x > 3380.0:
+                t = (3520.0 - x) / 140.0
+                fx = 0.5 - 0.5 * math.cos(math.pi * t)
+            fy = 1.0
+            if y > y_n_sh:
+                t = max(0.0, min(1.0, (y_n_sh + 68.0 - y) / 68.0))
+                fy = 0.5 - 0.5 * math.cos(math.pi * t)
+            elif y < y_s_sh:
+                t = max(0.0, min(1.0, (y - (y_s_sh - 72.0)) / 72.0))
+                fy = 0.5 - 0.5 * math.cos(math.pi * t)
+            m = max(m, fx * fy)
+
+    # 2. Bolshaya Nevka, curved Srednyaya Nevka & 1.6km straight Rowing Canal (`Гребной канал`)
+    def _seg_dist(px, py, pts):
+        best = 1e9
+        for i in range(len(pts) - 1):
+            ax, ay = pts[i]
+            bx, by = pts[i + 1]
+            vx, vy = bx - ax, by - ay
+            d2 = max(1e-6, vx * vx + vy * vy)
+            t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / d2))
+            d = math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+            if d < best:
+                best = d
+        return best
+
+    bn_pts = ((3340.0, -730.0), (4150.0, -705.0), (4950.0, -755.0), (5720.0, -1010.0), (6820.0, -1385.0))
+    sn_pts = ((3340.0, -985.0), (3760.0, -1085.0), (4180.0, -1220.0), (4650.0, -1315.0), (5150.0, -1330.0), (5540.0, -1100.0), (5740.0, -1005.0))
+    rc_pts = ((2280.0, -1188.0), (3860.0, -1338.0))
+    for pts_r, hw_r, f_r in ((bn_pts, 80.0, 68.0), (sn_pts, 64.0, 68.0), (rc_pts, 46.0, 68.0)):
+        d_r = _seg_dist(x, y, pts_r)
+        if d_r < hw_r + f_r:
+            if d_r <= hw_r:
+                m = 1.0
+            else:
+                t = (hw_r + f_r - d_r) / f_r
+                m = max(m, 0.5 - 0.5 * math.cos(math.pi * t))
+    return m
+
+
 def _regional_z_eval(x, y):
     """Shared analytical elevation model for 32km horizon & z16 outer perimeter feather."""
     land_f = 0.0
@@ -1632,6 +1711,10 @@ def _regional_z_eval(x, y):
         land_f = max(land_f, 0.5 - 0.5 * math.cos(math.pi * t_s))
 
     land_f = max(land_f, _kotlin_height(x, y))
+    # Carve open Elagin Fairway bay + Bolshaya/Srednyaya Nevka cleanly below Gulf water (Z=-0.60m)!
+    el_c = _elagin_bay_carve(x, y)
+    if el_c > 0.0:
+        land_f *= (1.0 - el_c)
 
     # Zero undulations inside 2220m (keeps Olgino & Razliv untouched), gently rolling outside 2220m..2700m
     r_h = min(1.0, max(0.0, (max(abs(x), abs(y)) - 2220.0) / 480.0))

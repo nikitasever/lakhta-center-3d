@@ -33,6 +33,7 @@ def configure_hip_56_samples(scene):
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080
     scene.render.resolution_percentage = 100
+    scene.render.use_persistent_data = False
     scene.render.image_settings.file_format = "PNG"
 
 
@@ -253,6 +254,12 @@ def main():
         ("s46_03_malaya_neva_embankment_road_f1120.png", 1120, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
         ("s46_04_malaya_neva_embankment_twilight_f1380.png", 1380, False, (2150.0, -2100.0, 185.0), (3250.0, -2850.0, 25.0), 24.0),
         ("s46_05_park300_primorsky_lush_f1120.png", 1120, False, (420.0, -240.0, 175.0), (1450.0, -450.0, 15.0), 24.0),
+        # Sprint 47: Real GPS Elagin Fairway Open Bay, Continuous ZSD North Viaduct, Dry Primorsky Shore & Unbroken Bolshaya/Srednyaya Nevka
+        ("s47_01_elagin_zsd_fixed_exact_f1120.png", 1120, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
+        ("s47_02_zsd_north_bolshaya_nevka_f1120.png", 1120, False, (2180.0, -1080.0, 195.0), (3550.0, -580.0, 22.0), 24.0),
+        ("s47_03_obs83_real_delta_panorama_f860.png", 860, True, None, None, None),
+        ("s47_04_elagin_zsd_twilight_f1380.png", 1380, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
+        ("s47_05_satellite_topdown_match_f1120.png", 1120, False, (3150.0, -1250.0, 3250.0), (3150.0, -950.0, 0.0), 22.0),
     ]
 
     only_arg = None
