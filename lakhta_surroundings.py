@@ -4050,6 +4050,160 @@ def build_local_osm_streets(parent_col, osm_data, wf_data, mats, z_sampler=None)
     return created
 
 
+def _upgrade_gulf_water_with_bathymetry(z_sampler):
+    """
+    Sprint 52: Upgrades `Gulf_Of_Finland_Water` (Z = -0.60m) with a clean 26m subdivided inner Neva Bay
+    mesh (`X in [-1400..4800], Y in [-3100..+500]`, skipping Lakhta foundation pit so Act I stays 100% dry!)
+    stitched seamlessly to the 150km outer Baltic horizon, painted with exact physical `WaterAttr` RGBA vertex data:
+      - R (`shallow_01`): Real Neva Bay shallow coastal translucency (warm sandy/peat teal near beaches -> deep Baltic indigo offshore)
+      - G (`foam_01`):    Shoreline & flagpole-island wave-breaking surf foam zone
+      - B (`shelter_01`): Sheltered coves, Rowing Canal, Piterland cove, Yacht Club harbor & rivers (calmer ripples vs windswept open Gulf)
+    """
+    water_obj = bpy.data.objects.get("Gulf_Of_Finland_Water")
+    if water_obj is None or water_obj.type != "MESH" or z_sampler is None:
+        return None
+
+    x0, x1 = -1400.0, 4800.0
+    y0, y1 = -3100.0, 500.0
+    step = 26.0
+    nx = int(round((x1 - x0) / step))
+    ny = int(round((y1 - y0) / step))
+    xs = [x0 + (x1 - x0) * (i / nx) for i in range(nx + 1)]
+    ys = [y0 + (y1 - y0) * (j / ny) for j in range(ny + 1)]
+
+    flag_islands = (
+        (579.6, -413.7, 23.0),
+        (831.7, -696.1, 23.0),
+        (1447.6, -913.4, 23.0),
+    )
+
+    def _water_attr_at(wx, wy):
+        z_bed = z_sampler(wx, wy, exclude_peninsula=True)
+        depth_m = max(0.0, -0.60 - z_bed)
+        # Shallow Neva Bay peat/sandy coastal band (strongest along Park 300-letiya & Krestovsky beaches!)
+        shallow = max(0.0, min(1.0, 1.0 - depth_m / 0.88)) ** 1.35
+        # Surf foam collar strictly within shallow breaking zone (depth < 0.26m) or hugging the 3 flagpole riprap islands / seawalls
+        foam = max(0.0, min(1.0, 1.0 - depth_m / 0.28)) ** 1.4
+        for fx, fy, fr in flag_islands:
+            d_fi = math.hypot(wx - fx, wy - fy) - fr
+            if d_fi < 14.0:
+                foam = max(foam, max(0.0, min(1.0, 1.0 - max(0.0, d_fi) / 14.0)) ** 1.3)
+                shallow = max(shallow, max(0.0, min(1.0, 1.0 - max(0.0, d_fi) / 28.0)) * 0.75)
+        sd_pen = _signed_dist_peninsula(wx, wy)
+        if 0.0 <= sd_pen < 16.0:
+            foam = max(foam, max(0.0, min(1.0, 1.0 - sd_pen / 16.0)) * 0.85)
+        # Rechnoy Yacht Club ring-mole surf & inner sheltered basin
+        d_yc = math.hypot(wx - 3065.0, wy + 2345.0)
+        if abs(d_yc - 114.0) < 13.0:
+            foam = max(foam, max(0.0, min(1.0, 1.0 - abs(d_yc - 114.0) / 13.0)) * 0.85)
+
+        # Shelter factor (1.0 in sheltered harbors, coves, Rowing Canal & Nevka channels -> calmer waves; 0.0 in windswept open Gulf!)
+        shelter = 0.0
+        if 210.0 <= wx <= 480.0 and -260.0 <= wy <= 165.0:
+            shelter = 0.92  # Lakhta East Lagoon inlet
+        elif 1950.0 <= wx <= 2620.0 and -760.0 <= wy <= -550.0:
+            shelter = 0.85  # Piterland / Tri Vetra cove
+        elif 2240.0 <= wx <= 3900.0 and -1390.0 <= wy <= -1120.0:
+            shelter = 0.96  # Enclosed Rowing Canal
+        elif wx >= 3250.0 and -1420.0 <= wy <= -620.0:
+            shelter = 0.88  # Bolshaya & Srednyaya Nevka
+        elif wx >= 2850.0 and -2320.0 <= wy <= -1950.0:
+            shelter = 0.82  # Malaya Nevka
+        elif d_yc < 110.0:
+            shelter = 0.95  # Rechnoy Yacht Club harbor basin
+        elif -1100.0 <= wx <= -420.0 and -220.0 <= wy <= 220.0:
+            shelter = 0.85  # KZ-2 / Hercules Harbor inside C-breakwater
+        return (shallow, foam, shelter, 1.0)
+
+    bm = bmesh.new()
+    grid_v = [[None] * (ny + 1) for _ in range(nx + 1)]
+    grid_attr = [[(0.0, 0.0, 0.0, 1.0)] * (ny + 1) for _ in range(nx + 1)]
+
+    # Pre-mark active cells strictly outside Lakhta foundation pit (so Act I excavation stays 100% dry!)
+    active_cell = [[False] * ny for _ in range(nx)]
+    for i in range(nx):
+        xc = 0.5 * (xs[i] + xs[i + 1])
+        for j in range(ny):
+            yc = 0.5 * (ys[j] + ys[j + 1])
+            if _signed_dist_peninsula(xc, yc) < -12.0:
+                continue
+            active_cell[i][j] = True
+
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            # Only allocate vertices touched by an active cell or on the outer boundary of the inner box
+            on_border = (i == 0 or i == nx or j == 0 or j == ny)
+            used = on_border or any(
+                active_cell[ci][cj]
+                for ci in range(max(0, i - 1), min(nx, i + 1))
+                for cj in range(max(0, j - 1), min(ny, j + 1))
+            )
+            if used:
+                wx, wy = xs[i], ys[j]
+                grid_v[i][j] = bm.verts.new((wx, wy, -0.60))
+                grid_attr[i][j] = _water_attr_at(wx, wy)
+
+    for i in range(nx):
+        for j in range(ny):
+            if not active_cell[i][j]:
+                continue
+            v00, v10, v11, v01 = grid_v[i][j], grid_v[i + 1][j], grid_v[i + 1][j + 1], grid_v[i][j + 1]
+            if v00 and v10 and v11 and v01:
+                try:
+                    f = bm.faces.new((v00, v10, v11, v01))
+                    f.smooth = True
+                except ValueError:
+                    pass
+
+    # Seamless 150km outer Baltic horizon apron stitched cleanly around all 4 edges (shared manifold vertices, ZERO T-junctions!)
+    far = 150000.0
+    c_sw = bm.verts.new((-far, -far, -0.60))
+    c_se = bm.verts.new((far, -far, -0.60))
+    c_ne = bm.verts.new((far, far, -0.60))
+    c_nw = bm.verts.new((-far, far, -0.60))
+    south_far = [c_sw] + [bm.verts.new((-far + 2.0 * far * (i / nx), -far, -0.60)) for i in range(1, nx)] + [c_se]
+    north_far = [c_nw] + [bm.verts.new((-far + 2.0 * far * (i / nx), far, -0.60)) for i in range(1, nx)] + [c_ne]
+    west_far = [c_sw] + [bm.verts.new((-far, -far + 2.0 * far * (j / ny), -0.60)) for j in range(1, ny)] + [c_nw]
+    east_far = [c_se] + [bm.verts.new((far, -far + 2.0 * far * (j / ny), -0.60)) for j in range(1, ny)] + [c_ne]
+    for i in range(nx):
+        try:
+            bm.faces.new((south_far[i], south_far[i + 1], grid_v[i + 1][0], grid_v[i][0])).smooth = True
+            bm.faces.new((grid_v[i][ny], grid_v[i + 1][ny], north_far[i + 1], north_far[i])).smooth = True
+        except ValueError:
+            pass
+    for j in range(ny):
+        try:
+            bm.faces.new((west_far[j], grid_v[0][j], grid_v[0][j + 1], west_far[j + 1])).smooth = True
+            bm.faces.new((grid_v[nx][j], east_far[j], east_far[j + 1], grid_v[nx][j + 1])).smooth = True
+        except ValueError:
+            pass
+
+    # Store per-vertex `WaterAttr` RGBA byte color layer cleanly before writing to mesh
+    vert_to_attr = {}
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            if grid_v[i][j] is not None:
+                vert_to_attr[grid_v[i][j]] = grid_attr[i][j]
+
+    col_layer = bm.loops.layers.color.new("WaterAttr")
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[col_layer] = vert_to_attr.get(lp.vert, (0.0, 0.0, 0.0, 1.0))
+
+    old_mats = list(water_obj.data.materials)
+    new_mesh = bpy.data.meshes.new("Mesh_Gulf_Of_Finland_Water_Bathy")
+    bm.to_mesh(new_mesh)
+    bm.free()
+    for m in old_mats:
+        new_mesh.materials.append(m)
+    old_mesh = water_obj.data
+    water_obj.data = new_mesh
+    if old_mesh.users == 0:
+        bpy.data.meshes.remove(old_mesh)
+    print(f"[lakhta_surroundings] Upgraded Gulf_Of_Finland_Water w/ real Neva Bay bathymetry ({len(new_mesh.polygons)} quads, WaterAttr RGBA)")
+    return water_obj
+
+
 def build_surroundings(parent_col=None, mats=None):
     """
     Master entry point for 32km continuous coastal horizon, procedural multi-biome PBR terrain
@@ -4081,6 +4235,7 @@ def build_surroundings(parent_col=None, mats=None):
     t_mid = build_mid_peninsula_ortho(col, georef, osm_data, z_sampler=z_sampler, wf_data=wf_data, biome_sampler=biome_sampler)
     t_regional = build_regional_horizon_terrain_32km(col, osm_data, mats, z_sampler=z_sampler, biome_sampler=biome_sampler, b16_bounds=b16_tup)
     razliv_objs = build_razliv_and_bobylka_water(col, osm_data, wf_data, mats)
+    _upgrade_gulf_water_with_bathymetry(z_sampler)
     local_streets_objs = build_local_osm_streets(col, osm_data, wf_data, mats, z_sampler=z_sampler)
     forest_obj = build_boreal_forest_and_wetlands(col, osm_data, wf_data, mats, z_sampler=z_sampler)
     forest_massing_obj = build_yuntolovo_olgino_forest_massing(col, osm_data, wf_data, mats, z_sampler=z_sampler)

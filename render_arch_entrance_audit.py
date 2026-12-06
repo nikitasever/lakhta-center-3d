@@ -27,6 +27,8 @@ def configure_hip_56_samples(scene):
     scene.cycles.samples = 64
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    if hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = False
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.018
     scene.render.use_persistent_data = True
@@ -281,6 +283,12 @@ def main():
         ("s51_03_closeup_lakhta_plaza_granite_wood_f1130.png", 1130, True, None, None, None),
         ("s51_04_closeup_park300_sand_granite_flags_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
         ("s51_05_closeup_primorsky_streets_roofs_f1120.png", 1120, False, (1750.0, -480.0, 145.0), (2450.0, 180.0, 20.0), 24.0),
+        # Sprint 52: Real Gulf of Finland (`Невская губа`) Bathymetry, Wind Lanes, Anisotropic Waves & Surf Foam (v2.2.0)
+        ("s52_01_gulf_sat3_bathymetry_windlanes_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
+        ("s52_02_gulf_beach_surf_flags_drone_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
+        ("s52_03_gulf_golden_hour_shimmer_f1303.png", 1303, True, None, None, None),
+        ("s52_04_gulf_lakhta_waterfront_waves_f1120.png", 1120, False, (-220.0, -280.0, 16.0), (880.0, -680.0, 12.0), 28.0),
+        ("s52_05_gulf_night_reflections_f1410.png", 1410, True, None, None, None),
     ]
 
     only_arg = None

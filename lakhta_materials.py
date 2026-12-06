@@ -850,161 +850,289 @@ def create_led_rib_material(name="Mat_Lakhta_LED_Rib", initial_strength=0.0) -> 
 
 def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.types.Material:
     """
-    Sprint 33 Wind-Chopped Baltic Water shader (0 TEX_IMAGE):
-    - 3-octave chained ShaderNodeBump realistic Baltic wave hierarchy:
-        1) 22m broad wind swell (Scale ~0.045, W-E Gulf fetch anisotropy)
-        2) 3.2m Baltic wind chop (Scale ~0.31)
-        3) 0.35m capillary sun-glint ripples (Scale ~2.85)
-      with gentle CameraData View Z Depth attenuation so distant waters retain organic shimmer.
-    - Rich deep Baltic blue-green tint (0.014, 0.042, 0.068) with broad depth/current modulation.
-    - Physical Fresnel IOR=1.333 + cat's-paw wind-gust Roughness (0.03..0.09) so water shimmers
-      realistically without ever looking like a flat plastic mirror.
+    Sprint 52 Photorealistic Physical Gulf of Finland (`Невская губа`) Ocean Shader (0 TEX_IMAGE):
+    - Reads geodetic per-vertex `WaterAttr` (R=shallow bathymetry, G=shore/island surf foam, B=harbor shelter):
+        * Shallow Neva Bay sandy/peat coastal translucency (warm Baltic amber-teal near beaches -> deep steel-indigo in fairways)
+        * Organic noise-broken white lacy surf foam collar hugging beaches, groynes & 3 flagpole islands
+        * Calmer, more sheltered water inside Rowing Canal, Piterland Cove, Yacht Club harbor & rivers
+    - 5-Layer Physical Anisotropic Baltic Wave Spectrum (WSW -22 deg prevailing wind + animated wave drift f=1..1440!):
+        1) Macro wind-gust & current lanes (140m x 28m) breaking up flat cloud reflections from 2.2 km satellite view!
+        2) Primary directional Baltic wind swell (16m distorted wave trains marching ENE)
+        3) Secondary cross-swell interference chop (5.5m x 2.6m diamond ocean facets)
+        4) Medium wind chop (1.8m x 0.85m choppy Baltic wavelets)
+        5) Fine capillary sun-glint ripples (0.32m) + subtle open-water Langmuir wind-streak foam wisps
+    - True Single-Interface Air-Water Fresnel (`IOR=1.333`, `Coat=0.0` -> ZERO milky plastic clearcoat sky smudges!).
     """
     mat = make_clean_material(name)
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
 
     output = nodes.new(type="ShaderNodeOutputMaterial")
-    output.location = (1180, 0)
+    output.location = (1580, 0)
 
     principled = nodes.new(type="ShaderNodeBsdfPrincipled")
-    principled.location = (820, 0)
+    principled.location = (1220, 0)
 
     geom = nodes.new(type="ShaderNodeNewGeometry")
-    geom.location = (-1160, 80)
+    geom.location = (-1680, 120)
 
     cam = nodes.new(type="ShaderNodeCameraData")
-    cam.location = (-1160, -280)
+    cam.location = (-1680, -340)
 
-    # Gentle distance attenuation (never flattens completely to plastic mirror)
+    # Geodetic bathymetry, surf-zone & harbor-shelter vertex attribute (`WaterAttr`: R=shallow, G=foam, B=shelter)
+    attr_w = nodes.new(type="ShaderNodeAttribute")
+    attr_w.attribute_name = "WaterAttr"
+    attr_w.location = (-1680, 560)
+    sep_wa = nodes.new(type="ShaderNodeSeparateColor")
+    sep_wa.location = (-1440, 560)
+    links.new(attr_w.outputs["Color"], sep_wa.inputs["Color"])
+    shallow_soc = sep_wa.outputs["Red"]
+    foam_zone_soc = sep_wa.outputs["Green"]
+    shelter_soc = sep_wa.outputs["Blue"]
+
+    # Open-water wind exposure factor: 1.0 in windswept open Gulf, 0.35 in sheltered harbors/canals
+    mr_exp = nodes.new(type="ShaderNodeMapRange")
+    mr_exp.clamp = True
+    mr_exp.location = (-1180, 520)
+    mr_exp.inputs["From Min"].default_value = 0.0
+    mr_exp.inputs["From Max"].default_value = 1.0
+    mr_exp.inputs["To Min"].default_value = 0.45 if is_lagoon else 1.0
+    mr_exp.inputs["To Max"].default_value = 0.28 if is_lagoon else 0.36
+    links.new(shelter_soc, mr_exp.inputs["Value"])
+    wind_exp = mr_exp.outputs["Result"]
+
+    # Gentle distance attenuation for fine ripples ONLY (keeps wind swell & wind lanes crisp even at 2.2 km satellite altitude!)
     mr_close = nodes.new(type="ShaderNodeMapRange")
-    mr_close.location = (-900, -240)
+    mr_close.location = (-1380, -300)
     mr_close.clamp = True
-    mr_close.inputs["From Min"].default_value = 55.0
-    mr_close.inputs["From Max"].default_value = 720.0
+    mr_close.inputs["From Min"].default_value = 70.0
+    mr_close.inputs["From Max"].default_value = 1100.0
     mr_close.inputs["To Min"].default_value = 1.0
-    mr_close.inputs["To Max"].default_value = 0.14
+    mr_close.inputs["To Max"].default_value = 0.24
     links.new(cam.outputs["View Z Depth"], mr_close.inputs["Value"])
 
     mr_mid = nodes.new(type="ShaderNodeMapRange")
-    mr_mid.location = (-900, -440)
+    mr_mid.location = (-1380, -500)
     mr_mid.clamp = True
-    mr_mid.inputs["From Min"].default_value = 260.0
-    mr_mid.inputs["From Max"].default_value = 3200.0
+    mr_mid.inputs["From Min"].default_value = 320.0
+    mr_mid.inputs["From Max"].default_value = 4500.0
     mr_mid.inputs["To Min"].default_value = 1.0
-    mr_mid.inputs["To Max"].default_value = 0.26
+    mr_mid.inputs["To Max"].default_value = 0.46
     links.new(cam.outputs["View Z Depth"], mr_mid.inputs["Value"])
 
-    # Cat's-paw Baltic wind-gust streaks for Roughness (0.03..0.09) & subtle deep current color shift
+    # --- LAYER 1: MACRO WIND-GUST & CURRENT LANES (140m x 28m, rotated -18 deg WSW Baltic wind!) ---
     gust_map = nodes.new(type="ShaderNodeMapping")
-    gust_map.location = (-900, 460)
-    gust_map.inputs["Scale"].default_value = (0.022, 0.055, 0.022)
+    gust_map.location = (-1380, 740)
+    gust_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-18.0))
+    gust_map.inputs["Scale"].default_value = (0.0072, 0.036, 0.010)
     links.new(geom.outputs["Position"], gust_map.inputs["Vector"])
 
     gust_noise = nodes.new(type="ShaderNodeTexNoise")
-    gust_noise.location = (-660, 460)
+    gust_noise.location = (-1120, 740)
     gust_noise.inputs["Scale"].default_value = 1.0
-    gust_noise.inputs["Detail"].default_value = 4.0
-    gust_noise.inputs["Roughness"].default_value = 0.54
+    gust_noise.inputs["Detail"].default_value = 5.5
+    gust_noise.inputs["Roughness"].default_value = 0.58
+    gust_noise.inputs["Distortion"].default_value = 0.45
     links.new(gust_map.outputs["Vector"], gust_noise.inputs["Vector"])
 
     gust_ramp = nodes.new(type="ShaderNodeValToRGB")
-    gust_ramp.location = (-400, 460)
-    gust_ramp.color_ramp.elements[0].position = 0.34
-    gust_ramp.color_ramp.elements[1].position = 0.66
+    gust_ramp.location = (-860, 740)
+    gust_ramp.color_ramp.elements[0].position = 0.30
+    gust_ramp.color_ramp.elements[1].position = 0.72
     links.new(gust_noise.outputs["Fac"], gust_ramp.inputs["Fac"])
 
+    # --- ORGANIC LACY SHORELINE SURF FOAM + SUBTLE OPEN-WATER LANGMUIR WIND STREAKS ---
+    foam_n1 = nodes.new(type="ShaderNodeTexNoise")
+    foam_n1.location = (-1120, 320)
+    foam_n1.inputs["Scale"].default_value = 0.14
+    foam_n1.inputs["Detail"].default_value = 7.0
+    foam_n1.inputs["Roughness"].default_value = 0.68
+    foam_n1.inputs["Distortion"].default_value = 0.55
+    links.new(geom.outputs["Position"], foam_n1.inputs["Vector"])
+
+    foam_raw = _math_op(nodes, links, "MULTIPLY", foam_zone_soc, foam_n1.outputs["Fac"], loc=(-860, 380))
+    foam_mr = nodes.new(type="ShaderNodeMapRange")
+    foam_mr.clamp = True
+    foam_mr.location = (-640, 380)
+    foam_mr.inputs["From Min"].default_value = 0.24
+    foam_mr.inputs["From Max"].default_value = 0.54
+    foam_mr.inputs["To Min"].default_value = 0.0
+    foam_mr.inputs["To Max"].default_value = 0.0 if is_lagoon else 0.78
+    links.new(foam_raw, foam_mr.inputs["Value"])
+
+    # Delicate Langmuir wind-aligned foam wisps strictly in windiest open Gulf lanes (shelter==0)
+    lang_map = nodes.new(type="ShaderNodeMapping")
+    lang_map.location = (-1380, 140)
+    lang_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-20.0))
+    lang_map.inputs["Scale"].default_value = (0.025, 0.24, 0.04)
+    links.new(geom.outputs["Position"], lang_map.inputs["Vector"])
+    lang_noise = nodes.new(type="ShaderNodeTexNoise")
+    lang_noise.location = (-1120, 140)
+    lang_noise.inputs["Scale"].default_value = 1.0
+    lang_noise.inputs["Detail"].default_value = 6.0
+    lang_noise.inputs["Roughness"].default_value = 0.65
+    links.new(lang_map.outputs["Vector"], lang_noise.inputs["Vector"])
+    lang_mr = nodes.new(type="ShaderNodeMapRange")
+    lang_mr.clamp = True
+    lang_mr.location = (-860, 140)
+    lang_mr.inputs["From Min"].default_value = 0.68
+    lang_mr.inputs["From Max"].default_value = 0.84
+    lang_mr.inputs["To Min"].default_value = 0.0
+    lang_mr.inputs["To Max"].default_value = 0.0 if is_lagoon else 0.14
+    links.new(lang_noise.outputs["Fac"], lang_mr.inputs["Value"])
+    lang_open = _math_op(nodes, links, "MULTIPLY", lang_mr.outputs["Result"], wind_exp, loc=(-640, 180))
+    foam_final = _math_op(nodes, links, "MAXIMUM", foam_mr.outputs["Result"], lang_open, loc=(-380, 320))
+
+    # --- REAL NEVA BAY OPTICAL ALBEDO (Deep Baltic Steel-Indigo -> Shallow Sandy-Peat Teal -> Lacy Surf Foam) ---
     base_col = get_principled_socket(principled, "Base Color")
     if base_col:
-        # Rich deep Baltic blue-green (slightly sheltered olive-slate for Razliv lagoon)
-        c_dark = (0.011, 0.033, 0.048, 1.0) if is_lagoon else (0.010, 0.034, 0.058, 1.0)
-        c_dark = (0.009, 0.024, 0.044, 1.0) if is_lagoon else (0.007, 0.019, 0.044, 1.0)
-        c_mid = (0.014, 0.038, 0.056, 1.0) if is_lagoon else (0.012, 0.030, 0.062, 1.0)
-        links.new(_mix_rgba(nodes, links, gust_ramp.outputs["Color"], c_dark, c_mid, loc=(440, 340)), base_col)
+        c_deep = (0.006, 0.018, 0.032, 1.0) if is_lagoon else (0.0045, 0.014, 0.034, 1.0)
+        c_lane = (0.010, 0.026, 0.042, 1.0) if is_lagoon else (0.0085, 0.024, 0.048, 1.0)
+        c_open = _mix_rgba(nodes, links, gust_ramp.outputs["Color"], c_deep, c_lane, loc=(-80, 560))
+
+        # Shallow Neva Bay peat/sandy coastal translucency near Park 300-letiya & Krestovsky beaches
+        c_shallow = (0.014, 0.034, 0.038, 1.0) if is_lagoon else (0.028, 0.048, 0.044, 1.0)
+        shallow_w = _math_op(nodes, links, "MULTIPLY", shallow_soc, 0.72, loc=(-80, 420))
+        c_bathy = _mix_rgba(nodes, links, shallow_w, c_open, c_shallow, loc=(240, 480))
+
+        # Blend lacy off-white Baltic surf foam on top
+        c_foam = (0.76, 0.80, 0.82, 1.0)
+        c_final = _mix_rgba(nodes, links, foam_final, c_bathy, c_foam, loc=(580, 420))
+        links.new(c_final, base_col)
 
     metallic = get_principled_socket(principled, "Metallic")
     if metallic:
-        metallic.default_value = 0.02
+        metallic.default_value = 0.0
 
+    # Wind-lane Roughness (0.055 calm dark-indigo slick -> 0.165 wind-roughened silvery lane, 0.72 on white surf foam!)
     roughness = get_principled_socket(principled, "Roughness")
     if roughness:
-        r_min = 0.026 if is_lagoon else 0.032
-        r_max = 0.072 if is_lagoon else 0.090
-        links.new(_mix_float(nodes, links, gust_ramp.outputs["Color"], r_min, r_max, loc=(440, 180)), roughness)
+        r_min = 0.038 if is_lagoon else 0.058
+        r_max = 0.105 if is_lagoon else 0.165
+        r_wind = _mix_float(nodes, links, gust_ramp.outputs["Color"], r_min, r_max, loc=(320, 220))
+        r_final = _mix_float(nodes, links, foam_final, r_wind, 0.74, loc=(640, 220))
+        links.new(r_final, roughness)
 
+    # True Single-Interface Air-Water Physical Fresnel (Coat=0.0 -> eliminates milky glass cloud blotches from satellite view!)
     ior = get_principled_socket(principled, "IOR")
     if ior:
         ior.default_value = 1.333
 
     spec = get_principled_socket(principled, "Specular IOR Level")
     if spec:
-        spec.default_value = 0.85
+        spec.default_value = 0.50
 
     coat_w = get_principled_socket(principled, "Coat Weight")
     if coat_w:
-        coat_w.default_value = 0.28
-
-    coat_r = get_principled_socket(principled, "Coat Roughness")
-    if coat_r:
-        coat_r.default_value = 0.022
+        coat_w.default_value = 0.0
 
     trans = get_principled_socket(principled, "Transmission Weight")
     if trans:
-        trans.default_value = 0.04
+        trans.default_value = 0.02
 
-    # Octave 1: 22m broad Gulf wind swell (Scale ~0.045, stretched across W-E fetch)
+    # --- ANIMATED WAVE DRIFT HELPER (marches smoothly ENE across f=1..1440!) ---
+    def _animate_map_drift(mp_node, dx_total, dy_total):
+        loc_in = mp_node.inputs["Location"]
+        loc_in.default_value = (0.0, 0.0, 0.0)
+        loc_in.keyframe_insert("default_value", frame=1)
+        loc_in.default_value = (dx_total, dy_total, 0.0)
+        loc_in.keyframe_insert("default_value", frame=1440)
+        loc_in.default_value = (dx_total * (1120.0 / 1440.0), dy_total * (1120.0 / 1440.0), 0.0)
+
+    # Layer 2: Primary Anisotropic Baltic Wind Swell (16m elongated wave trains along WSW -22 deg!)
     swell_map = nodes.new(type="ShaderNodeMapping")
-    swell_map.location = (-900, 220)
-    swell_map.inputs["Scale"].default_value = (0.036, 0.062, 0.045)
+    swell_map.location = (-1380, -40)
+    swell_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-22.0))
+    swell_map.inputs["Scale"].default_value = (0.062, 0.175, 0.08)
     links.new(geom.outputs["Position"], swell_map.inputs["Vector"])
+    _animate_map_drift(swell_map, -2.6, 0.4)
 
-    broad_swell = nodes.new(type="ShaderNodeTexNoise")
-    broad_swell.location = (-660, 220)
+    broad_swell = nodes.new(type="ShaderNodeTexWave")
+    broad_swell.wave_type = "BANDS"
+    broad_swell.bands_direction = "X"
+    broad_swell.wave_profile = "SIN"
+    broad_swell.location = (-1080, -40)
     broad_swell.inputs["Scale"].default_value = 1.0
-    broad_swell.inputs["Detail"].default_value = 3.5
-    broad_swell.inputs["Roughness"].default_value = 0.48
+    broad_swell.inputs["Distortion"].default_value = 7.5
+    broad_swell.inputs["Detail"].default_value = 4.5
+    broad_swell.inputs["Detail Scale"].default_value = 1.8
+    broad_swell.inputs["Detail Roughness"].default_value = 0.58
     links.new(swell_map.outputs["Vector"], broad_swell.inputs["Vector"])
 
-    # Octave 2: 3.2m Baltic wind chop (Scale ~0.31)
+    # Layer 3: Secondary Cross-Swell Interference Chop (5.5m x 2.6m, +24 deg diamond wave facets!)
+    cross_map = nodes.new(type="ShaderNodeMapping")
+    cross_map.location = (-1380, -240)
+    cross_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(24.0))
+    cross_map.inputs["Scale"].default_value = (0.18, 0.38, 0.22)
+    links.new(geom.outputs["Position"], cross_map.inputs["Vector"])
+    _animate_map_drift(cross_map, -5.2, -1.8)
+
+    cross_noise = nodes.new(type="ShaderNodeTexNoise")
+    cross_noise.location = (-1080, -240)
+    cross_noise.inputs["Scale"].default_value = 1.0
+    cross_noise.inputs["Detail"].default_value = 5.5
+    cross_noise.inputs["Roughness"].default_value = 0.56
+    cross_noise.inputs["Distortion"].default_value = 0.35
+    links.new(cross_map.outputs["Vector"], cross_noise.inputs["Vector"])
+
+    # Layer 4: Medium Baltic Wind Chop (1.8m x 0.85m choppy wavelets!)
     chop_map = nodes.new(type="ShaderNodeMapping")
-    chop_map.location = (-900, 20)
-    chop_map.inputs["Scale"].default_value = (0.28, 0.36, 0.31) if not is_lagoon else (0.36, 0.44, 0.38)
+    chop_map.location = (-1380, -440)
+    chop_map.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-14.0))
+    chop_map.inputs["Scale"].default_value = (0.55, 1.15, 0.65)
     links.new(geom.outputs["Position"], chop_map.inputs["Vector"])
+    _animate_map_drift(chop_map, -14.0, 3.2)
 
     chop_noise = nodes.new(type="ShaderNodeTexNoise")
-    chop_noise.location = (-660, 20)
+    chop_noise.location = (-1080, -440)
     chop_noise.inputs["Scale"].default_value = 1.0
-    chop_noise.inputs["Detail"].default_value = 5.0
-    chop_noise.inputs["Roughness"].default_value = 0.56
+    chop_noise.inputs["Detail"].default_value = 6.0
+    chop_noise.inputs["Roughness"].default_value = 0.60
     links.new(chop_map.outputs["Vector"], chop_noise.inputs["Vector"])
 
-    # Octave 3: 0.35m fine capillary sun-glint ripples (Scale ~2.85)
-    cap_noise = nodes.new(type="ShaderNodeTexNoise")
-    cap_noise.location = (-660, -180)
-    cap_noise.inputs["Scale"].default_value = 2.85 if not is_lagoon else 3.2
-    cap_noise.inputs["Detail"].default_value = 6.0
-    cap_noise.inputs["Roughness"].default_value = 0.60
-    links.new(geom.outputs["Position"], cap_noise.inputs["Vector"])
+    # Layer 5: Fine Capillary Sun-Glint Ripples (0.32m sparkle!)
+    cap_map = nodes.new(type="ShaderNodeMapping")
+    cap_map.location = (-1380, -640)
+    cap_map.inputs["Scale"].default_value = (3.1, 3.8, 3.1)
+    links.new(geom.outputs["Position"], cap_map.inputs["Vector"])
+    _animate_map_drift(cap_map, -28.0, 6.0)
 
-    # Chained 3-octave Bump pipeline for authentic wave slopes + crisp sun-glint sparkle
+    cap_noise = nodes.new(type="ShaderNodeTexNoise")
+    cap_noise.location = (-1080, -640)
+    cap_noise.inputs["Scale"].default_value = 1.0
+    cap_noise.inputs["Detail"].default_value = 6.5
+    cap_noise.inputs["Roughness"].default_value = 0.62
+    links.new(cap_map.outputs["Vector"], cap_noise.inputs["Vector"])
+
+    # Chained 4-Stage Physical Wave Bump Hierarchy (modulated by harbor shelter & distance!)
+    sw_str = _math_op(nodes, links, "MULTIPLY", 0.14 if is_lagoon else 0.28, wind_exp, loc=(-420, -40))
     bump_swell = nodes.new(type="ShaderNodeBump")
-    bump_swell.location = (-120, 120)
-    bump_swell.inputs["Strength"].default_value = 0.10 if is_lagoon else 0.16
-    bump_swell.inputs["Distance"].default_value = 0.18 if is_lagoon else 0.26
+    bump_swell.location = (-160, -40)
+    bump_swell.inputs["Distance"].default_value = 0.22 if is_lagoon else 0.36
+    links.new(sw_str, bump_swell.inputs["Strength"])
     links.new(broad_swell.outputs["Fac"], bump_swell.inputs["Height"])
 
-    chop_str = _math_op(nodes, links, "MULTIPLY", 0.15 if is_lagoon else 0.24, mr_mid.outputs["Result"], loc=(-120, -160))
-    bump_chop = nodes.new(type="ShaderNodeBump")
-    bump_chop.location = (180, -20)
-    bump_chop.inputs["Distance"].default_value = 0.09 if is_lagoon else 0.13
-    links.new(chop_str, bump_chop.inputs["Strength"])
-    links.new(chop_noise.outputs["Fac"], bump_chop.inputs["Height"])
-    links.new(bump_swell.outputs["Normal"], bump_chop.inputs["Normal"])
+    cr_str0 = _math_op(nodes, links, "MULTIPLY", 0.16 if is_lagoon else 0.30, mr_mid.outputs["Result"], loc=(-420, -240))
+    cr_str = _math_op(nodes, links, "MULTIPLY", cr_str0, wind_exp, loc=(-240, -240))
+    bump_cross = nodes.new(type="ShaderNodeBump")
+    bump_cross.location = (120, -140)
+    bump_cross.inputs["Distance"].default_value = 0.14 if is_lagoon else 0.22
+    links.new(cr_str, bump_cross.inputs["Strength"])
+    links.new(cross_noise.outputs["Fac"], bump_cross.inputs["Height"])
+    links.new(bump_swell.outputs["Normal"], bump_cross.inputs["Normal"])
 
-    cap_str = _math_op(nodes, links, "MULTIPLY", 0.12 if is_lagoon else 0.20, mr_close.outputs["Result"], loc=(180, -260))
+    ch_str = _math_op(nodes, links, "MULTIPLY", 0.14 if is_lagoon else 0.26, mr_mid.outputs["Result"], loc=(120, -380))
+    bump_chop = nodes.new(type="ShaderNodeBump")
+    bump_chop.location = (440, -240)
+    bump_chop.inputs["Distance"].default_value = 0.08 if is_lagoon else 0.12
+    links.new(ch_str, bump_chop.inputs["Strength"])
+    links.new(chop_noise.outputs["Fac"], bump_chop.inputs["Height"])
+    links.new(bump_cross.outputs["Normal"], bump_chop.inputs["Normal"])
+
+    cap_str = _math_op(nodes, links, "MULTIPLY", 0.12 if is_lagoon else 0.22, mr_close.outputs["Result"], loc=(440, -480))
     bump_cap = nodes.new(type="ShaderNodeBump")
-    bump_cap.location = (480, -120)
-    bump_cap.inputs["Distance"].default_value = 0.025 if is_lagoon else 0.032
+    bump_cap.location = (780, -240)
+    bump_cap.inputs["Distance"].default_value = 0.025 if is_lagoon else 0.036
     links.new(cap_str, bump_cap.inputs["Strength"])
     links.new(cap_noise.outputs["Fac"], bump_cap.inputs["Height"])
     links.new(bump_chop.outputs["Normal"], bump_cap.inputs["Normal"])
