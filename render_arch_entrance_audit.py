@@ -265,6 +265,12 @@ def main():
         ("s48_02_zsd_interchange_primorets_f1120.png", 1120, False, (2180.0, -1080.0, 195.0), (3550.0, -580.0, 22.0), 24.0),
         ("s48_03_elagin_zsd_exact_f1120.png", 1120, False, (1650.0, -680.0, 215.0), (3450.0, -820.0, 18.0), 24.0),
         ("s48_04_satellite_topdown_zsd_clean_f1120.png", 1120, False, (3150.0, -1250.0, 3250.0), (3150.0, -950.0, 0.0), 22.0),
+        # Sprint 49: 1-to-1 Satellite Calibration Match Against All 3 Real St. Petersburg Photos (v1.9.0)
+        ("s49_01_sat1_krestovsky_malaya_neva_match_f1120.png", 1120, False, (3280.0, -1900.0, 2250.0), (3280.0, -1720.0, 0.0), 26.0),
+        ("s49_02_sat2_primorsky_zsd_elagin_match_f1120.png", 1120, False, (3020.0, -450.0, 2450.0), (3020.0, -280.0, 0.0), 26.0),
+        ("s49_03_sat3_park300_flagpoles_match_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
+        ("s49_04_zsd_smooth_curve_closeup_f1120.png", 1120, False, (2520.0, -860.0, 145.0), (3120.0, 800.0, 20.0), 24.0),
+        ("s49_05_krestovsky_yachtclub_bridge_aerial_f1120.png", 1120, False, (2350.0, -2420.0, 215.0), (3550.0, -1900.0, 15.0), 24.0),
     ]
 
     only_arg = None

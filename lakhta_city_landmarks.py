@@ -55,13 +55,15 @@ HERO_PENINSULA_POLY = [
 GAZPROM_ARENA_CENTER = (2371.5, -1565.4)
 ZSD_PYLON_N = (2088.0, -1068.0)
 ZSD_PYLON_S = (1984.0, -1262.0)
-# Shared canonical Northern ZSD / Planernaya Street highway corridor (used by ZSD viaduct AND every building/superblock exclusion!)
+# Shared canonical Northern ZSD / Planernaya Street clothoid highway corridor (Sprint 49: smooth 15-pt C1 tangent curve, ZERO kink!)
 ZSD_NORTH_CORRIDOR_PTS = (
-    (3140.0, 3200.0), (3140.0, 2200.0), (3140.0, 1300.0),
-    (3120.0, 550.0), (3060.0, -50.0), (2955.0, -370.0),
-    (2850.0, -520.0), (2750.0, -615.0), (2647.4, -689.6),
+    (3140.0, 3200.0), (3136.0, 2100.0), (3128.0, 1250.0),
+    (3115.0, 720.0), (3098.0, 400.0), (3078.0, 185.0),
+    (3054.0, 10.0), (3026.0, -135.0), (2992.0, -258.0),
+    (2952.0, -365.0), (2904.0, -456.0), (2848.0, -532.0),
+    (2785.0, -594.0), (2718.0, -645.0), (2647.4, -689.6),
 )
-ZSD_PRIMORSKIY_INTERCHANGE_XY = (2955.0, -370.0)
+ZSD_PRIMORSKIY_INTERCHANGE_XY = (2952.0, -355.0)
 
 
 def _dist_to_zsd_north(px, py):
@@ -3723,20 +3725,25 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                     mode="pine" if (ci_z % 4 == 0) else "birch",
                     mat_pine=4, mat_birch=5, mat_bark=6,
                 )
-    # Primorskiy Prospekt / Savushkina E-W Arterial & ZSD Cloverleaf Interchange Loops at (2955, -370)
+    # Sprint 49: Real Photo #2 Compact Primorskiy Prospekt / Savushkina ↔ ZSD Interchange (NO 4 giant cartoon donuts!)
     icx, icy = ZSD_PRIMORSKIY_INTERCHANGE_XY
     zg_ic = _ground_z_at(icx, icy, z_sampler)
-    _add_box_prim(bm_prim_drives, (icx, icy, zg_ic + 0.06), (295.0, 265.0, 0.22), yaw=math.radians(-6.0), mat_index=2)
-    _add_box_prim(bm_prim_drives, (3450.0, -405.0, zg_ic + 0.14), (1950.0, 26.0, 0.18), yaw=math.radians(-4.5), mat_index=0)
+    # Compact green acoustic embankment pad around interchange
+    _add_box_prim(bm_prim_drives, (icx - 10.0, icy - 10.0, zg_ic + 0.05), (245.0, 210.0, 0.22), yaw=math.radians(-6.0), mat_index=2)
+    # Continuous E-W Primorskiy Prospekt arterial passing straight under ZSD toward Staraya Derevnya & Bolshaya Nevka
+    _add_box_prim(bm_prim_drives, (3450.0, -402.0, zg_ic + 0.14), (1950.0, 24.0, 0.18), yaw=math.radians(-5.2), mat_index=0)
     for d_ic in range(-18, 19):
-        _add_box_prim(bm_prim_drives, (3450.0 + d_ic * 50.0, -405.0 - d_ic * 3.9, zg_ic + 0.24), (14.0, 0.28, 0.02), yaw=math.radians(-4.5), mat_index=15)
-    # 4 Curved Cloverleaf On/Off-Ramp Rings & Green Loop Islands around ZSD ↔ Primorskiy Interchange
-    for qx_s in (-68.0, 68.0):
-        for qy_s in (-62.0, 62.0):
-            lx_i, ly_i = icx + qx_s, icy + qy_s
-            _add_disc_prism(bm_prim_drives, lx_i, ly_i, 46.0, 46.0, zg_ic + 0.08, zg_ic + 0.19, segments=18, mat_side=0, mat_top=0)
-            _add_disc_prism(bm_prim_drives, lx_i, ly_i, 34.0, 34.0, zg_ic + 0.14, zg_ic + 0.24, segments=16, mat_side=2, mat_top=2)
-            _add_organic_foliage_cluster(bm_prim_drives, lx_i, ly_i, zg_ic + 0.24, _det_hash(lx_i, ly_i, salt=749), mode="birch", mat_pine=4, mat_birch=5, mat_bark=6)
+        _add_box_prim(bm_prim_drives, (3450.0 + d_ic * 50.0, -402.0 - d_ic * 4.5, zg_ic + 0.24), (14.0, 0.28, 0.02), yaw=math.radians(-5.2), mat_index=15)
+    # NW diagonal Primorskoye Highway approach curving cleanly into Primorskiy Prospekt right west of ZSD (Photo #2!)
+    _add_box_prim(bm_prim_drives, (icx - 84.0, icy + 68.0, zg_ic + 0.14), (170.0, 18.0, 0.18), yaw=math.radians(-38.0), mat_index=0)
+    # ONE real compact curved teardrop exit/entry loop tucked west/southwest of ZSD + sleek north slip-ramps (Photo #2!)
+    lx_w, ly_w = icx - 66.0, icy - 64.0
+    _add_disc_prism(bm_prim_drives, lx_w, ly_w, 42.0, 42.0, zg_ic + 0.08, zg_ic + 0.19, segments=22, mat_side=0, mat_top=0)
+    _add_disc_prism(bm_prim_drives, lx_w, ly_w, 31.0, 31.0, zg_ic + 0.14, zg_ic + 0.24, segments=20, mat_side=2, mat_top=2)
+    _add_organic_foliage_cluster(bm_prim_drives, lx_w, ly_w, zg_ic + 0.24, _det_hash(lx_w, ly_w, salt=749), mode="birch", mat_pine=4, mat_birch=5, mat_bark=6)
+    # Sleek tapered slip-ramp ribbons connecting Primorskiy Prospekt onto ZSD Planernaya corridor
+    _add_box_prim(bm_prim_drives, (icx + 28.0, icy + 62.0, zg_ic + 0.14), (118.0, 11.0, 0.16), yaw=math.radians(74.0), mat_index=0)
+    _add_box_prim(bm_prim_drives, (icx - 26.0, icy + 56.0, zg_ic + 0.14), (112.0, 11.0, 0.16), yaw=math.radians(76.0), mat_index=0)
 
     # Sprint 43: Seamless Mid-Far Primorsky District Continuation (X = 2560..4550m, Y = -420..2150m)
     # 5 varied St. Petersburg architectural typologies (twin-tower courtyard, 3-wing U-block, point tower,
@@ -4744,9 +4751,10 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
     # --- 1. SPRINT 35 SMOOTH UNDERWATER-TAPERED CRESCENT BEACH + COASTAL SURF FOAM + CRAGGY GRANITE RIPRAP ---
     bm_sand = bmesh.new()
     # mats: [0=sand, 1=boulder, 2=shore_foam]
-    # Start main crescent cleanly east of Flagpole offshore hydro-piers (ZERO giant triangular sand slab under Pier 1 causeway!)
+    # Continuous golden sandy crescent along the full 1km Park 300-letiya beach (Photo #3 match: from West Flagpole cape past Sobakina Otmel to East Flagpole!)
     main_crescent = [
-        (868.0, -564.0), (894.0, -563.0), (930.8, -561.5), (974.1, -576.4),
+        (715.0, -482.0), (775.0, -514.0), (835.0, -545.0),
+        (894.0, -563.0), (930.8, -561.5), (974.1, -576.4),
         (1050.6, -611.2), (1123.5, -644.1), (1201.5, -685.6), (1255.1, -718.9),
         (1320.3, -763.6), (1369.4, -801.1), (1426.5, -827.5), (1453.6, -859.4),
     ]
@@ -5207,33 +5215,24 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             except ValueError:
                 pass
 
-    # Coastal armored granite piers
-    granite_islands = [
-        (579.7, -414.0, 19.5, 1.8),   # West pier (way/1426773312)
-        (1447.0, -914.5, 19.5, 1.9),  # East circular island (way/1426773294)
-        (1671.9, -825.0, 19.5, 1.9),  # Piterland offshore circular pier (rel/19559611)
-    ]
-    for ix, iy, ir, iz in granite_islands:
-        _add_island_riprap_and_foam(bm_flags, ix, iy, ir, ir + 5.6, iz - 0.15, n_outer=24, n_inner=18)
-        _add_disc_prism(bm_flags, ix, iy, ir, ir - 0.5, iz - 0.3, iz, segments=24, mat_side=1, mat_top=10)
-        _add_disc_prism(bm_flags, ix, iy, ir + 0.08, ir + 0.08, iz - 0.34, iz - 0.06, segments=24, mat_side=12, mat_top=10)
+    # Sprint 49: Real satellite-calibrated 3x 179.5m Flagpole hydro-piers spread ~360-600m along the full 1km Park 300-letiya beach!
+    # (No phantom duplicate empty circular islands — each of the 3 real offshore circular islands hosts one 179.5m flagpole, Photo #3!)
+    granite_islands = []
 
-    # Clean non-intersecting radial causeway bridges anchored solidly at BOTH ends w/ stainless railings & electric-blue LED fascia strips (ref_cor_11!)
+    # Individual offshore causeway bridges connecting each exact OSM-surveyed circular flagpole hydro-pier to the Park 300-letiya shore (Photo #3!)
     causeways = [
-        ([(662.0, -424.0), (618.0, -418.0), (596.0, -415.5)], 3.8, 1.45, False),
-        ([(724.0, -470.0), (754.0, -485.0), (774.2, -494.6)], 3.6, 3.55, True),   # Shore -> Flag Pier 1 (West)
-        ([(793.5, -516.4), (796.2, -525.8), (799.2, -535.2)], 3.6, 3.55, True),   # Flag Pier 1 -> Flag Pier 2 (Center)
-        ([(914.0, -508.0), (893.0, -522.0), (875.2, -534.8)], 3.6, 3.55, True),   # Shore -> Flag Pier 3 (East)
-        ([(1677.0, -748.0), (1671.1, -789.9), (1671.9, -808.0)], 3.8, 1.55, False),
+        ([(652.0, -422.0), (618.0, -418.0), (595.5, -415.2)], 3.6, 3.55, True),    # West Smotrovaya shore -> Flag Pier 1 (OSM way/1426773314)
+        ([(858.0, -560.0), (845.0, -622.0), (834.5, -680.0)], 3.6, 3.55, True),    # Sobakina Otmel beach -> Flag Pier 2 (OSM way/1426773299)
+        ([(1448.0, -834.0), (1447.8, -868.0), (1447.7, -897.0)], 3.6, 3.55, True), # East crescent tip -> Flag Pier 3 (OSM way/1426773292)
     ]
     for c_pts, hw, zc, is_flag_bridge in causeways:
         if not is_flag_bridge:
             _add_extruded_strip(bm_flags, c_pts, hw + 2.8, z_top_fn=lambda x, y, _z=zc: _z - 0.35, z_bot_fn=lambda x, y, zt: -2.2, mat_index=0)
         _add_extruded_strip(bm_flags, c_pts, hw, z_top_fn=lambda x, y, _z=zc: _z, z_bot_fn=lambda x, y, zt, _z=zc: _z - 0.55, mat_index=1)
         if is_flag_bridge:
-            # Elevated causeway support pier + continuous electric-blue LED deck edge strips + horizontal stainless bridge rails (ref_cor_11!)
-            mid_c = c_pts[1]
-            _add_disc_prism(bm_flags, mid_c[0], mid_c[1], 1.15, 0.95, -2.0, zc - 0.5, segments=10, mat_side=1, mat_top=1)
+            # Elevated causeway support piers + continuous electric-blue LED deck edge strips + horizontal stainless bridge rails (ref_cor_11!)
+            for mid_c in c_pts[1:-1]:
+                _add_disc_prism(bm_flags, mid_c[0], mid_c[1], 1.15, 0.95, -2.0, zc - 0.5, segments=10, mat_side=1, mat_top=1)
             for ci_b in range(len(c_pts) - 1):
                 p0_b, p1_b = c_pts[ci_b], c_pts[ci_b + 1]
                 tx_b, ty_b = p1_b[0] - p0_b[0], p1_b[1] - p0_b[1]
@@ -5246,12 +5245,12 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                         _add_strut(bm_flags, (p0_b[0] + nx_b * (sd_b * 0.94), p0_b[1] + ny_b * (sd_b * 0.94), zr_b),
                                    (p1_b[0] + nx_b * (sd_b * 0.94), p1_b[1] + ny_b * (sd_b * 0.94), zr_b), radius=0.042, segments=4, mat_index=2)
 
-    # 3 Monumental 179.5m Flagpoles on Circular Mirror-Glass & Granite Hydro-Piers (ref_cor_10/11!)
+    # 3 Monumental 179.5m Flagpoles DEAD-CENTER on Exact OpenStreetMap Surveyed Hydro-Pier Islands (Photo #3 10cm accuracy!)
     flag_specs = [
         # (x, y, flag_mat_idx, wind_yaw)
-        (788.6, -501.2, 3, 0.65),   # Russian Federation Tricolor
-        (803.9, -550.4, 4, 0.68),   # Russian Empire Black/Gold/White
-        (862.6, -544.2, 5, 0.62),   # USSR Crimson Banner + Hammer & Sickle
+        (579.6, -413.7, 4, 0.65),    # West Pier (OSM way/1426773314): Russian Empire Black/Gold/White
+        (831.7, -696.1, 5, 0.68),    # Center Pier (OSM way/1426773299, Sobakina Otmel): USSR Crimson Banner
+        (1447.6, -913.4, 3, 0.62),   # East Pier (OSM way/1426773292): Russian Federation Tricolor
     ]
     for fx, fy, flag_mat_idx, wyaw in flag_specs:
         ux_f, uy_f = math.cos(wyaw), math.sin(wyaw)
@@ -9059,12 +9058,8 @@ def _build_zsd_and_yakhtenny_bridges(parent_col, mats, osm_data, z_sampler):
     )
     zsd_west_s = (roads_by_id.get("way/589047643") or {}).get("pts_xy") or [(2105.5, -1999.9), (2149.8, -2578.9)]
     zsd_far_south = [(2149.8, -2578.9), (2105.0, -3150.0), (1975.0, -3900.0), (1880.0, -4550.0), (1740.0, -5450.0)]
-    # Smooth tangent-continuous northern ZSD continuation from (2647.4, -689.6) east of Mistral/Briz/Norte across Primorsky/Savushkina to Y=+3200m (ZERO mid-air stub!)
-    zsd_far_north = [
-        (3140.0, 3200.0), (3140.0, 2200.0), (3140.0, 1300.0),
-        (3120.0, 550.0), (3060.0, -50.0), (2955.0, -370.0),
-        (2850.0, -520.0), (2750.0, -615.0), (2647.4, -689.6),
-    ]
+    # Smooth clothoid C1-tangent northern ZSD continuation from canonical ZSD_NORTH_CORRIDOR_PTS (single source of truth!)
+    zsd_far_north = list(ZSD_NORTH_CORRIDOR_PTS)
     zsd_north_resamp = _resample_polyline(zsd_far_north, step=34.0)
     zsd_main_resamp = _resample_polyline(list(zsd_west) + list(zsd_west_s)[1:] + zsd_far_south[1:], step=34.0)
     n_off_zsd = len(zsd_north_resamp) - 1
@@ -9572,7 +9567,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     # Real St. Petersburg Neva Delta river channels: Malaya Neva, Smolenka, Bolshaya Nevka & Srednyaya Nevka
     malaya_neva_pts = [
         (2060.0, -2210.0), (2280.0, -2300.0), (2550.0, -2410.0), (2810.0, -2520.0),
-        (3580.0, -2840.0), (4350.0, -3140.0), (5050.0, -3420.0),
+        (2960.0, -2582.0), (3580.0, -2840.0), (4350.0, -3140.0), (5050.0, -3420.0),
         (5850.0, -4080.0), (6850.0, -4680.0), (8400.0, -5100.0), (10800.0, -5520.0),
     ]
     smolenka_pts = [
@@ -9587,13 +9582,17 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
         (3340.0, -985.0), (3760.0, -1085.0), (4180.0, -1220.0),
         (4650.0, -1315.0), (5150.0, -1330.0), (5540.0, -1100.0), (5740.0, -1005.0),
     ]
-    rowing_canal_pts = [(2280.0, -1188.0), (3860.0, -1338.0)]
-    prim_shore_pts = [(1890.0, -750.0), (2120.0, -656.0), (2650.0, -630.0), (3340.0, -655.0)]
-    zsd_north_clear_pts = [
-        (3140.0, 3200.0), (3140.0, 2200.0), (3140.0, 1300.0),
-        (3120.0, 550.0), (3060.0, -50.0), (2955.0, -370.0),
-        (2850.0, -520.0), (2750.0, -615.0), (2647.4, -689.6),
+    malaya_nevka_pts = [
+        (2020.0, -2060.0), (2650.0, -2090.0), (3280.0, -2140.0),
+        (3920.0, -2200.0), (4550.0, -2260.0), (5250.0, -2220.0), (5950.0, -2050.0),
     ]
+    rowing_canal_pts = [(2280.0, -1188.0), (3860.0, -1338.0)]
+    prim_shore_pts = [
+        (1880.0, -762.0), (2020.0, -718.0), (2115.0, -682.0), (2190.0, -636.0),
+        (2275.0, -598.0), (2425.0, -598.0), (2510.0, -618.0), (2585.0, -638.0),
+        (2820.0, -658.0), (3340.0, -648.0),
+    ]
+    zsd_north_clear_pts = list(ZSD_NORTH_CORRIDOR_PTS)
 
     def _dist_to_river(px, py, r_pts):
         best = 1e9
@@ -9619,7 +9618,7 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 return y0 + t * (y1 - y0)
         return r_pts[-1][1]
 
-    def _add_river_ribbon_and_embankments(bm_r, r_pts, half_w, z_water, z_emb_bot, z_emb_top, emb_w, mat_w, mat_e, emb_start_idx=0, mat_road=None, add_parapet=False, add_water=True):
+    def _add_river_ribbon_and_embankments(bm_r, r_pts, half_w, z_water, z_emb_bot, z_emb_top, emb_w, mat_w, mat_e, emb_start_idx=0, mat_road=None, add_parapet=False, add_water=True, north_emb_start_idx=None):
         """Continuous mitered quad-strip river water + twin authentic St. Petersburg embankments (granite promenade + granite parapet + dark-asphalt roadway!)."""
         n_p = len(r_pts)
         if n_p < 2:
@@ -9655,9 +9654,9 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 except ValueError:
                     pass
 
-        def _add_miter_band(d0_abs, d1_abs, z_b, z_t, sgn_b, mat_idx):
+        def _add_miter_band(d0_abs, d1_abs, z_b, z_t, sgn_b, mat_idx, st_idx):
             in_b, in_t, out_t, out_b = [], [], [], []
-            for i in range(emb_start_idx, n_p):
+            for i in range(st_idx, n_p):
                 px, py = r_pts[i]
                 nx, ny = normals[i]
                 d_in, d_out = sgn_b * d0_abs, sgn_b * d1_abs
@@ -9677,17 +9676,19 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                     except ValueError:
                         pass
 
-        # Twin continuous embankments flanking both banks from emb_start_idx onward
+        # Twin continuous embankments flanking both banks (optional separate north_emb_start_idx when north island starts further east!)
+        n_st = emb_start_idx if north_emb_start_idx is None else north_emb_start_idx
         for sgn in (-1.0, 1.0):
+            st_i = n_st if sgn > 0 else emb_start_idx
             if mat_road is not None and emb_w >= 14.0:
                 # Authentic 2-band St. Petersburg embankment: 5.5m Granite Promenade + Parapet + 11.0m Dark-Asphalt Roadway + 2.5m Inner Curb!
-                _add_miter_band(half_w, half_w + 5.5, z_emb_bot, z_emb_top, sgn, mat_e)
+                _add_miter_band(half_w, half_w + 5.5, z_emb_bot, z_emb_top, sgn, mat_e, st_i)
                 if add_parapet:
-                    _add_miter_band(half_w + 0.15, half_w + 0.85, z_emb_top, z_emb_top + 0.88, sgn, mat_e)
-                _add_miter_band(half_w + 5.5, half_w + emb_w - 2.2, z_emb_bot, z_emb_top - 0.16, sgn, mat_road)
-                _add_miter_band(half_w + emb_w - 2.2, half_w + emb_w, z_emb_bot, z_emb_top - 0.04, sgn, mat_e)
+                    _add_miter_band(half_w + 0.15, half_w + 0.85, z_emb_top, z_emb_top + 0.88, sgn, mat_e, st_i)
+                _add_miter_band(half_w + 5.5, half_w + emb_w - 2.2, z_emb_bot, z_emb_top - 0.16, sgn, mat_road, st_i)
+                _add_miter_band(half_w + emb_w - 2.2, half_w + emb_w, z_emb_bot, z_emb_top - 0.04, sgn, mat_e, st_i)
             else:
-                _add_miter_band(half_w, half_w + emb_w, z_emb_bot, z_emb_top, sgn, mat_e)
+                _add_miter_band(half_w, half_w + emb_w, z_emb_bot, z_emb_top, sgn, mat_e, st_i)
 
     bm_namyv = bmesh.new()
     # mats: [0=cream, 1=grey, 2=brick, 3=mullion, 4=lamp, 5=urb_gnd, 6=asphalt, 7=granite, 8=lawn,
@@ -9820,7 +9821,13 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     )
 
     def _is_petrovsky_park(px, py):
-        return 2280.0 <= px <= 4180.0 and -2550.0 <= py <= -1660.0 and py > _polyline_y_at_x(px, malaya_neva_pts) + 154.0
+        # Strictly SOUTH of Malaya Nevka & NORTH of Malaya Neva on Petrovsky Island (Photo #1!)
+        return (
+            2960.0 <= px <= 4340.0
+            and -2880.0 <= py <= -2220.0
+            and py > _polyline_y_at_x(px, malaya_neva_pts) + 154.0
+            and py < _polyline_y_at_x(px, malaya_nevka_pts) - 98.0
+        )
 
     def _is_smolenskoye_park(px, py):
         return 3200.0 <= px <= 4740.0 and -4780.0 <= py <= -4020.0 and _dist_to_river(px, py, smolenka_pts) < 285.0
@@ -9828,20 +9835,31 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     def _is_historic_park(px, py):
         return _is_petrovsky_park(px, py) or _is_smolenskoye_park(px, py)
 
-    # Flat authentic Neva Delta elevation: Z=0.28m terrain, Z=0.42m dark-asphalt urban street plane (strictly south of Y=-1480 -> NEVER covers Srednyaya/Bolshaya Nevka!)
+    # Flat authentic Neva Delta elevation: Z=0.28m terrain, Z=0.42m dark-asphalt urban street planes
+    # Split cleanly around Malaya Nevka & Rechnoy Yacht Club blue harbor basin so ZERO asphalt slab ever blocks harbor water!
     zg_hist = 0.28
-    _add_box_prim(bm_hor, (7700.0, -4140.0, -0.18), (9840.0, 5320.0, 1.20), yaw=0.0, mat_index=11)
+    _add_box_prim(bm_hor, (7700.0, -4660.0, -0.18), (9840.0, 4280.0, 1.20), yaw=0.0, mat_index=11)   # South of Y=-2520 (Vasilievsky/VO/SPb)
+    _add_box_prim(bm_hor, (7902.5, -2430.0, -0.18), (9435.0, 180.0, 1.20), yaw=0.0, mat_index=11)    # Petrovsky East (X=3185..12620, Y=-2520..-2340)
+    _add_box_prim(bm_hor, (9290.0, -1910.0, -0.18), (6660.0, 860.0, 1.20), yaw=0.0, mat_index=11)    # East of X=5960
+    _add_box_prim(bm_hor, (5205.0, -1750.0, -0.18), (1510.0, 540.0, 1.20), yaw=0.0, mat_index=11)    # East Krestovsky (X=4450..5960, Y=-2020..-1480)
 
     # Seamless single-quad-strip rivers + authentic 2-band St. Petersburg granite promenade + parapet + dark-asphalt embankment roadways!
-    # Water top Z=0.58m (> 0.42m asphalt, > 0.28m flat delta terrain -> ZERO Z-fighting bands, ZERO terrain clipping!)
+    # North embankment of Malaya Neva starts cleanly at Petrovsky Island's western headland (idx=4, X=2960 -> ZERO concrete wall sticking out into Gulf water!)
     _add_river_ribbon_and_embankments(
         bm_hor, malaya_neva_pts, half_w=132.0, z_water=0.58,
         z_emb_bot=0.20, z_emb_top=1.28, emb_w=19.0, mat_w=17, mat_e=12, emb_start_idx=1,
-        mat_road=11, add_parapet=True,
+        mat_road=11, add_parapet=True, north_emb_start_idx=4,
     )
     _add_river_ribbon_and_embankments(
         bm_hor, smolenka_pts, half_w=28.0, z_water=0.58,
         z_emb_bot=0.20, z_emb_top=1.18, emb_w=10.0, mat_w=17, mat_e=12, emb_start_idx=0,
+    )
+    # Real Malaya Nevka (`Река Малая Невка`) separating Krestovsky Island (north) from Petrovsky Island (south):
+    # Gulf of Finland water (Z=-0.60m) flows seamlessly through the carved channel (add_water=False!), granite embankments from X>=3280!
+    _add_river_ribbon_and_embankments(
+        bm_hor, malaya_nevka_pts, half_w=86.0, z_water=-0.60,
+        z_emb_bot=-1.30, z_emb_top=1.18, emb_w=11.0, mat_w=17, mat_e=12, emb_start_idx=2,
+        add_water=False,
     )
     # Bolshaya Nevka (140m wide) & curved Srednyaya Nevka (108m wide): real Gulf of Finland water (Z=-0.60m) flows seamlessly through carved bay & rivers (add_water=False!),
     # framed by crisp granite embankments dropping to Z=-1.30m below Gulf waterline!
@@ -9855,32 +9873,53 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
         z_emb_bot=-1.30, z_emb_top=1.16, emb_w=10.0, mat_w=17, mat_e=12, emb_start_idx=0,
         add_water=False,
     )
-    # Iconic 1.6km straight St. Petersburg Rowing Canal (`Гребной канал`) north of Gazprom Arena: twin granite/green banks + west closure cap!
+    # Iconic 1.6km straight St. Petersburg Rowing Canal (`Гребной канал`) north of Gazprom Arena: FULLY ENCLOSED West & East!
     _add_river_ribbon_and_embankments(
         bm_hor, rowing_canal_pts, half_w=46.0, z_water=-0.60,
         z_emb_bot=-1.30, z_emb_top=1.12, emb_w=12.0, mat_w=17, mat_e=12, emb_start_idx=0,
         add_water=False,
     )
-    # West end granite closure cap & narrow wooded north berm enclosing the Rowing Canal cleanly (matches satellite photo!)
-    _add_box_prim(bm_hor, (2272.0, -1188.0, -0.09), (18.0, 118.0, 2.42), yaw=math.radians(-5.4), mat_index=12)
-    _add_box_prim(bm_hor, (2625.0, -1148.0, -0.25), (710.0, 32.0, 2.05), yaw=math.radians(-5.4), mat_index=13)
-    for rti in range(28):
-        rtx = 2310.0 + rti * 24.0
-        rty = -1118.0 - 0.095 * (rtx - 2310.0)
+    # West & East granite closure caps + continuous wooded north berm merging seamlessly into Bychy Island (Photo #1!)
+    _add_box_prim(bm_hor, (2272.0, -1188.0, -0.09), (20.0, 120.0, 2.42), yaw=math.radians(-5.4), mat_index=12)
+    _add_box_prim(bm_hor, (3868.0, -1339.0, -0.09), (26.0, 124.0, 2.42), yaw=math.radians(-5.4), mat_index=12)
+    _add_box_prim(bm_hor, (3890.0, -1342.0, -0.25), (36.0, 126.0, 2.02), yaw=math.radians(-5.4), mat_index=13)
+    # Continuous north wooded berm from West cap (X=2272) seamlessly into Bychy Island (X=3060, ZERO water gap!)
+    _add_box_prim(bm_hor, (2665.0, -1148.0, -0.25), (790.0, 42.0, 2.05), yaw=math.radians(-5.4), mat_index=13)
+    # Curved white/glass Rowing Club Residence on north-west bulge of Rowing Canal (clearly visible in Photo #1!)
+    _add_box_prim(bm_hor, (2635.0, -1082.0, -0.22), (185.0, 72.0, 2.04), yaw=math.radians(-8.0), mat_index=12)
+    _add_box_prim(bm_hor, (2635.0, -1082.0, 0.86), (168.0, 56.0, 0.14), yaw=math.radians(-8.0), mat_index=13)
+    for rc_i, (rcx, rcy, rcyaw, rcl) in enumerate((
+        (2575.0, -1088.0, math.radians(16.0), 62.0),
+        (2635.0, -1074.0, math.radians(-4.0), 68.0),
+        (2695.0, -1084.0, math.radians(-22.0), 58.0),
+    )):
+        _add_spb_modern_tower_block(bm_hor, rcx, rcy, 0.80, rcl, 16.0, 16.0 + 3.0 * (rc_i % 2), rcyaw, 20, 3, 10, 12, 6, 0.42, add_balconies=False)
+    for rti in range(34):
+        rtx = 2295.0 + rti * 23.0
+        rty = -1122.0 - 0.095 * (rtx - 2295.0)
+        if 2535.0 <= rtx <= 2735.0:
+            continue
         _add_hor_tree(rtx, rty, 0.78, 11.5 + 3.5 * _det_hash(rtx, rty, salt=731), 4.6, is_pine=(rti % 3 == 0), detailed=False)
-    # Curved Primorsky North Granite Seawall Embankment following real Piterland -> Tri Vetra -> Mistral -> Primorets coastline (strictly south of all OSM buildings!)
+    # Sinuous natural Primorsky north shoreline bank hugging deep Piterland/Tri Vetra/Mistral bay cove (NO ruler-straight white wall!)
     for pi_s in range(len(prim_shore_pts) - 1):
         p0, p1 = prim_shore_pts[pi_s], prim_shore_pts[pi_s + 1]
         sl = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
         syaw = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
         mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
         nx_s, ny_s = -math.sin(syaw), math.cos(syaw)
-        _add_box_prim(bm_hor, (mx + nx_s * 7.0, my + ny_s * 7.0, -0.04), (sl + 6.0, 14.0, 2.48), yaw=syaw, mat_index=12)
-        _add_box_prim(bm_hor, (mx + nx_s * 0.5, my + ny_s * 0.5, 1.62), (sl + 6.0, 0.75, 0.88), yaw=syaw, mat_index=12)
-        n_lp = max(2, int(sl / 56.0))
-        for li in range(n_lp):
-            tf = (li + 0.5) / n_lp
-            _add_lamp_unit(bm_hor, p0[0] + tf * (p1[0] - p0[0]) + nx_s * 4.0, p0[1] + tf * (p1[1] - p0[1]) + ny_s * 4.0, 1.20, pole_h=6.0, bulb_r=0.36, mat_pole=3, mat_bulb=4)
+        # Subtle dark stone coastal revetment + lush green wooded top verge
+        _add_box_prim(bm_hor, (mx + nx_s * 3.8, my + ny_s * 3.8, -0.18), (sl + 5.0, 6.8, 2.22), yaw=syaw, mat_index=3)
+        _add_box_prim(bm_hor, (mx + nx_s * 11.0, my + ny_s * 11.0, -0.22), (sl + 6.0, 12.0, 2.10), yaw=syaw, mat_index=13)
+    # Piterland Cove Yacht Marina: 3 timber finger piers + 10 moored white boats east of Yakhtenny Bridge (Photo #2 & #3!)
+    for mp_i, (mpx, mpy, mpyaw) in enumerate(((1992.0, -748.0, math.radians(-18.0)), (2044.0, -732.0, math.radians(-22.0)), (2094.0, -714.0, math.radians(-26.0)))):
+        _add_box_prim(bm_hor, (mpx, mpy, 0.35), (2.8, 38.0, 0.38), yaw=mpyaw, mat_index=25)
+        mc_p, ms_p = math.cos(mpyaw), math.sin(mpyaw)
+        for mb_k in range(3):
+            b_off = -10.0 + mb_k * 10.5
+            bx_p = mpx + 5.6 * mc_p - b_off * ms_p
+            by_p = mpy + 5.6 * ms_p + b_off * mc_p
+            _add_box_prim(bm_hor, (bx_p, by_p, 0.42), (8.2, 2.6, 0.92), yaw=mpyaw, mat_index=20)
+            _add_strut(bm_hor, (bx_p, by_p, 0.90), (bx_p, by_p, 10.5), radius=0.07, segments=4, mat_index=20)
 
     # Embankment life: warm lanterns, white dashed road centerlines, embankment traffic (w/ glowing headlights & taillights!) & boulevard trees along Malaya Neva
     for ri in range(1, len(malaya_neva_pts) - 2):
@@ -9895,6 +9934,8 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             td = (di + 0.5) / n_dash
             dx_c, dy_c = p0[0] + td * (p1[0] - p0[0]), p0[1] + td * (p1[1] - p0[1])
             for sgn_e in (-1.0, 1.0):
+                if sgn_e > 0 and ri < 4:
+                    continue  # North Malaya Neva embankment starts cleanly at Petrovsky headland (idx=4, X=2960!)
                 _add_box_prim(bm_hor, (dx_c + nx_r * sgn_e * 143.15, dy_c + ny_r * sgn_e * 143.15, 1.14), (6.5, 0.24, 0.02), yaw=ryaw_r, mat_index=21)
         # Rhythmic riverside lanterns, cars & boulevard trees
         n_steps = max(2, int(seg_l / 52.0))
@@ -9902,6 +9943,8 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             t = (si + 0.5) / n_steps
             ex_c, ey_c = p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])
             for sgn_e in (-1.0, 1.0):
+                if sgn_e > 0 and ri < 4:
+                    continue
                 # Lantern on outer granite promenade (135.5m)
                 lx = ex_c + nx_r * sgn_e * 135.5
                 ly = ey_c + ny_r * sgn_e * 135.5
@@ -9940,41 +9983,104 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             wy_s = by_m - (blen_m * 1.1) * sm + ws * 3.8 * cm
             _add_box_prim(bm_hor, (wx_s, wy_s, 0.62), (blen_m * 1.35, 1.1, 0.04), yaw=byaw_m + ws * 0.14, mat_index=20)
 
-    # Central River Yacht Club (`Центральный речной яхт-клуб`) on Western Petrovsky Spit: timber piers + 14 moored sailing yachts!
-    yc_yaw = math.radians(-22.0)
-    yc_c, yc_s = math.cos(yc_yaw), math.sin(yc_yaw)
-    for pi_y, (px_y, py_y) in enumerate(((2305.0, -2195.0), (2355.0, -2216.0), (2405.0, -2237.0))):
-        # Floating timber finger pier projecting cleanly into Malaya Neva northern sheltered berth
-        _add_box_prim(bm_hor, (px_y, py_y, 0.92), (3.4, 34.0, 0.42), yaw=yc_yaw, mat_index=25)
-        for yi in range(4):
-            y_off = -11.0 + yi * 7.4
-            side_y = 1.0 if (yi % 2 == 0) else -1.0
-            sx_y = px_y + side_y * 5.8 * yc_c - y_off * yc_s
-            sy_y = py_y + side_y * 5.8 * yc_s + y_off * yc_c
-            _add_box_prim(bm_hor, (sx_y, sy_y, 1.05), (9.2, 2.8, 1.0), yaw=yc_yaw, mat_index=20)
-            _add_box_prim(bm_hor, (sx_y, sy_y, 1.72), (4.0, 1.9, 0.72), yaw=yc_yaw, mat_index=10)
-            _add_strut(bm_hor, (sx_y, sy_y, 1.8), (sx_y, sy_y, 13.5), radius=0.09, segments=4, mat_index=20)
+    # --- RECHNOY YACHT CLUB (`Речной яхт-клуб профсоюзов`) RING-MOLE HARBOR + PETROVSKY ISLAND (SOUTH OF MALAYA NEVKA, Photo #1!) ---
+    # Iconic semicircular granite ring-mole breakwater enclosing a sheltered blue yacht harbor at (3065, -2345)!
+    ym_cx, ym_cy, ym_r = 3065.0, -2345.0, 114.0
+    n_mole = 16
+    for mi_y in range(n_mole):
+        a0 = math.radians(175.0 - mi_y * (142.0 / n_mole))
+        a1 = math.radians(175.0 - (mi_y + 1) * (142.0 / n_mole))
+        am = 0.5 * (a0 + a1)
+        seg_l_m = ym_r * abs(a1 - a0) + 2.5
+        mx_m = ym_cx + ym_r * math.cos(am)
+        my_m = ym_cy + ym_r * math.sin(am)
+        _add_box_prim(bm_hor, (mx_m, my_m, -0.05), (seg_l_m, 14.0, 2.35), yaw=am + math.pi * 0.5, mat_index=12)
+        _add_box_prim(bm_hor, (mx_m, my_m, 1.18), (seg_l_m, 7.5, 0.16), yaw=am + math.pi * 0.5, mat_index=13)
+    # Mole headland white lighthouse beacon + Yacht Club Clubhouse Pavilion on inner SE peninsula
+    tip_a = math.radians(33.0)
+    _add_disc_prism(bm_hor, ym_cx + ym_r * math.cos(tip_a), ym_cy + ym_r * math.sin(tip_a), 5.5, 4.8, 1.1, 3.2, segments=10, mat_side=20, mat_top=20)
+    _add_disc_prism(bm_hor, ym_cx + ym_r * math.cos(tip_a), ym_cy + ym_r * math.sin(tip_a), 2.0, 1.4, 3.2, 8.8, segments=10, mat_side=20, mat_top=19)
+    # Sheltered inner harbor: 4 timber finger piers + 28 moored white sailing yachts w/ masts (Photo #1!)
+    for yp_i, (ypx, ypy, yplen, ypyaw) in enumerate((
+        (3015.0, -2335.0, 48.0, math.radians(18.0)),
+        (3058.0, -2348.0, 56.0, math.radians(14.0)),
+        (3104.0, -2360.0, 52.0, math.radians(12.0)),
+        (3150.0, -2374.0, 44.0, math.radians(10.0)),
+    )):
+        _add_box_prim(bm_hor, (ypx, ypy, 0.72), (3.0, yplen, 0.36), yaw=ypyaw, mat_index=25)
+        yc_m, ys_m = math.cos(ypyaw), math.sin(ypyaw)
+        for yb_k in range(7):
+            y_off = -yplen * 0.42 + yb_k * (yplen * 0.84 / 6.0)
+            sd_y = 1.0 if (yb_k % 2 == 0) else -1.0
+            sx_y = ypx + sd_y * 5.6 * yc_m - y_off * ys_m
+            sy_y = ypy + sd_y * 5.6 * ys_m + y_off * yc_m
+            _add_box_prim(bm_hor, (sx_y, sy_y, 0.82), (8.6, 2.7, 0.96), yaw=ypyaw, mat_index=20)
+            _add_box_prim(bm_hor, (sx_y, sy_y, 1.45), (3.8, 1.8, 0.65), yaw=ypyaw, mat_index=10)
+            _add_strut(bm_hor, (sx_y, sy_y, 1.55), (sx_y, sy_y, 12.9), radius=0.08, segments=4, mat_index=20)
+    # Southern Krestovsky shore marina piers projecting south into Malaya Nevka opposite Yacht Club (Photo #1!)
+    for sk_px in (3390.0, 3495.0, 3600.0, 3705.0):
+        sk_py = _polyline_y_at_x(sk_px, malaya_nevka_pts) + 76.0
+        _add_box_prim(bm_hor, (sk_px, sk_py, 0.34), (2.8, 42.0, 0.36), yaw=math.radians(-6.0), mat_index=25)
+        for sk_bi in range(4):
+            _add_box_prim(bm_hor, (sk_px + (5.4 if sk_bi % 2 == 0 else -5.4), sk_py - 14.0 + sk_bi * 9.5, 0.44), (8.0, 2.5, 0.90), yaw=math.radians(-6.0), mat_index=20)
 
-    # Exact-edge continuous Petrovsky Island Park meadow polygon (hugs inner curb of Malaya Neva embankment cleanly from X=2280 -> ZERO sawtooth!)
-    pk_xs = [2280.0, 2450.0, 2640.0, 2810.0, 3180.0, 3580.0, 3920.0, 4180.0]
-    pk_s_verts = [bm_hor.verts.new((px, _polyline_y_at_x(px, malaya_neva_pts) + 150.5, 0.72)) for px in pk_xs]
-    pk_n_verts = [bm_hor.verts.new((px, -1660.0, 0.72)) for px in pk_xs]
+    # Solid Petrovsky Island Plateau strictly EAST of Rechnoy Yacht Club blue harbor basin (X=3185..4340, Photo #1!)
+    # Keeps entire inside of the semicircular ring-mole (3065, -2345) open REAL BLUE HARBOR WATER so all 28 yachts float in water!
+    pk_xs = [3185.0, 3440.0, 3720.0, 4040.0, 4340.0]
+    pk_ys = [_polyline_y_at_x(px, malaya_neva_pts) + 150.5 for px in pk_xs]
+    pk_yn = [_polyline_y_at_x(px, malaya_nevka_pts) - 96.0 for px in pk_xs]
+    # Add Yacht Club south stone peninsula quay (south of harbor basin Y=-2430..-2390) + blue harbor water sheet (Z=0.56m > terrain 0.28m!) inside ring-mole!
+    _add_disc_prism(bm_hor, ym_cx, ym_cy, ym_r - 4.0, ym_r - 4.0, -1.30, 0.56, segments=28, mat_side=17, mat_top=17)
+    _add_box_prim(bm_hor, (3078.0, -2425.0, -0.05), (225.0, 42.0, 2.25), yaw=math.radians(-18.0), mat_index=12)
+    _add_box_prim(bm_hor, (3148.0, -2422.0, 3.6), (48.0, 22.0, 6.2), yaw=math.radians(-18.0), mat_index=20)  # Yacht Club clubhouse!
+    # Add Petrovsky Island plateau rising cleanly from Gulf water Z=-0.60m with crisp granite seawalls!
+    pk_sb, pk_st, pk_nb, pk_nt = [], [], [], []
+    for px_i, pys_i, pyn_i in zip(pk_xs, pk_ys, pk_yn):
+        pk_sb.append(bm_hor.verts.new((px_i, pys_i, -1.30)))
+        pk_st.append(bm_hor.verts.new((px_i, pys_i, 0.72)))
+        pk_nb.append(bm_hor.verts.new((px_i, pyn_i, -1.30)))
+        pk_nt.append(bm_hor.verts.new((px_i, pyn_i, 0.72)))
     for pi in range(len(pk_xs) - 1):
+        for q, mi in (
+            ((pk_st[pi], pk_st[pi + 1], pk_nt[pi + 1], pk_nt[pi]), 13),
+            ((pk_sb[pi], pk_sb[pi + 1], pk_st[pi + 1], pk_st[pi]), 12),
+            ((pk_nt[pi], pk_nt[pi + 1], pk_nb[pi + 1], pk_nb[pi]), 12),
+        ):
+            try:
+                f = bm_hor.faces.new(q)
+                f.material_index = mi
+            except ValueError:
+                pass
+    for q in ((pk_sb[0], pk_st[0], pk_nt[0], pk_nb[0]), (pk_nb[-1], pk_nt[-1], pk_st[-1], pk_sb[-1])):
         try:
-            f = bm_hor.faces.new((pk_s_verts[pi], pk_s_verts[pi + 1], pk_n_verts[pi + 1], pk_n_verts[pi]))
-            f.material_index = 13
+            bm_hor.faces.new(q).material_index = 12
         except ValueError:
             pass
-    _add_box_prim(bm_hor, (3260.0, -2040.0, 0.75), (1720.0, 4.5, 0.08), yaw=math.radians(-14.0), mat_index=12)
-    _add_box_prim(bm_hor, (3300.0, -1860.0, 0.75), (1680.0, 3.8, 0.08), yaw=math.radians(-4.0), mat_index=12)
+    # Petrovsky Prospekt boulevard + Roundabout at Bolshoy Petrovsky Bridge south landing!
+    _add_box_prim(bm_hor, (3650.0, -2485.0, 0.78), (1180.0, 14.0, 0.14), yaw=math.radians(-16.0), mat_index=11)
+    _add_disc_prism(bm_hor, 4015.0, -2405.0, 34.0, 34.0, 0.72, 0.86, segments=18, mat_side=11, mat_top=11)
+    _add_disc_prism(bm_hor, 4015.0, -2405.0, 18.0, 18.0, 0.84, 0.94, segments=16, mat_side=13, mat_top=13)
 
-    # Petrovsky Island Elite Waterfront Quarters (`ЖК Петровская Ривьера / Neva Haus / Grand View`, 7-9 stories)
+    # Bolshoy Petrovsky Bridge (`Большой Петровский мост`) spanning Malaya Nevka (Krestovsky <-> Petrovsky, Photo #1!)
+    bp_x, bp_y, bp_yaw = 4060.0, -2215.0, math.radians(76.0)
+    _add_box_prim(bm_hor, (bp_x, bp_y, 9.6), (275.0, 23.0, 2.0), yaw=bp_yaw, mat_index=20)
+    _add_box_prim(bm_hor, (bp_x, bp_y, 10.7), (272.0, 18.5, 0.24), yaw=bp_yaw, mat_index=11)
+    for po_bp in (-78.0, 0.0, 78.0):
+        _add_box_prim(bm_hor, (bp_x + po_bp * math.cos(bp_yaw), bp_y + po_bp * math.sin(bp_yaw), 4.0), (5.8, 21.0, 10.6), yaw=bp_yaw, mat_index=12)
+    for d_bp in range(-5, 6):
+        _add_box_prim(bm_hor, (bp_x + d_bp * 22.0 * math.cos(bp_yaw), bp_y + d_bp * 22.0 * math.sin(bp_yaw), 10.85), (8.0, 0.24, 0.03), yaw=bp_yaw, mat_index=21)
+    for lp_bp in (-95.0, -45.0, 5.0, 55.0, 105.0):
+        lx_b = bp_x + lp_bp * math.cos(bp_yaw) - 9.8 * math.sin(bp_yaw)
+        ly_b = bp_y + lp_bp * math.sin(bp_yaw) + 9.8 * math.cos(bp_yaw)
+        _add_lamp_unit(bm_hor, lx_b, ly_b, 10.7, pole_h=6.0, bulb_r=0.36, mat_pole=3, mat_bulb=4)
+
+    # Petrovsky Island Elite Waterfront Quarters (`ЖК Петровская Ривьера / Neva Haus / Grand View`, strictly on Petrovsky Island!)
     petrov_quarters = [
-        (2420.0, -2055.0, math.radians(-22.0), 76.0, 60.0, 24.0, 8),
-        (2570.0, -2130.0, math.radians(-22.0), 76.0, 62.0, 26.0, 9),
-        (2715.0, -2195.0, math.radians(-22.0), 82.0, 64.0, 29.0, 2),
-        (2860.0, -2255.0, math.radians(-22.0), 80.0, 64.0, 27.0, 8),
-        (2645.0, -1965.0, math.radians(-22.0), 78.0, 60.0, 25.0, 8),
+        (3320.0, -2455.0, math.radians(-18.0), 78.0, 60.0, 24.0, 8),
+        (3495.0, -2520.0, math.radians(-18.0), 80.0, 62.0, 26.0, 9),
+        (3665.0, -2580.0, math.radians(-18.0), 82.0, 64.0, 28.0, 2),
+        (3835.0, -2635.0, math.radians(-18.0), 80.0, 62.0, 26.0, 8),
+        (3550.0, -2385.0, math.radians(-18.0), 76.0, 56.0, 24.0, 8),
     ]
     for pqx, pqy, pqyaw, pqw, pqd, pqh, pqm in petrov_quarters:
         cq, sq = math.cos(pqyaw), math.sin(pqyaw)
@@ -9984,23 +10090,108 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
         _add_spb_modern_tower_block(bm_hor, pqx + (-pqw * 0.5 + 7.5) * cq, pqy + (-pqw * 0.5 + 7.5) * sq, 0.72, 14.5, pqd - 16.0, pqh * 0.92, pqyaw, 8 if pqm != 8 else 2, 3, 10, 12, 7, 0.55, add_balconies=False)
         _add_spb_modern_tower_block(bm_hor, pqx + (pqw * 0.5 - 7.5) * cq, pqy + (pqw * 0.5 - 7.5) * sq, 0.72, 14.5, pqd - 16.0, pqh * 0.88, pqyaw, pqm, 3, 10, 12, 6, 0.65, add_balconies=False)
 
-    # Dense, velvety 1,350-tree multi-lobe Petrovsky Island Woodland Canopy (asymmetric 3-cluster crowns in foreground!)
-    for pk_i in range(1450):
-        tx_p = 2290.0 + 1880.0 * _det_hash(float(pk_i), 17.0, salt=601)
-        ty_p = -2520.0 + 850.0 * _det_hash(float(pk_i), 31.0, salt=602)
-        if not _is_petrovsky_park(tx_p, ty_p):
+    # Dense Petrovsky Island Woodland Canopy (strictly south of Malaya Nevka & EAST of Yacht Club blue harbor!)
+    for pk_i in range(850):
+        tx_p = 3195.0 + 1120.0 * _det_hash(float(pk_i), 17.0, salt=601)
+        ty_p = -2860.0 + 620.0 * _det_hash(float(pk_i), 31.0, salt=602)
+        if not _is_petrovsky_park(tx_p, ty_p) or math.hypot(tx_p - ym_cx, ty_p - ym_cy) < ym_r + 22.0:
             continue
-        if any(math.hypot(tx_p - q[0], ty_p - q[1]) < 58.0 for q in petrov_quarters):
-            continue
-        clump = math.sin(tx_p * 0.011) * math.cos(ty_p * 0.013) + 0.5 * math.sin((tx_p + ty_p) * 0.021)
-        if clump < -0.68:
+        if any(math.hypot(tx_p - q[0], ty_p - q[1]) < 56.0 for q in petrov_quarters) or math.hypot(tx_p - 4015.0, ty_p + 2405.0) < 48.0:
             continue
         _add_hor_tree(
             tx_p, ty_p, 0.74,
-            14.5 + 6.5 * _det_hash(tx_p, ty_p, salt=603),
-            6.2 + 2.8 * _det_hash(tx_p, ty_p, salt=604),
+            14.5 + 6.0 * _det_hash(tx_p, ty_p, salt=603),
+            6.0 + 2.5 * _det_hash(tx_p, ty_p, salt=604),
             is_pine=(pk_i % 3 == 0),
-            detailed=(tx_p < 3250.0),
+            detailed=(tx_p < 3450.0),
+        )
+
+    # --- KRESTOVSKY ISLAND: PRIMORSKY VICTORY PARK PLATEAU, SIBUR ARENA, ATHLETICS ARENA, LARGE NORTH & SOUTH PONDS (Photo #1!) ---
+    kv_xs = [2560.0, 2860.0, 3220.0, 3580.0, 3920.0, 4240.0, 4460.0]
+    kv_ys = [_polyline_y_at_x(kx, malaya_nevka_pts) + 104.0 for kx in kv_xs]
+    kv_yn = [_polyline_y_at_x(kx, rowing_canal_pts) - 58.0 if kx <= 3880.0 else -1395.0 for kx in kv_xs]
+    # Plateau top Z=0.62m (12cm below Kirov Square 0.74m & Batareynaya Alley 0.75m -> ZERO Z-fighting w/ Block D2 hero plaza!)
+    kv_sb, kv_st, kv_nb, kv_nt = [], [], [], []
+    for kx_i, kys_i, kyn_i in zip(kv_xs, kv_ys, kv_yn):
+        kv_sb.append(bm_hor.verts.new((kx_i, kys_i, -1.30)))
+        kv_st.append(bm_hor.verts.new((kx_i, kys_i, 0.62)))
+        kv_nb.append(bm_hor.verts.new((kx_i, kyn_i, -1.30)))
+        kv_nt.append(bm_hor.verts.new((kx_i, kyn_i, 0.62)))
+    for ki in range(len(kv_xs) - 1):
+        for q, mi in (
+            ((kv_st[ki], kv_st[ki + 1], kv_nt[ki + 1], kv_nt[ki]), 13),
+            ((kv_sb[ki], kv_sb[ki + 1], kv_st[ki + 1], kv_st[ki]), 12),
+            ((kv_nt[ki], kv_nt[ki + 1], kv_nb[ki + 1], kv_nb[ki]), 12),
+        ):
+            try:
+                bm_hor.faces.new(q).material_index = mi
+            except ValueError:
+                pass
+    # Extended Victory Park Central Alley promenade from Fountain Plaza (X=3025) east to Divo Ostrov (X=4140) + radial park footpaths
+    _add_box_prim(bm_hor, (3580.0, -1682.0, 0.65), (1120.0, 14.0, 0.08), yaw=math.radians(-5.5), mat_index=12)
+    _add_box_prim(bm_hor, (3450.0, -1930.0, 0.65), (1150.0, 7.5, 0.08), yaw=math.radians(-6.5), mat_index=12)
+    # 1) SIBUR ARENA (`Сибур Арена / КСК Арена`, elliptical silver-glass & blue sports arena SE of Gazprom Arena, Photo #1!)
+    sbx, sby = 2665.0, -1785.0
+    _add_box_prim(bm_hor, (sbx, sby, 0.66), (138.0, 108.0, 0.14), yaw=math.radians(-5.5), mat_index=12)
+    _add_disc_prism(bm_hor, sbx, sby, 54.0, 56.0, 0.72, 16.5, segments=20, mat_side=10, mat_top=20)
+    _add_disc_prism(bm_hor, sbx, sby, 57.0, 42.0, 16.5, 22.8, segments=20, mat_side=20, mat_top=9)
+    # Indoor Tennis / Sports Pavilion east of Sibur Arena (pale blue/white vaulted roof visible in Photo #1!)
+    tbx, tby = 2845.0, -1770.0
+    _add_box_prim(bm_hor, (tbx, tby, 0.66), (92.0, 74.0, 0.14), yaw=math.radians(-5.5), mat_index=12)
+    _add_disc_prism(bm_hor, tbx, tby, 36.0, 34.0, 0.72, 12.5, segments=16, mat_side=9, mat_top=10)
+    _add_disc_prism(bm_hor, tbx, tby, 34.0, 14.0, 12.5, 16.5, segments=16, mat_side=10, mat_top=20)
+    # 2) INDOOR ATHLETICS ARENA / VELODROME (`Легкоатлетический манеж`, bright white arched roof north of Kirov Square, Photo #1!)
+    atx, aty = 2675.0, -1395.0
+    _add_box_prim(bm_hor, (atx, aty, 0.66), (105.0, 82.0, 0.14), yaw=math.radians(-5.5), mat_index=12)
+    _add_box_prim(bm_hor, (atx, aty, 7.6), (78.0, 52.0, 14.0), yaw=math.radians(-5.5), mat_index=9)
+    _add_disc_prism(bm_hor, atx, aty, 38.0, 32.0, 14.4, 21.0, segments=16, mat_side=20, mat_top=20)
+    # 3) LARGE ORGANIC VICTORY PARK SOUTH POND (`Южный пруд`, ONE single smooth non-overlapping kidney polygon -> ZERO Z-fighting crescents!)
+    # (Hero Lebyazhy North Pond w/ Neoclassical Rotunda & hero western South Pond are built in lakhta_living_details.py!)
+    sp_poly = [
+        (3015.0, -1820.0), (3055.0, -1782.0), (3140.0, -1768.0), (3245.0, -1762.0),
+        (3340.0, -1754.0), (3415.0, -1765.0), (3445.0, -1795.0), (3415.0, -1832.0),
+        (3335.0, -1846.0), (3230.0, -1848.0), (3125.0, -1852.0), (3045.0, -1848.0),
+    ]
+    sp_vb = [bm_hor.verts.new((px, py, 0.62)) for px, py in sp_poly]
+    sp_vt = [bm_hor.verts.new((px, py, 0.69)) for px, py in sp_poly]
+    try:
+        bm_hor.faces.new(sp_vt).material_index = 17
+    except ValueError:
+        pass
+    for spi_k in range(len(sp_poly)):
+        spn_k = (spi_k + 1) % len(sp_poly)
+        try:
+            bm_hor.faces.new((sp_vb[spi_k], sp_vb[spn_k], sp_vt[spn_k], sp_vt[spi_k])).material_index = 12
+        except ValueError:
+            pass
+    # 4) Lush Primorsky Victory Park Woodland Canopy (1,100 trees surrounding Lebyazhy & South Ponds, strictly clear of ponds/arenas/Kirov Square!)
+    for vpi in range(1350):
+        vtx = 2580.0 + 1840.0 * _det_hash(float(vpi), 13.0, salt=751)
+        vty = -2050.0 + 750.0 * _det_hash(float(vpi), 29.0, salt=752)
+        if vty < _polyline_y_at_x(vtx, malaya_nevka_pts) + 112.0 or vty > (_polyline_y_at_x(vtx, rowing_canal_pts) - 66.0 if vtx <= 3880.0 else -1405.0):
+            continue
+        # Keep Kirov Square & Batareynaya Alley hero corridor (u=175..665, |v|<=76m) clean for Block D2 lindens!
+        du_v = (vtx - 2371.5) * math.cos(math.radians(-5.5)) + (vty + 1565.4) * math.sin(math.radians(-5.5))
+        dv_v = -(vtx - 2371.5) * math.sin(math.radians(-5.5)) + (vty + 1565.4) * math.cos(math.radians(-5.5))
+        if 160.0 <= du_v <= 665.0 and abs(dv_v) <= 84.0:
+            continue
+        if du_v > 665.0 and abs(dv_v) <= 18.0:
+            continue  # Keep eastern Batareynaya Alley clear
+        if math.hypot(vtx - sbx, vty - sby) < 82.0 or math.hypot(vtx - tbx, vty - tby) < 62.0 or math.hypot(vtx - atx, vty - aty) < 72.0:
+            continue
+        # Exclude hero Lebyazhy North Pond, hero western South Pond & eastern South Pond kidney polygon cleanly!
+        if math.hypot(vtx - 3095.0, vty + 1455.0) < 95.0 or math.hypot(vtx - 2945.0, vty + 1825.0) < 76.0:
+            continue
+        if 3000.0 <= vtx <= 3460.0 and -1868.0 <= vty <= -1742.0:
+            continue
+        if math.hypot(vtx - 4180.0, vty + 1520.0) < 42.0:
+            continue
+        _add_hor_tree(
+            vtx, vty, 0.64,
+            14.5 + 6.5 * _det_hash(vtx, vty, salt=753),
+            6.2 + 2.6 * _det_hash(vtx, vty, salt=754),
+            is_pine=(vpi % 3 == 0),
+            detailed=(vtx < 3250.0),
         )
 
     # --- ELAGIN ISLAND (`ЕЛАГИН ОСТРОВ / ЦПКиО им. Кирова` at REAL GPS X=3420..5380), KAMENNY ISLAND & PRIMORSKY/STARAYA DEREVNYA ---
@@ -10031,22 +10222,23 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             except ValueError:
                 pass
 
-    # 1) BYCHY ISLAND (`Бычий остров`, wooded yacht/rowing peninsula north of the Rowing Canal, X=2960..4050, Y=-1195..-985!)
-    by_xs = [2960.0, 3160.0, 3420.0, 3720.0, 4040.0]
-    by_ys = [-1155.0, -1178.0, -1202.0, -1230.0, -1260.0]
+    # 1) BYCHY ISLAND (`Бычий остров`, wooded yacht/rowing peninsula seamlessly joined to Rowing Canal north berm, X=2880..4040!)
+    by_xs = [2880.0, 3120.0, 3420.0, 3720.0, 4040.0]
+    by_ys = [-1162.0, -1180.0, -1202.0, -1230.0, -1260.0]
     by_yn = [-1085.0, -1015.0, -1035.0, -1125.0, -1210.0]
     _add_island_plateau(bm_hor, by_xs, by_ys, by_yn, z_bot=-1.30, z_top=0.72, mat_top=13, mat_side=12)
-    # Yacht club finger piers & moored boats along northern cove of Bychy Island + dense Bychy Island trees!
-    for by_px in (3120.0, 3230.0, 3340.0):
-        _add_box_prim(bm_hor, (by_px, -1005.0, 0.75), (3.2, 42.0, 0.40), yaw=math.radians(8.0), mat_index=25)
-        for by_bi in range(3):
-            _add_box_prim(bm_hor, (by_px + 6.5, -992.0 - by_bi * 11.0, 0.90), (8.5, 2.8, 1.0), yaw=math.radians(8.0), mat_index=20)
-    for bti in range(180):
-        tx_b = 2990.0 + 1010.0 * _det_hash(float(bti), 19.0, salt=721)
+    # Dense Yacht club finger piers & 24 moored white boats along northern cove of Bychy Island (Photo #1!)
+    for by_px, by_py in ((3060.0, -1025.0), (3160.0, -1005.0), (3265.0, -1002.0), (3375.0, -1012.0), (3505.0, -1042.0), (3645.0, -1085.0)):
+        _add_box_prim(bm_hor, (by_px, by_py, 0.48), (3.0, 46.0, 0.38), yaw=math.radians(12.0), mat_index=25)
+        for by_bi in range(4):
+            _add_box_prim(bm_hor, (by_px + (6.0 if by_bi % 2 == 0 else -6.0), by_py + 14.0 - by_bi * 10.0, 0.62), (8.4, 2.7, 0.96), yaw=math.radians(12.0), mat_index=20)
+            _add_strut(bm_hor, (by_px + (6.0 if by_bi % 2 == 0 else -6.0), by_py + 14.0 - by_bi * 10.0, 1.1), (by_px + (6.0 if by_bi % 2 == 0 else -6.0), by_py + 14.0 - by_bi * 10.0, 11.0), radius=0.07, segments=4, mat_index=20)
+    for bti in range(240):
+        tx_b = 2905.0 + 1095.0 * _det_hash(float(bti), 19.0, salt=721)
         ty_b = -1240.0 + 230.0 * _det_hash(float(bti), 27.0, salt=722)
         if _dist_to_river(tx_b, ty_b, rowing_canal_pts) < 62.0 or _dist_to_river(tx_b, ty_b, srednyaya_nevka_pts) < 66.0:
             continue
-        if ty_b > -1025.0 or ty_b < -1145.0 - 0.095 * (tx_b - 2960.0):
+        if ty_b > -1025.0 or ty_b < -1152.0 - 0.095 * (tx_b - 2880.0):
             continue
         _add_hor_tree(tx_b, ty_b, 0.74, 13.0 + 4.5 * _det_hash(tx_b, ty_b, salt=723), 5.4, is_pine=(bti % 3 == 0), detailed=False)
 
@@ -10149,23 +10341,29 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             detailed=False,
         )
 
-    # 4) ORANGE RUNNING-TRACK STADIUM (`Стадион «Приморец»`, (3180, -545)) + Green Riverside Park Lawn flanking ZSD Primorsky crossing!
-    stx_p, sty_p = 3180.0, -545.0
-    _add_box_prim(bm_hor, (3040.0, -530.0, 0.36), (660.0, 195.0, 0.28), yaw=0.0, mat_index=13)
-    _add_box_prim(bm_hor, (stx_p, sty_p, 0.56), (156.0, 102.0, 0.28), yaw=math.radians(-6.0), mat_index=25)
-    _add_box_prim(bm_hor, (stx_p, sty_p, 0.72), (112.0, 68.0, 0.08), yaw=math.radians(-6.0), mat_index=13)
-    _add_box_prim(bm_hor, (stx_p, sty_p + 56.0, 4.8), (92.0, 14.0, 8.2), yaw=math.radians(-6.0), mat_index=12)
+    # 4) VERTICAL NORTH-SOUTH ORANGE RUNNING-TRACK STADIUM (`Стадион «Приморец»`, (3135, -515), Photo #2!) + Green Riverside Park Lawn
+    stx_p, sty_p = 3135.0, -515.0
+    st_yaw = math.radians(-8.0)
+    c_st, s_st = math.cos(st_yaw), math.sin(st_yaw)
+    _add_box_prim(bm_hor, (3055.0, -525.0, 0.36), (630.0, 195.0, 0.28), yaw=0.0, mat_index=13)
+    # True vertical N-S oval terracotta-orange running track (92m E-W x 148m N-S w/ semicircular N/S ends!)
+    _add_box_prim(bm_hor, (stx_p, sty_p, 0.56), (92.0, 62.0, 0.26), yaw=st_yaw, mat_index=25)
+    for end_s in (-31.0, 31.0):
+        _add_disc_prism(bm_hor, stx_p - end_s * s_st, sty_p + end_s * c_st, 46.0, 46.0, 0.44, 0.69, segments=20, mat_side=25, mat_top=25)
+    # Crisp green football pitch inside oval track + white touchlines & center stripe + east white indoor sports hall!
+    _add_box_prim(bm_hor, (stx_p, sty_p, 0.71), (62.0, 102.0, 0.08), yaw=st_yaw, mat_index=13)
+    _add_box_prim(bm_hor, (stx_p, sty_p, 0.76), (58.0, 0.6, 0.02), yaw=st_yaw, mat_index=21)
+    _add_box_prim(bm_hor, (stx_p + 66.0 * c_st, sty_p + 66.0 * s_st, 5.2), (24.0, 74.0, 9.2), yaw=st_yaw, mat_index=20)
     for zti in range(95):
-        ztx = 2720.0 + 620.0 * _det_hash(float(zti), 61.0, salt=735)
-        zty = -620.0 + 185.0 * _det_hash(float(zti), 73.0, salt=736)
+        ztx = 2740.0 + 600.0 * _det_hash(float(zti), 61.0, salt=735)
+        zty = -618.0 + 185.0 * _det_hash(float(zti), 73.0, salt=736)
         if math.hypot(ztx - stx_p, zty - sty_p) < 92.0 or _dist_to_zsd_north(ztx, zty) < 38.0 or math.hypot(ztx - ZSD_PRIMORSKIY_INTERCHANGE_XY[0], zty - ZSD_PRIMORSKIY_INTERCHANGE_XY[1]) < 120.0:
             continue
         _add_hor_tree(ztx, zty, 0.52, 12.5 + 4.0 * _det_hash(ztx, zty, salt=737), 5.0, is_pine=(zti % 3 == 0), detailed=True)
 
-    # 5) Lush Primorsky Waterfront Park Boulevard (`Приморская набережная`, X=1910..2530, Y=-630..-405 — eliminates bare grey expanse between Tri Vetra & Mistral!)
-    _add_box_prim(bm_hor, (2230.0, -518.0, 0.38), (610.0, 205.0, 0.28), yaw=0.0, mat_index=13)
-    _add_box_prim(bm_hor, (2230.0, -545.0, 0.54), (580.0, 4.2, 0.08), yaw=math.radians(4.0), mat_index=12)
-    _add_box_prim(bm_hor, (2230.0, -470.0, 0.54), (560.0, 3.6, 0.08), yaw=math.radians(-3.0), mat_index=12)
+    # 5) Wooded Primorsky Waterfront Park strictly NORTH of the carved deep bay cove (ZERO lawn slab floating over water!)
+    _add_box_prim(bm_hor, (2045.0, -518.0, 0.38), (240.0, 200.0, 0.28), yaw=0.0, mat_index=13)   # West bank around Tri Vetra
+    _add_box_prim(bm_hor, (2345.0, -492.0, 0.38), (370.0, 175.0, 0.28), yaw=0.0, mat_index=13)   # North wooded cove bank (Y >= -580!)
     osm_prim_excl = (
         (1938.0, 2136.0, -640.0, -525.0),  # Tri Vetra / waterfront block
         (2355.0, 2425.0, -560.0, -502.0),  # Small lakeside pavilion building
@@ -10173,7 +10371,9 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
     )
     for pwi in range(170):
         tx_pw = 1925.0 + 595.0 * _det_hash(float(pwi), 29.0, salt=711)
-        ty_pw = -622.0 + 195.0 * _det_hash(float(pwi), 41.0, salt=712)
+        ty_pw = -615.0 + 205.0 * _det_hash(float(pwi), 41.0, salt=712)
+        if ty_pw < _polyline_y_at_x(tx_pw, prim_shore_pts) + 18.0:
+            continue  # Strictly north of carved deep bay cove water!
         if any(x0 <= tx_pw <= x1 and y0 <= ty_pw <= y1 for x0, x1, y0, y1 in osm_prim_excl):
             continue
         _add_hor_tree(
@@ -10360,9 +10560,11 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
                 continue
             if gy < _polyline_y_at_x(gx, malaya_neva_pts) + 195.0:
                 continue  # Strictly north of Malaya Neva!
-            if gx < 4420.0 and gy > -1960.0:
-                continue  # Strictly preserve Primorsky Victory Park & Divo Ostrov (ZERO apartments on Victory Park Central Alley!)
-            if _dist_to_river(gx, gy, malaya_neva_pts) < 195.0 or _is_petrovsky_park(gx, gy) or math.hypot(gx - 6650.0, gy + 4080.0) < 115.0 or math.hypot(gx - 6720.0, gy + 1620.0) < 95.0:
+            if gx < 4450.0 and gy > _polyline_y_at_x(gx, malaya_nevka_pts) - 105.0:
+                continue  # Strictly preserve Primorsky Victory Park, Divo Ostrov & Malaya Nevka channel!
+            if gx < 3320.0 and gy > -2680.0:
+                continue  # Keep Rechnoy Yacht Club ring-mole & western Petrovsky Spit 100% clear of historic blocks!
+            if _dist_to_river(gx, gy, malaya_neva_pts) < 195.0 or _dist_to_river(gx, gy, malaya_nevka_pts) < 135.0 or _is_petrovsky_park(gx, gy) or math.hypot(gx - 6650.0, gy + 4080.0) < 115.0 or math.hypot(gx - 6720.0, gy + 1620.0) < 95.0:
                 continue
             hs = _det_hash(gx, gy, salt=91)
             sh = _det_hash(gx, gy, salt=94)
@@ -10645,6 +10847,11 @@ def _build_coastal_park_landscaping(parent_col, mats, osm_data, z_sampler):
         if math.hypot(px - 2218.0, py - (-1312.0)) < 88.0:
             return None
         if math.hypot(px - 2058.0, py - (-1262.0)) < 82.0:
+            return None
+        # Exclude Sibur Arena, Athletics Arena & Malaya Nevka channel on Krestovsky Island (Sprint 49!)
+        if math.hypot(px - 2665.0, py - (-1785.0)) < 78.0 or math.hypot(px - 2675.0, py - (-1395.0)) < 68.0:
+            return None
+        if px >= 2000.0 and py < -1945.0:
             return None
         # Exclude Metro Zenit dark SMA asphalt forecourt plaza (`X in [1832..1940], Y in [-1800..-1550]`)
         if 1832.0 <= px <= 1940.0 and -1800.0 <= py <= -1550.0:

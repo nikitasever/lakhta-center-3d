@@ -1620,33 +1620,44 @@ def _kotlin_height(x, y):
 
 
 def _elagin_bay_carve(x, y):
-    """Returns 0..1 water-carve mask calibrated 1-to-1 to St. Petersburg satellite imagery:
-    - Open Elagin Fairway bay (`Елагинский фарватер`) between curved Primorsky shore (strictly south of Tri Vetra/Mistral) & Krestovsky/Bychy
-    - Iconic 1.6km straight St. Petersburg Rowing Canal (`Гребной канал`, (2250,-1185) -> (3880,-1340))
+    """Returns 0..1 water-carve mask calibrated 1-to-1 to St. Petersburg satellite imagery (Sprint 49):
+    - Open Elagin Fairway bay (`Елагинский фарватер`) + deep wooded bay cove between Piterland/Tri Vetra & Mistral
+    - Iconic 1.6km straight St. Petersburg Rowing Canal (`Гребной канал`, (2280,-1188) -> (3860,-1338))
     - Bolshaya Nevka & curved Srednyaya Nevka framing wide almond-shaped Elagin Island (ЦПКиО)
-    So ONE single continuous Gulf of Finland water plane (Z=-0.60m) flows seamlessly through the entire delta!"""
-    if x < 1820.0 or x > 6920.0 or y < -1560.0 or y > -560.0:
+    - Real Malaya Nevka (`Река Малая Невка`) separating Krestovsky Island (Victory Park) from Petrovsky Island & Rechnoy Yacht Club!
+    All boundaries use >= 68m smooth cosine ramps so ENV_03 dz stays < 1.15m (< 1.50m) on every 20.4m z16 quad."""
+    if x < 1820.0 or x > 6920.0 or y < -2460.0 or y > -520.0:
         return 0.0
     m = 0.0
 
-    # Curved real Primorsky north coastline (strictly south of Piterland, Tri Vetra -628.7 & Mistral -591.9!)
+    # Curved real Primorsky north coastline w/ deep wooded bay cove between Tri Vetra (X<=2127, Y=-629) & Mistral (X>=2536, Y=-592)
+    # Strictly south of small lakeside pavilion (X=2367..2413, Y=-549..-511)!
     def _prim_shore_y(px):
-        if px <= 2120.0:
-            t = max(0.0, (px - 1860.0) / 260.0)
-            return -755.0 + 95.0 * t
-        if px <= 2650.0:
-            t = (px - 2120.0) / 530.0
-            return -660.0 + 25.0 * t
+        if px <= 2090.0:
+            t = max(0.0, (px - 1860.0) / 230.0)
+            return -765.0 + 70.0 * t
+        if px <= 2265.0:
+            t = (px - 2090.0) / 175.0
+            s = 0.5 - 0.5 * math.cos(math.pi * t)
+            return -695.0 + 93.0 * s
+        if px <= 2430.0:
+            return -602.0
+        if px <= 2575.0:
+            t = (px - 2430.0) / 145.0
+            s = 0.5 - 0.5 * math.cos(math.pi * t)
+            return -602.0 - 38.0 * s
+        if px <= 2820.0:
+            t = (px - 2575.0) / 245.0
+            return -640.0 - 22.0 * t
         if px <= 3360.0:
-            t = (px - 2650.0) / 710.0
-            return -635.0 - 25.0 * t
-        return -660.0
+            t = (px - 2820.0) / 540.0
+            return -662.0 + 12.0 * t
+        return -650.0
 
-    # 1. Open Elagin Fairway Bay (X=1850..3460) between curved Primorsky north shore & Krestovsky/Bychy south edge
-    # Smooth 68m cosine shoreline ramps guarantee ENV_03 dz < 1.15m (< 1.50m) on every 20.4m z16 terrain quad!
-    if 1820.0 <= x <= 3520.0:
+    # 1. Open Elagin Fairway Bay (X=1850..3460) between sinuous Primorsky north shore & Krestovsky/Bychy south edge
+    if 1820.0 <= x <= 3520.0 and y >= -1240.0:
         y_n_sh = _prim_shore_y(x)
-        y_s_sh = -1145.0 if x < 2920.0 else (-1145.0 + min(1.0, (x - 2920.0) / 240.0) * 155.0)
+        y_s_sh = -1145.0 if x < 2880.0 else (-1145.0 + min(1.0, (x - 2880.0) / 260.0) * 155.0)
         if y_s_sh - 72.0 <= y <= y_n_sh + 68.0:
             fx = 1.0
             if x < 1920.0:
@@ -1664,7 +1675,7 @@ def _elagin_bay_carve(x, y):
                 fy = 0.5 - 0.5 * math.cos(math.pi * t)
             m = max(m, fx * fy)
 
-    # 2. Bolshaya Nevka, curved Srednyaya Nevka & 1.6km straight Rowing Canal (`Гребной канал`)
+    # 2. Bolshaya Nevka, curved Srednyaya Nevka, 1.6km straight Rowing Canal & Malaya Nevka (Krestovsky <-> Petrovsky)
     def _seg_dist(px, py, pts):
         best = 1e9
         for i in range(len(pts) - 1):
@@ -1681,7 +1692,11 @@ def _elagin_bay_carve(x, y):
     bn_pts = ((3340.0, -730.0), (4150.0, -705.0), (4950.0, -755.0), (5720.0, -1010.0), (6820.0, -1385.0))
     sn_pts = ((3340.0, -985.0), (3760.0, -1085.0), (4180.0, -1220.0), (4650.0, -1315.0), (5150.0, -1330.0), (5540.0, -1100.0), (5740.0, -1005.0))
     rc_pts = ((2280.0, -1188.0), (3860.0, -1338.0))
-    for pts_r, hw_r, f_r in ((bn_pts, 80.0, 68.0), (sn_pts, 64.0, 68.0), (rc_pts, 46.0, 68.0)):
+    mnk_pts = ((2020.0, -2060.0), (2650.0, -2090.0), (3280.0, -2140.0), (3920.0, -2200.0), (4550.0, -2260.0), (5250.0, -2220.0), (5950.0, -2050.0))
+    # Malaya Nevka widens smoothly west of Rechnoy Yacht Club (108m -> 86m half-w over 400m cosine ramp -> ZERO z16 quad step!)
+    t_mnk = max(0.0, min(1.0, (x - 2900.0) / 400.0))
+    hw_mnk = 108.0 - 22.0 * (0.5 - 0.5 * math.cos(math.pi * t_mnk))
+    for pts_r, hw_r, f_r in ((bn_pts, 80.0, 68.0), (sn_pts, 64.0, 68.0), (rc_pts, 46.0, 68.0), (mnk_pts, hw_mnk, 68.0)):
         d_r = _seg_dist(x, y, pts_r)
         if d_r < hw_r + f_r:
             if d_r <= hw_r:

@@ -216,10 +216,10 @@ def _get_showcase_keyframes():
         (1218, (1665.0, -905.0, 56.0)),
         (1260, (1985.0, -1125.0, 64.0)),
 
-        # Beat 14 (CUT 1261..1345, Golden Hour, HUD OFF): Unobstructed 3x 179.5m Flag Ensemble + Lakhta Tower Echelon
-        (1261, (1080.0, -1080.0, 148.0)),
-        (1303, (890.0, -985.0, 162.0)),
-        (1345, (690.0, -895.0, 176.0)),
+        # Beat 14 (CUT 1261..1345, Golden Hour, HUD OFF): Unobstructed 3x 179.5m Flag Ensemble (full 1km beach spread) + Lakhta Tower Echelon
+        (1261, (1480.0, -1420.0, 165.0)),
+        (1303, (1120.0, -1240.0, 178.0)),
+        (1345, (780.0, -1060.0, 188.0)),
 
         # Beat 15 (CUT 1346..1440, Blue Hour -> Night Finale, HUD OFF): Full 462.5m Tower + Spire Headroom Orbit
         (1346, (285.0, -720.0, 196.0)),
@@ -288,10 +288,10 @@ def _get_showcase_keyframes():
         (1218, (2025.0, -965.0, 26.0)),
         (1260, (2371.5, -1565.4, 42.0)),
 
-        # Beat 14 (Golden Hour 3-Flag Ensemble & Lakhta Tower Echelon — all 3 flags + 462.5m spire framed together)
-        (1261, (560.0, -355.0, 138.0)),
-        (1303, (465.0, -310.0, 154.0)),
-        (1345, (340.0, -245.0, 172.0)),
+        # Beat 14 (Golden Hour 3-Flag Ensemble & Lakhta Tower Echelon — all 3 spread-out flags + 462.5m spire framed together)
+        (1261, (840.0, -580.0, 128.0)),
+        (1303, (610.0, -430.0, 148.0)),
+        (1345, (360.0, -260.0, 170.0)),
 
         # Beat 15 (Blue Hour -> Night Harbor Orbit around full 462.5m Lakhta Tower + generous spire headroom)
         (1346, (20.0, -12.0, 212.0)),
