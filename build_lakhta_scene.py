@@ -250,6 +250,9 @@ def animate_exterior_evening_materials(materials, dusk_start=1265, total_frames=
         "waterfront_step_cove_led": [(-5, 0.0), (35, 0.85), (85, 1.50), (160, 2.00)],
         "yakhtenny_gold_rail": [(-5, 0.0), (35, 0.9), (85, 1.8), (160, 2.4)],
         "begovaya_metro_green_led": [(-5, 0.9), (35, 1.2), (85, 1.5), (160, 1.8)],
+        # Turn streetlamps & park lanterns cleanly OFF during bright daytime (f=1..1260) and warm ON at dusk/night!
+        "street_lamp_warm": [(-5, 0.0), (20, 1.8), (60, 9.0), (120, 14.0)],
+        "krestovsky_lamp_globe": [(-5, 0.0), (25, 0.9), (65, 3.8), (120, 6.5)],
     }
     animated = 0
     for key, pts in curves.items():
@@ -455,17 +458,17 @@ def build_scene(light_mode=None):
             dusk_start=1265,
         )
         used_hdri = True
-        # Sprint 33 Photographic Golden-Afternoon Raking Sun Polish (warm sunlit architectural relief & water glints)
+        # Sprint 55 Sunny St. Petersburg Summer Daylight Calibration (matches real sunlit Park 300 photos!)
         _sun_obj = bpy.data.objects.get("Sun_Lakhta")
         if _sun_obj and _sun_obj.type == "LIGHT" and _sun_obj.data:
             _sun_d = _sun_obj.data
-            _sun_d.angle = math.radians(1.2)
+            _sun_d.angle = math.radians(1.1)
             for _f_day in (1, 1120, 1255):
-                _sun_obj.rotation_euler = (math.radians(64.0), math.radians(10.0), math.radians(-48.0))
+                _sun_obj.rotation_euler = (math.radians(52.0), math.radians(10.0), math.radians(-48.0))
                 _sun_obj.keyframe_insert("rotation_euler", frame=_f_day)
-                _sun_d.energy = 2.85
+                _sun_d.energy = 3.85
                 _sun_d.keyframe_insert("energy", frame=_f_day)
-                _sun_d.color = (1.0, 0.93, 0.82)
+                _sun_d.color = (1.0, 0.96, 0.90)
                 _sun_d.keyframe_insert("color", frame=_f_day)
         print("[build_lakhta_scene] Configured Poly Haven 4K HDRI + Sprint 33 golden-afternoon raking sun.")
     except Exception as e:

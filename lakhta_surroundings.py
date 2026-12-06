@@ -1023,11 +1023,16 @@ def _build_biome_mask_sampler(osm_data, wf_data=None):
         b = max(b_loc, b_reg)
         a = max(a_loc, a_reg)
 
-        # Park 300-letiya: strictly R=0 (manicured park turf + southern sandy beach)
-        if 620.0 <= x <= 1680.0 and -760.0 <= y <= -160.0:
+        # Park 300-letiya: strictly dry manicured summer park turf (R=0, G=0, B=0, A=0) north of beach promenade!
+        if 610.0 <= x <= 1760.0 and -790.0 <= y <= -160.0:
             r = 0.0
-            if -740.0 <= y <= -595.0:
-                b = max(b, 0.85)
+            a = 0.0
+            y_beach_n = -440.0 - 0.38 * max(0.0, x - 640.0) if x <= 1450.0 else (-748.0 + 0.14 * (x - 1450.0))
+            if y > y_beach_n:
+                g = 0.0
+                b = 0.0
+            else:
+                b = max(b, 0.90)
         # Krestovsky Island Primorsky Victory Park (north & east outside stadium + west parking crescent): R=0, lush G
         ax_k, ay_k = GAZPROM_ARENA_CENTER
         r_ar = math.hypot(x - ax_k, y - ay_k)
@@ -1235,14 +1240,14 @@ def _create_procedural_biome_terrain_material(name, roughness=0.88, enable_horiz
     fac_marsh = _map_range(_mix_f(0.42, vor_marsh.outputs["Distance"], micro_st, -780, -820), 0.16, 0.80, 0.0, 1.0, -380, -820)
 
     # --- 2. All 5 Photorealistic Biome Albedos & Dynamic Roughness ---
-    # (1) Meadow / Park Turf: varied rich Baltic greens + clover/earth micro-flecks, Roughness 0.80..0.94
+    # (1) Meadow / Park Turf: vibrant sunlit St. Petersburg summer emerald grass (matches real Park 300 photos!), Roughness 0.84..0.95
     col_meadow = _ramp4(fac_organic, [
-        (0.06, (0.017, 0.044, 0.012, 1.0)),
-        (0.38, (0.036, 0.074, 0.020, 1.0)),
-        (0.70, (0.064, 0.104, 0.028, 1.0)),
-        (0.94, (0.102, 0.124, 0.040, 1.0)),
+        (0.06, (0.055, 0.145, 0.022, 1.0)),
+        (0.38, (0.105, 0.235, 0.036, 1.0)),
+        (0.70, (0.175, 0.325, 0.056, 1.0)),
+        (0.94, (0.255, 0.345, 0.088, 1.0)),
     ], -140, 560)
-    rough_meadow = _map_range(micro_st, 0.0, 1.0, 0.80, 0.94, -140, 380)
+    rough_meadow = _map_range(micro_st, 0.0, 1.0, 0.84, 0.95, -140, 380)
 
     # (2) Forest Floor (G): deep pine-needle humus brown + dark Baltic moss, Roughness 0.85..0.96
     col_forest = _ramp4(fac_organic, [
@@ -1300,15 +1305,15 @@ def _create_procedural_biome_terrain_material(name, roughness=0.88, enable_horiz
     c4 = _mix_rgba(attr.outputs["Alpha"], c3, col_marsh, 760, 60)
     r4 = _mix_f(attr.outputs["Alpha"], r3, rough_marsh, 760, -120)
 
-    # --- 4. Height-Driven Wet-to-Dry Coastal Band (Z = -0.35..+0.32m) & Underwater Silt (Z < -0.35m) ---
+    # --- 4. Height-Driven Wet-to-Dry Coastal Band (ONLY right at actual water_z=-0.60m: Z = -0.58..-0.36m!) ---
     sep_pos = nodes.new("ShaderNodeSeparateXYZ")
     sep_pos.location = (-380, -1380)
     links.new(geom.outputs["Position"], sep_pos.inputs["Vector"])
 
-    # Wet glistening shoreline factor: 1.0 at Z <= +0.02m, fading smoothly to 0.0 by Z = +0.34m
-    wet_shore_f = _map_range(sep_pos.outputs["Z"], 0.02, 0.34, 1.0, 0.0, 260, -1320)
-    # Underwater marine silt factor: 1.0 at Z <= -0.42m, 0.0 by Z >= -0.25m
-    silt_f = _map_range(sep_pos.outputs["Z"], -0.45, -0.22, 1.0, 0.0, 260, -1480)
+    # Wet glistening shoreline factor: strictly near waterline Z=-0.60m (1.0 at Z<=-0.58m -> 0.0 by Z=-0.36m; NEVER wets Z=+0.14m dry parks!)
+    wet_shore_f = _map_range(sep_pos.outputs["Z"], -0.58, -0.36, 1.0, 0.0, 260, -1320)
+    # Underwater marine silt factor: strictly submerged Z <= -0.62m
+    silt_f = _map_range(sep_pos.outputs["Z"], -0.82, -0.56, 1.0, 0.0, 260, -1480)
 
     col_wet_shore = _ramp4(micro_st, [
         (0.15, (0.048, 0.042, 0.032, 1.0)),
@@ -3566,14 +3571,14 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     mie_sun_core = _m_op("POWER", mie_sun_raw, 26.0, clamp=True, loc=(-360, -560))
 
     # 4. Physical Rayleigh Sky Gradients Calibrated to Actual Camera Elevation Band (Dz = 0.00..0.38!)
-    # --- 4A. DAYTIME ST. PETERSBURG BALTIC AZURE SKY ---
-    z_mid_day = _map_r(dz_abs, 0.00, 0.075, 0.0, 1.0, clamp=True, loc=(-140, 560))
-    z_zen_day = _map_r(dz_abs, 0.065, 0.42, 0.0, 1.0, clamp=True, loc=(-140, 440))
-    sky_day_low = _mix_rgba(z_mid_day, (0.56, 0.72, 0.86, 1.0), (0.14, 0.36, 0.76, 1.0), loc=(80, 560))
-    sky_day_base = _mix_rgba(z_zen_day, sky_day_low, (0.042, 0.155, 0.48, 1.0), loc=(280, 520))
-    sky_day_mie = _mix_rgba(_m_op("MULTIPLY", mie_day, 0.30, clamp=True, loc=(280, 380)), sky_day_base, (1.24, 1.04, 0.82, 1.0), loc=(480, 520))
-    sky_day_cir = _mix_rgba(cir_eff, sky_day_mie, (0.98, 1.00, 1.04, 1.0), loc=(680, 520))
-    cum_col_day = _mix_rgba(cloud_lit, (0.28, 0.36, 0.50, 1.0), (1.46, 1.44, 1.38, 1.0), loc=(680, 320))
+    # --- 4A. DAYTIME ST. PETERSBURG BALTIC AZURE SKY (calibrated 1-to-1 to sunny summer SPb photos!) ---
+    z_mid_day = _map_range_r = _map_r(dz_abs, 0.00, 0.075, 0.0, 1.0, clamp=True, loc=(-140, 560))
+    z_zen_day = _map_r(dz_abs, 0.065, 0.40, 0.0, 1.0, clamp=True, loc=(-140, 440))
+    sky_day_low = _mix_rgba(z_mid_day, (0.64, 0.82, 0.96, 1.0), (0.14, 0.44, 0.90, 1.0), loc=(80, 560))
+    sky_day_base = _mix_rgba(z_zen_day, sky_day_low, (0.042, 0.215, 0.68, 1.0), loc=(280, 520))
+    sky_day_mie = _mix_rgba(_m_op("MULTIPLY", mie_day, 0.28, clamp=True, loc=(280, 380)), sky_day_base, (1.28, 1.12, 0.92, 1.0), loc=(480, 520))
+    sky_day_cir = _mix_rgba(cir_eff, sky_day_mie, (1.02, 1.04, 1.08, 1.0), loc=(680, 520))
+    cum_col_day = _mix_rgba(cloud_lit, (0.36, 0.46, 0.62, 1.0), (1.55, 1.54, 1.50, 1.0), loc=(680, 320))
     sky_day_phys = _mix_rgba(cum_mask, sky_day_cir, cum_col_day, loc=(920, 440))
 
     # --- 4B. GOLDEN HOUR BALTIC SUNSET SKY (peak f=1303 — dramatic deep indigo zenith + fiery sunset clouds!) ---
@@ -3636,7 +3641,7 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
         links.new(bg_v.outputs["Background"], mx.inputs[2])
         return mx
 
-    bg_day = _make_dual_bg("Day", col_day, 0.56, 0.92, 340)
+    bg_day = _make_dual_bg("Day", col_day, 0.72, 1.12, 340)
     bg_sun = _make_dual_bg("Sunset", col_sun, 0.44, 0.84, -120)
     bg_ngt = _make_dual_bg("BlueHour", col_ngt, 0.15, 0.34, -560)
 
@@ -3672,8 +3677,8 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     sun_obj.location = (180.0, -350.0, 600.0)
 
     sun_keys = [
-        (1, (math.radians(64.0), math.radians(10.0), math.radians(-48.0)), 2.85, (1.0, 0.94, 0.84)),
-        (f_sunset - 12, (math.radians(64.0), math.radians(10.0), math.radians(-48.0)), 2.85, (1.0, 0.94, 0.84)),
+        (1, (math.radians(52.0), math.radians(10.0), math.radians(-48.0)), 3.85, (1.0, 0.96, 0.90)),
+        (f_sunset - 12, (math.radians(52.0), math.radians(10.0), math.radians(-48.0)), 3.85, (1.0, 0.96, 0.90)),
         (f_gold_peak, (math.radians(83.0), math.radians(6.0), math.radians(-58.0)), 2.15, (1.0, 0.66, 0.34)),
         (f_blue, (math.radians(96.0), math.radians(2.0), math.radians(-68.0)), 0.26, (0.55, 0.68, 0.96)),
         (f_night, (math.radians(108.0), math.radians(0.0), math.radians(-72.0)), 0.14, (0.45, 0.60, 0.92)),

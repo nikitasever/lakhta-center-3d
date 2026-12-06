@@ -5159,34 +5159,34 @@ def _build_foliage_canopy_material(
 
 
 def create_baltic_pine_foliage_material(name="Mat_Baltic_Pine_Foliage") -> bpy.types.Material:
-    """Deep boreal Scots pine evergreen bough foliage (muted natural olive-pine tones, backlit leaf cutout)."""
+    """Sunlit boreal Scots pine evergreen bough foliage (rich emerald-pine tones matching real summer SPb parks)."""
     return _build_foliage_canopy_material(
         name=name,
-        col_shadow=(0.014, 0.034, 0.012, 1.0),
-        col_mid=(0.032, 0.068, 0.022, 1.0),
-        col_tip=(0.064, 0.112, 0.036, 1.0),
+        col_shadow=(0.024, 0.068, 0.020, 1.0),
+        col_mid=(0.056, 0.135, 0.036, 1.0),
+        col_tip=(0.112, 0.205, 0.058, 1.0),
         coarse_scale=1.6,
         fine_scale=22.0,
         bump_strength=0.54,
-        ss_weight=0.22,
+        ss_weight=0.24,
         leaf_alpha_cutout=True,
         translucency_fac=0.24,
     )
 
 
 def create_baltic_birch_foliage_material(name="Mat_Baltic_Birch_Foliage") -> bpy.types.Material:
-    """Authentic Baltic birch & linden foliage (deep olive/forest-green/sunlit-yellow-green, backlit leaf cutout)."""
+    """Vibrant sunlit Baltic birch, linden & maple summer foliage (matches real sunny Park 300-letiya drone & street photos!)."""
     return _build_foliage_canopy_material(
         name=name,
-        col_shadow=(0.028, 0.060, 0.015, 1.0),
-        col_mid=(0.064, 0.118, 0.026, 1.0),
-        col_tip=(0.138, 0.188, 0.044, 1.0),
+        col_shadow=(0.050, 0.120, 0.022, 1.0),
+        col_mid=(0.125, 0.265, 0.045, 1.0),
+        col_tip=(0.245, 0.395, 0.075, 1.0),
         coarse_scale=1.3,
         fine_scale=18.0,
         bump_strength=0.50,
-        ss_weight=0.24,
+        ss_weight=0.28,
         leaf_alpha_cutout=True,
-        translucency_fac=0.28,
+        translucency_fac=0.30,
     )
 
 
@@ -20791,12 +20791,12 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         ("park300_rapakivi_granite", "granite_rapakivi", 4.2, (0.42, 0.24, 0.19), 0.34, 0.86, 0.55, 0.30, 0.62, 0.14, False, None),
         ("victory_fountain_granite", "granite_rapakivi", 3.8, (0.44, 0.25, 0.20), 0.34, 0.88, 0.52, 0.28, 0.58, 0.12, False, None),
         ("station_granite_red", "granite_rapakivi", 4.2, (0.40, 0.22, 0.18), 0.32, 0.86, 0.52, 0.32, 0.62, 0.14, False, None),
-        # 5. Golden Sunlit Baltic Beach Sand (with World-Z wet shoreline darkening!)
-        ("park300_beach_sand", "beach_sand", 9.5, (0.76, 0.62, 0.40), 0.30, 0.96, 0.58, 0.76, 0.92, 0.26, False, 0.32),
-        ("sandy_beach", "beach_sand", 10.5, (0.74, 0.60, 0.39), 0.30, 0.94, 0.58, 0.76, 0.92, 0.26, False, 0.32),
-        # 6. Lush St. Petersburg Park Lawns & Grass (calibrated to rich Baltic summer emerald-green — removes autumn leaf yellow cast!)
-        ("promenade_lawn", "park_grass", 11.0, (0.075, 0.195, 0.046), 0.58, 0.72, 0.52, 0.78, 0.95, 0.30, False, None),
-        ("terrain_biome_grass", "park_grass", 14.0, (0.070, 0.185, 0.044), 0.58, 0.70, 0.52, 0.80, 0.95, 0.32, False, None),
+        # 5. Bright Dry Sunlit Golden Baltic Beach Sand (wet swash ONLY strictly near waterline Z < -0.42m, water_z=-0.60m!)
+        ("park300_beach_sand", "beach_sand", 9.5, (0.86, 0.75, 0.54), 0.34, 1.08, 0.56, 0.78, 0.94, 0.24, False, -0.42),
+        ("sandy_beach", "beach_sand", 10.5, (0.84, 0.73, 0.52), 0.34, 1.06, 0.56, 0.78, 0.94, 0.24, False, -0.42),
+        # 6. Vibrant Sunlit St. Petersburg Summer Park Lawns (matches real Park 300-letiya drone & street photos!)
+        ("promenade_lawn", "park_grass", 11.0, (0.145, 0.325, 0.062), 0.52, 0.92, 0.50, 0.82, 0.96, 0.26, False, None),
+        ("terrain_biome_grass", "park_grass", 14.0, (0.135, 0.305, 0.058), 0.52, 0.90, 0.50, 0.84, 0.96, 0.28, False, None),
         # 7. Urban Courtyard Ground, Gravel & Park Towpaths
         ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
         ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),

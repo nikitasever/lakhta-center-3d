@@ -4882,6 +4882,17 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
     # --- 2. PETERSBURG TRIDENT GRANITE ALLEYS, SEAWALL, BOARDWALKS, JETTY & FOUNTAIN PLAZAS ---
     bm_alleys = bmesh.new()
     # mats: [0=granite_rad, 1=granite_dark, 2=lawn, 3=water_fnt, 4=mullion, 5=bronze, 6=spray, 7=bench_wood]
+    # Sprint 55: Continuous lush sunlit 2K PBR summer grass deck across ALL of Park 300-letiya
+    # (strictly north of beachfront granite promenade `walk_pts`, south of Primorskiy Prospekt, west of Piterland; Z=+0.44m below Z=+0.62m paths!)
+    park300_lawn_poly = [
+        (605.0, -400.0), (685.0, -440.0), (770.0, -490.0), (855.0, -540.0),
+        (932.0, -532.0), (1055.0, -578.0), (1210.0, -648.0), (1330.0, -728.0),
+        (1445.0, -804.0), (1560.0, -772.0), (1655.0, -736.0), (1665.0, -565.0),
+        (1585.0, -485.0), (1440.0, -375.0), (1210.0, -245.0), (960.0, -195.0),
+        (720.0, -188.0), (618.0, -245.0),
+    ]
+    _add_polygon_prism(bm_alleys, park300_lawn_poly, -0.25, 0.44, wall_mat_idx=2, top_mat_idx=2)
+
     walk_pts = [
         (600.0, -405.0), (685.0, -445.0), (770.0, -495.0), (855.0, -545.0),
         (932.0, -536.0), (1055.0, -582.0), (1210.0, -654.0), (1330.0, -735.0),
@@ -5226,32 +5237,51 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                 gy += 10.5
             gx += 10.5
 
-    # Sprint 50: Dense lush mature woodland groves filling ALL green lawn sectors of Park 300-letiya (matches real forested satellite photo!)
-    for pti_l in range(950):
-        jx = 640.0 + 1040.0 * _det_hash(float(pti_l), 13.0, salt=781)
+    # Sprint 55: Dense lush mature broadleaf groves & avenue shrubs filling ALL green lawn sectors of Park 300-letiya (matches real sunny Park 300 photos!)
+    for pti_l in range(1450):
+        jx = 630.0 + 1020.0 * _det_hash(float(pti_l), 13.0, salt=781)
         jy = -775.0 + 575.0 * _det_hash(float(pti_l), 27.0, salt=782)
-        # Strictly inside Park 300-letiya triangular green boundary (south of Primorskiy Prospekt, north of sandy beach, west of Piterland!)
-        y_north_p3 = -210.0 - 0.295 * (jx - 640.0)
-        y_south_p3 = -425.0 - 0.39 * max(0.0, jx - 640.0) if jx <= 1450.0 else (-740.0 + 0.16 * (jx - 1450.0))
-        if jy > y_north_p3 - 14.0 or jy < y_south_p3 + 22.0:
+        # Strictly inside Park 300-letiya green boundary (south of Primorskiy Prospekt, north of sandy beach, west of Piterland!)
+        y_north_p3 = -200.0 - 0.285 * (jx - 640.0)
+        y_south_p3 = -420.0 - 0.385 * max(0.0, jx - 640.0) if jx <= 1450.0 else (-732.0 + 0.16 * (jx - 1450.0))
+        if jy > y_north_p3 - 10.0 or jy < y_south_p3 + 18.0:
             continue
         if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 155.0:
             continue
         if (
-            math.hypot(jx - lx, jy - ly) <= 54.0
-            or math.hypot(jx - sx, jy - sy) <= 26.0
-            or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 36.0
-            or math.hypot(jx - 1225.2, jy - (-395.1)) <= 32.0
-            or math.hypot(jx - 1015.0, jy - (-455.0)) <= 26.0
-            or math.hypot(jx - 1406.8, jy - (-443.6)) <= 30.0
+            math.hypot(jx - lx, jy - ly) <= 52.0
+            or math.hypot(jx - sx, jy - sy) <= 24.0
+            or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 34.0
+            or math.hypot(jx - 1225.2, jy - (-395.1)) <= 30.0
+            or math.hypot(jx - 1015.0, jy - (-455.0)) <= 24.0
+            or math.hypot(jx - 1406.8, jy - (-443.6)) <= 28.0
         ):
             continue
-        # Keep Central Trident Axis & left/right rays clear
-        if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 16.0:
+        # Keep Central Trident Axis clear
+        if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 15.0:
             continue
         sd_l = _det_hash(jx, jy, salt=783)
-        _add_organic_foliage_cluster(bm_trees, jx, jy, 0.42, sd_l, mode=("pine" if sd_l > 0.52 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
+        # 78% bright sunlit broadleaf birch/linden/maple, 22% Scots pine — lush green canopy like real Park 300!
+        _add_organic_foliage_cluster(bm_trees, jx, jy, 0.44, sd_l, mode=("pine" if sd_l > 0.78 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
         tree_count += 1
+
+    # 160 lush low flowering/green shrub clumps along Park 300 lawns & avenues (matches real ground-level Photo #3!)
+    for sbi in range(160):
+        bx_s = 650.0 + 960.0 * _det_hash(float(sbi), 31.0, salt=791)
+        by_s = -755.0 + 540.0 * _det_hash(float(sbi), 47.0, salt=792)
+        y_n_s = -205.0 - 0.285 * (bx_s - 640.0)
+        y_s_s = -425.0 - 0.385 * max(0.0, bx_s - 640.0) if bx_s <= 1450.0 else (-736.0 + 0.16 * (bx_s - 1450.0))
+        if by_s > y_n_s - 12.0 or by_s < y_s_s + 16.0:
+            continue
+        if math.hypot(bx_s - lx, by_s - ly) <= 50.0 or math.hypot(bx_s - PITERLAND_DOME_CENTER[0], by_s - PITERLAND_DOME_CENTER[1]) < 155.0:
+            continue
+        if abs((bx_s - 1192.0) - 0.185 * (-236.0 - by_s)) < 13.0:
+            continue
+        r_sh = 1.65 + 1.45 * _det_hash(bx_s, by_s, salt=793)
+        for ci_s in range(3):
+            ox_s = (_det_hash(bx_s + ci_s, by_s, salt=794) - 0.5) * r_sh * 1.4
+            oy_s = (_det_hash(bx_s, by_s + ci_s, salt=795) - 0.5) * r_sh * 1.4
+            _add_organic_blob(bm_trees, bx_s + ox_s, by_s + oy_s, 0.44 + r_sh * 0.42, r_sh * 0.85, r_sh * 0.78, r_sh * 0.55, mat_index=1, u_seg=8, v_rings=4, jitter_seed=float(sbi * 7 + ci_s))
 
     obj_trees = _finalize_bmesh_obj(
         bm_trees, "Mesh_SPB_Park300_Trees", "SPB_Park300_Trees",

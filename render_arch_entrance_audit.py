@@ -305,6 +305,10 @@ def main():
         ("s54_03_sky_golden_hour_flags_tower_f1303.png", 1303, True, None, None, None),
         ("s54_04_sky_foliage_gazprom_arena_birches_f1120.png", 1120, False, (2715.0, -1618.0, 32.0), (2420.0, -1570.0, 38.0), 23.0),
         ("s54_05_sky_night_stars_lakhta_reflections_f1410.png", 1410, True, None, None, None),
+        # Sprint 55: 1-to-1 Real Photo Match Audit for Park 300-letiya (Dry Golden Beach, Emerald Lawn, Dense Groves, Sunny Baltic Sky, Daytime Lamps OFF, v2.5.0)
+        ("s55_01_park300_photo2_drone_match_f1120.png", 1120, False, (1580.0, -610.0, 95.0), (0.0, 0.0, 115.0), 18.0),
+        ("s55_02_park300_photo1_lighthouse_match_f1120.png", 1120, False, (1312.0, -650.0, 3.8), (1265.5, -613.5, 11.5), 22.0),
+        ("s55_03_park300_flags_before_after_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
     ]
 
     only_arg = None
