@@ -1907,12 +1907,12 @@ def create_osm_city_building_material(name="Mat_OSM_City_Building") -> bpy.types
     ramp_bldg.location = (-320, 280)
     el0 = ramp_bldg.color_ramp.elements[0]
     el0.position = 0.06
-    el0.color = (0.48, 0.44, 0.35, 1.0)  # Petersburg pale ochre-cream plaster
+    el0.color = (0.70, 0.66, 0.58, 1.0)  # Petersburg sunlit warm cream-white plaster
     el1 = ramp_bldg.color_ramp.elements[1]
     el1.position = 0.94
-    el1.color = (0.37, 0.30, 0.26, 1.0)  # Muted sand-taupe brick / dusty rose stucco
+    el1.color = (0.56, 0.30, 0.22, 1.0)  # Sunlit terracotta / clinker red-brown brick
     e_sage = ramp_bldg.color_ramp.elements.new(0.28)
-    e_sage.color = (0.36, 0.40, 0.38, 1.0)  # Classic Petrogradskaya pale sage-grey stucco
+    e_sage.color = (0.64, 0.66, 0.65, 1.0)  # Bright sunlit St. Petersburg white-grey residential facade
     e_cream = ramp_bldg.color_ramp.elements.new(0.54)
     e_cream.color = (0.54, 0.51, 0.46, 1.0)  # Warm pale limestone / travertine
     e_slate = ramp_bldg.color_ramp.elements.new(0.76)
@@ -4121,34 +4121,34 @@ def _create_primorsky_residential_material(
 
 
 def create_primorsky_brick_warm_material(name="Mat_Primorsky_Brick_Warm") -> bpy.types.Material:
-    """Desaturated Petersburg sand-taupe clinker-brick Primorsky towers with Fresnel glazing & organic night flats."""
+    """Sunlit St. Petersburg warm terracotta clinker-brick Primorsky towers (matches real Park 300 skyline photos!)."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.34, 0.25, 0.20, 1.0),
-        col_b=(0.43, 0.33, 0.27, 1.0),
-        roof_col=(0.18, 0.19, 0.20, 1.0),
+        col_a=(0.50, 0.24, 0.16, 1.0),
+        col_b=(0.62, 0.34, 0.24, 1.0),
+        roof_col=(0.24, 0.25, 0.26, 1.0),
         use_brick=True,
     )
 
 
 def create_primorsky_porcelain_cream_material(name="Mat_Primorsky_Porcelain_Cream") -> bpy.types.Material:
-    """Warm limestone/champagne ventilated porcelain Primorsky towers with Fresnel glazing."""
+    """Crisp sunlit warm white & limestone ventilated porcelain Primorsky towers (matches real Park 300 photos!)."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.50, 0.47, 0.41, 1.0),
-        col_b=(0.59, 0.56, 0.50, 1.0),
-        roof_col=(0.20, 0.20, 0.22, 1.0),
+        col_a=(0.68, 0.66, 0.61, 1.0),
+        col_b=(0.78, 0.76, 0.72, 1.0),
+        roof_col=(0.26, 0.26, 0.28, 1.0),
         use_brick=False,
     )
 
 
 def create_primorsky_porcelain_grey_material(name="Mat_Primorsky_Porcelain_Grey") -> bpy.types.Material:
-    """Cool architectural Nordic slate-grey concrete/porcelain Primorsky towers & Lakhta Plaza facades."""
+    """Bright architectural Nordic light-grey concrete/porcelain Primorsky towers & Lakhta Plaza facades."""
     return _create_primorsky_residential_material(
         name=name,
-        col_a=(0.29, 0.31, 0.34, 1.0),
-        col_b=(0.39, 0.41, 0.45, 1.0),
-        roof_col=(0.17, 0.18, 0.20, 1.0),
+        col_a=(0.48, 0.50, 0.53, 1.0),
+        col_b=(0.60, 0.62, 0.65, 1.0),
+        roof_col=(0.22, 0.23, 0.25, 1.0),
         use_brick=False,
     )
 
@@ -5018,23 +5018,23 @@ def _build_foliage_canopy_material(
     e_mid.color = col_mid
     links.new(leaf_mix, ramp.inputs["Fac"])
 
-    # Per-tree botanical hue/saturation/value modulation (zero uniform monochrome park groves!)
+    # Per-tree botanical hue/saturation/value modulation (wide natural variety: sunlit yellow-birch, emerald linden, deep spruce!)
     mr_hue = nodes.new("ShaderNodeMapRange")
     mr_hue.clamp = True
     mr_hue.location = (-100, 380)
-    mr_hue.inputs["From Min"].default_value = 0.24
-    mr_hue.inputs["From Max"].default_value = 0.76
-    mr_hue.inputs["To Min"].default_value = 0.478
-    mr_hue.inputs["To Max"].default_value = 0.522
+    mr_hue.inputs["From Min"].default_value = 0.20
+    mr_hue.inputs["From Max"].default_value = 0.80
+    mr_hue.inputs["To Min"].default_value = 0.455
+    mr_hue.inputs["To Max"].default_value = 0.545
     links.new(grove_n.outputs["Fac"], mr_hue.inputs["Value"])
 
     mr_val = nodes.new("ShaderNodeMapRange")
     mr_val.clamp = True
     mr_val.location = (-100, 540)
-    mr_val.inputs["From Min"].default_value = 0.22
-    mr_val.inputs["From Max"].default_value = 0.78
-    mr_val.inputs["To Min"].default_value = 0.84
-    mr_val.inputs["To Max"].default_value = 1.22
+    mr_val.inputs["From Min"].default_value = 0.20
+    mr_val.inputs["From Max"].default_value = 0.80
+    mr_val.inputs["To Min"].default_value = 0.72
+    mr_val.inputs["To Max"].default_value = 1.32
     links.new(grove_n.outputs["Fac"], mr_val.inputs["Value"])
 
     hsv_tree = nodes.new("ShaderNodeHueSaturation")
@@ -5125,21 +5125,28 @@ def _build_foliage_canopy_material(
     links.new(trans_bsdf.outputs["BSDF"], leaf_mix_sh.inputs[2])
 
     if leaf_alpha_cutout:
-        # Crisp lush summer canopy perforation: dense 82-88% leafy volume + feathery individual leaf tips on grazing edges!
-        # NEVER mix dark forest_leaves albedo into alpha (it erodes foliage to bare twigs!); drive alpha purely from bright Voronoi leaf rosettes + fine noise!
+        # Organic ragged botanical leaf-cluster cutout using distorted FBM noise (eliminates close-up Voronoi polka-dot holes!)
         lw = nodes.new("ShaderNodeLayerWeight")
         lw.location = (-320, -440)
-        lw.inputs["Blend"].default_value = 0.32
+        lw.inputs["Blend"].default_value = 0.34
 
-        leaf_density = _mix_float(nodes, links, 0.35, clump_crown, r_micro.outputs["Color"], loc=(-320, -300))
-        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.14, loc=(-120, -440))
+        n_edge = nodes.new("ShaderNodeTexNoise")
+        n_edge.location = (-560, -340)
+        n_edge.inputs["Scale"].default_value = max(5.5, fine_scale * 0.38)
+        n_edge.inputs["Detail"].default_value = 10.0
+        n_edge.inputs["Roughness"].default_value = 0.76
+        n_edge.inputs["Distortion"].default_value = 0.65
+        links.new(geom.outputs["Position"], n_edge.inputs["Vector"])
+
+        leaf_density = _mix_float(nodes, links, 0.42, n_edge.outputs["Fac"], r_micro.outputs["Color"], loc=(-320, -300))
+        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.15, loc=(-120, -440))
         d_eff = _math_op(nodes, links, "SUBTRACT", leaf_density, edge_bias, use_clamp=True, loc=(60, -420))
 
         alpha_ramp = nodes.new("ShaderNodeValToRGB")
         alpha_ramp.location = (480, -440)
-        alpha_ramp.color_ramp.elements[0].position = 0.34
+        alpha_ramp.color_ramp.elements[0].position = 0.26
         alpha_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-        alpha_ramp.color_ramp.elements[1].position = 0.42
+        alpha_ramp.color_ramp.elements[1].position = 0.36
         alpha_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
         links.new(d_eff, alpha_ramp.inputs["Fac"])
 
@@ -13958,13 +13965,13 @@ def create_park300_fountain_spray_material(name="Mat_Park300_Fountain_Spray") ->
 
     spray_mod = _math_op(nodes, links, "MULTIPLY", spray_raw, edge_r.outputs["Color"], use_clamp=True, loc=(-20, -160))
 
-    # Lacy intermittent spray opacity (0.0 clear air gaps -> 0.64 sunlit droplet mist core)
+    # Delicate sparkling sunlit mist opacity (0.0 clear air -> 0.38 airy aerated spray core, never thick opaque white tubes!)
     r_alpha = nodes.new("ShaderNodeValToRGB")
     r_alpha.location = (200, -240)
-    r_alpha.color_ramp.elements[0].position = 0.36
+    r_alpha.color_ramp.elements[0].position = 0.44
     r_alpha.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    r_alpha.color_ramp.elements[1].position = 0.74
-    r_alpha.color_ramp.elements[1].color = (0.64, 0.64, 0.64, 1.0)
+    r_alpha.color_ramp.elements[1].position = 0.78
+    r_alpha.color_ramp.elements[1].color = (0.40, 0.40, 0.40, 1.0)
     links.new(spray_mod, r_alpha.inputs["Fac"])
 
     bsdf.inputs["Base Color"].default_value = (0.94, 0.98, 1.0, 1.0)
@@ -20644,6 +20651,96 @@ def _apply_real_pbr_to_mat(
         mr_m.inputs["To Max"].default_value = min(1.35, 1.0 + macro_breakup * 0.55)
         links.new(mac_n.outputs["Fac"], mr_m.inputs["Value"])
 
+        # Organic sun-dappled mowed summer park grass modulation (breaks flat green sheet into natural straw/clover/shade turf like Photo 2 & 3!)
+        if set_name == "park_grass":
+            n_g1 = nodes.new("ShaderNodeTexNoise")
+            n_g1.location = (-860, 260)
+            n_g1.inputs["Scale"].default_value = 0.032
+            n_g1.inputs["Detail"].default_value = 6.0
+            n_g1.inputs["Roughness"].default_value = 0.65
+            links.new(geom.outputs["Position"], n_g1.inputs["Vector"])
+
+            n_g2 = nodes.new("ShaderNodeTexNoise")
+            n_g2.location = (-860, 420)
+            n_g2.inputs["Scale"].default_value = 0.14
+            n_g2.inputs["Detail"].default_value = 5.0
+            n_g2.inputs["Roughness"].default_value = 0.70
+            links.new(geom.outputs["Position"], n_g2.inputs["Vector"])
+
+            # Subtle real park lawnmower stripes (~3.5m wide bands)
+            w_mow = nodes.new("ShaderNodeTexWave")
+            w_mow.wave_type = "BANDS"
+            w_mow.bands_direction = "X"
+            w_mow.location = (-860, 580)
+            w_mow.inputs["Scale"].default_value = 0.09
+            w_mow.inputs["Distortion"].default_value = 0.35
+            links.new(geom.outputs["Position"], w_mow.inputs["Vector"])
+
+            g_ramp = nodes.new("ShaderNodeValToRGB")
+            g_ramp.location = (-580, 320)
+            g_ramp.color_ramp.elements[0].position = 0.24
+            g_ramp.color_ramp.elements[0].color = (0.048, 0.145, 0.020, 1.0)   # Shaded deep emerald turf
+            g_ramp.color_ramp.elements[1].position = 0.80
+            g_ramp.color_ramp.elements[1].color = (0.310, 0.320, 0.088, 1.0)   # Warm sun-baked dry straw-grass patches (Photo 3!)
+            g_mid = g_ramp.color_ramp.elements.new(0.52)
+            g_mid.color = (0.145, 0.285, 0.042, 1.0)                           # Sunlit meadow clover green
+            mx_gn = nodes.new("ShaderNodeMix"); mx_gn.data_type = "FLOAT"; mx_gn.location = (-700, 320)
+            mx_gn.inputs[0].default_value = 0.35
+            links.new(n_g1.outputs["Fac"], mx_gn.inputs[2])
+            links.new(n_g2.outputs["Fac"], mx_gn.inputs[3])
+            links.new(mx_gn.outputs[0], g_ramp.inputs["Fac"])
+
+            mx_gc = nodes.new("ShaderNodeMix"); mx_gc.data_type = "RGBA"; mx_gc.blend_type = "MIX"; mx_gc.location = (-360, 260)
+            mx_gc.inputs[0].default_value = 0.62
+            links.new(col_soc, mx_gc.inputs[6])
+            links.new(g_ramp.outputs["Color"], mx_gc.inputs[7])
+
+            mr_mow = nodes.new("ShaderNodeMapRange"); mr_mow.clamp = True; mr_mow.location = (-580, 580)
+            mr_mow.inputs["To Min"].default_value = 0.91
+            mr_mow.inputs["To Max"].default_value = 1.08
+            links.new(w_mow.outputs["Fac"], mr_mow.inputs["Value"])
+
+            mx_mow = nodes.new("ShaderNodeMix"); mx_mow.data_type = "RGBA"; mx_mow.blend_type = "MULTIPLY"; mx_mow.location = (-160, 260)
+            mx_mow.inputs[0].default_value = 1.0
+            links.new(mx_gc.outputs[2], mx_mow.inputs[6])
+            links.new(mr_mow.outputs["Result"], mx_mow.inputs[7])
+            col_soc = mx_mow.outputs[2]
+            spec_g = get_principled_socket(bsdf, "Specular IOR Level")
+            if spec_g:
+                spec_g.default_value = 0.14
+            # Velvet sunlit grazing grass-tip fuzz (eliminates smooth plastic look at eye level!)
+            sw_g = get_principled_socket(bsdf, "Sheen Weight")
+            if sw_g:
+                sw_g.default_value = 0.72
+            sr_g = get_principled_socket(bsdf, "Sheen Roughness")
+            if sr_g:
+                sr_g.default_value = 0.58
+            st_g = get_principled_socket(bsdf, "Sheen Tint")
+            if st_g:
+                st_g.default_value = (0.72, 0.78, 0.36, 1.0)
+            # Fine spiky grass-blade micro-shadow crevices (dark roots vs bright blade tips!)
+            n_bl_c = nodes.new("ShaderNodeTexNoise")
+            n_bl_c.location = (-580, 740)
+            n_bl_c.inputs["Scale"].default_value = 32.0
+            n_bl_c.inputs["Detail"].default_value = 10.0
+            n_bl_c.inputs["Roughness"].default_value = 0.86
+            links.new(geom.outputs["Position"], n_bl_c.inputs["Vector"])
+            mr_bl_c = nodes.new("ShaderNodeMapRange"); mr_bl_c.clamp = True; mr_bl_c.location = (-360, 740)
+            mr_bl_c.inputs["From Min"].default_value = 0.25
+            mr_bl_c.inputs["From Max"].default_value = 0.75
+            mr_bl_c.inputs["To Min"].default_value = 0.70
+            mr_bl_c.inputs["To Max"].default_value = 1.18
+            links.new(n_bl_c.outputs["Fac"], mr_bl_c.inputs["Value"])
+            mx_bl_c = nodes.new("ShaderNodeMix"); mx_bl_c.data_type = "RGBA"; mx_bl_c.blend_type = "MULTIPLY"; mx_bl_c.location = (-40, 420)
+            mx_bl_c.inputs[0].default_value = 1.0
+            links.new(col_soc, mx_bl_c.inputs[6])
+            links.new(mr_bl_c.outputs["Result"], mx_bl_c.inputs[7])
+            col_soc = mx_bl_c.outputs[2]
+        elif set_name == "beach_sand":
+            spec_s = get_principled_socket(bsdf, "Specular IOR Level")
+            if spec_s:
+                spec_s.default_value = 0.22
+
         mx_m = nodes.new("ShaderNodeMix")
         mx_m.data_type = "RGBA"
         mx_m.blend_type = "MULTIPLY"
@@ -20763,7 +20860,36 @@ def _apply_real_pbr_to_mat(
         if norm_in.is_linked:
             orig_norm = norm_in.links[0].from_socket
             links.new(orig_norm, bump.inputs["Normal"])
-        links.new(bump.outputs["Normal"], norm_in)
+        if set_name == "park_grass":
+            # Chain razor-crisp spiky 3D grass-blade micro-relief (Voronoi tufts Scale=18 + sharp blades Scale=62) so grass NEVER looks smooth!
+            vor_bl = nodes.new("ShaderNodeTexVoronoi")
+            vor_bl.location = (-580, -1120)
+            vor_bl.feature = "F1"
+            vor_bl.inputs["Scale"].default_value = 18.0
+            vor_bl.inputs["Randomness"].default_value = 0.96
+            links.new(geom.outputs["Position"], vor_bl.inputs["Vector"])
+
+            n_bl = nodes.new("ShaderNodeTexNoise")
+            n_bl.location = (-580, -1300)
+            n_bl.inputs["Scale"].default_value = 62.0
+            n_bl.inputs["Detail"].default_value = 10.0
+            n_bl.inputs["Roughness"].default_value = 0.86
+            links.new(geom.outputs["Position"], n_bl.inputs["Vector"])
+
+            mx_bl_h = nodes.new("ShaderNodeMix"); mx_bl_h.data_type = "FLOAT"; mx_bl_h.location = (-340, -1200)
+            mx_bl_h.inputs[0].default_value = 0.55
+            links.new(vor_bl.outputs["Distance"], mx_bl_h.inputs[2])
+            links.new(n_bl.outputs["Fac"], mx_bl_h.inputs[3])
+
+            bump_bl = nodes.new("ShaderNodeBump")
+            bump_bl.location = (20, -1060)
+            bump_bl.inputs["Strength"].default_value = 0.92
+            bump_bl.inputs["Distance"].default_value = 0.075
+            links.new(mx_bl_h.outputs[0], bump_bl.inputs["Height"])
+            links.new(bump.outputs["Normal"], bump_bl.inputs["Normal"])
+            links.new(bump_bl.outputs["Normal"], norm_in)
+        else:
+            links.new(bump.outputs["Normal"], norm_in)
 
     return True
 
@@ -20780,7 +20906,7 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         # 2. Light St. Petersburg Granite Plazas & Promenades
         ("promenade_granite", "granite_light", 4.8, (0.60, 0.56, 0.52), 0.25, 0.92, 0.55, 0.38, 0.68, 0.18, False, None),
         ("plaza_granite_radial", "granite_light", 5.2, (0.58, 0.55, 0.52), 0.24, 0.90, 0.52, 0.38, 0.66, 0.16, False, None),
-        ("park300_granite_warm", "granite_light", 5.0, (0.62, 0.54, 0.48), 0.30, 0.90, 0.52, 0.42, 0.72, 0.18, False, None),
+        ("park300_granite_warm", "granite_light", 2.6, (0.68, 0.67, 0.63), 0.34, 0.98, 0.48, 0.48, 0.78, 0.30, False, None),
         ("hercules_striped_granite", "granite_light", 4.5, (0.56, 0.54, 0.52), 0.22, 0.88, 0.50, 0.40, 0.70, 0.16, False, None),
         ("east_pavilion_stone", "granite_light", 4.2, (0.66, 0.63, 0.59), 0.22, 0.95, 0.48, 0.44, 0.72, 0.14, False, None),
         # 3. Dark Granite Seawalls & Curbs
@@ -20791,12 +20917,12 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         ("park300_rapakivi_granite", "granite_rapakivi", 4.2, (0.42, 0.24, 0.19), 0.34, 0.86, 0.55, 0.30, 0.62, 0.14, False, None),
         ("victory_fountain_granite", "granite_rapakivi", 3.8, (0.44, 0.25, 0.20), 0.34, 0.88, 0.52, 0.28, 0.58, 0.12, False, None),
         ("station_granite_red", "granite_rapakivi", 4.2, (0.40, 0.22, 0.18), 0.32, 0.86, 0.52, 0.32, 0.62, 0.14, False, None),
-        # 5. Bright Dry Sunlit Golden Baltic Beach Sand (wet swash ONLY strictly near waterline Z < -0.42m, water_z=-0.60m!)
-        ("park300_beach_sand", "beach_sand", 9.5, (0.86, 0.75, 0.54), 0.34, 1.08, 0.56, 0.78, 0.94, 0.24, False, -0.42),
-        ("sandy_beach", "beach_sand", 10.5, (0.84, 0.73, 0.52), 0.34, 1.06, 0.56, 0.78, 0.94, 0.24, False, -0.42),
-        # 6. Vibrant Sunlit St. Petersburg Summer Park Lawns (matches real Park 300-letiya drone & street photos!)
-        ("promenade_lawn", "park_grass", 11.0, (0.145, 0.325, 0.062), 0.52, 0.92, 0.50, 0.82, 0.96, 0.26, False, None),
-        ("terrain_biome_grass", "park_grass", 14.0, (0.135, 0.305, 0.058), 0.52, 0.90, 0.50, 0.84, 0.96, 0.28, False, None),
+        # 5. Warm Sunlit Golden-Honey Baltic Beach Sand (matches Real Photo 2! Wet swash ONLY strictly near waterline Z < -0.42m!)
+        ("park300_beach_sand", "beach_sand", 9.5, (0.88, 0.70, 0.42), 0.58, 1.16, 0.54, 0.80, 0.96, 0.24, False, -0.42),
+        ("sandy_beach", "beach_sand", 10.5, (0.86, 0.68, 0.40), 0.56, 1.14, 0.54, 0.80, 0.96, 0.24, False, -0.42),
+        # 6. Natural Sun-Dappled Mowed St. Petersburg Summer Park Lawns (3.2m sharp blade scale + spiky micro-relief + fuzzy sheen!)
+        ("promenade_lawn", "park_grass", 3.2, (0.145, 0.295, 0.048), 0.36, 0.95, 0.85, 0.88, 0.98, 0.28, False, None),
+        ("terrain_biome_grass", "park_grass", 4.5, (0.135, 0.280, 0.046), 0.36, 0.92, 0.82, 0.88, 0.98, 0.30, False, None),
         # 7. Urban Courtyard Ground, Gravel & Park Towpaths
         ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
         ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),
