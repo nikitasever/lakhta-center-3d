@@ -917,7 +917,8 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
     if base_col:
         # Rich deep Baltic blue-green (slightly sheltered olive-slate for Razliv lagoon)
         c_dark = (0.011, 0.033, 0.048, 1.0) if is_lagoon else (0.010, 0.034, 0.058, 1.0)
-        c_mid = (0.017, 0.046, 0.062, 1.0) if is_lagoon else (0.018, 0.050, 0.078, 1.0)
+        c_dark = (0.009, 0.024, 0.044, 1.0) if is_lagoon else (0.007, 0.019, 0.044, 1.0)
+        c_mid = (0.014, 0.038, 0.056, 1.0) if is_lagoon else (0.012, 0.030, 0.062, 1.0)
         links.new(_mix_rgba(nodes, links, gust_ramp.outputs["Color"], c_dark, c_mid, loc=(440, 340)), base_col)
 
     metallic = get_principled_socket(principled, "Metallic")
@@ -948,7 +949,7 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
 
     trans = get_principled_socket(principled, "Transmission Weight")
     if trans:
-        trans.default_value = 0.14
+        trans.default_value = 0.04
 
     # Octave 1: 22m broad Gulf wind swell (Scale ~0.045, stretched across W-E fetch)
     swell_map = nodes.new(type="ShaderNodeMapping")

@@ -271,6 +271,10 @@ def main():
         ("s49_03_sat3_park300_flagpoles_match_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
         ("s49_04_zsd_smooth_curve_closeup_f1120.png", 1120, False, (2520.0, -860.0, 145.0), (3120.0, 800.0, 20.0), 24.0),
         ("s49_05_krestovsky_yachtclub_bridge_aerial_f1120.png", 1120, False, (2350.0, -2420.0, 215.0), (3550.0, -1900.0, 15.0), 24.0),
+        # Sprint 50: Photorealistic 1-to-1 Google Maps Satellite Match Audit (v2.0.0)
+        ("s50_01_sat3_exact_park300_primorsky_match_f1120.png", 1120, False, (1240.0, -680.0, 2250.0), (1240.0, -520.0, 0.0), 26.0),
+        ("s50_02_sat2_exact_primorsky_zsd_match_f1120.png", 1120, False, (3020.0, -450.0, 2450.0), (3020.0, -280.0, 0.0), 26.0),
+        ("s50_03_park300_golden_beach_flags_aerial_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
     ]
 
     only_arg = None

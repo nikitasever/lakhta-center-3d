@@ -2063,10 +2063,13 @@ def _build_waterfront_hero_buildings(parent_col, mats, osm_data, z_sampler):
             _add_polygon_prism(bm_pit, pu_pts, -0.6, 17.2, wall_mat_idx=19, top_mat_idx=3)
             for z_fl_p in (4.2, 8.4, 12.6, 17.0):
                 _add_roof_parapet_ring(bm_pit, pu_pts, z_fl_p, height=0.38, thickness=0.56, mat_index=3)
-            # Upper composite-clad mall wing (Z=17.1..24.5m, ref_cor_02)
-            _add_polygon_prism(bm_pit, pu_pts, 17.1, 24.5, wall_mat_idx=14, top_mat_idx=3)
+            # Upper composite-clad mall wing (Z=17.1..24.5m, Sprint 50: realistic architectural ribbed slate roof matching satellite photo!)
+            _add_polygon_prism(bm_pit, pu_pts, 17.1, 24.5, wall_mat_idx=14, top_mat_idx=14)
             _add_roof_parapet_ring(bm_pit, pu_pts, 24.5, height=1.15, thickness=0.72, mat_index=4)
             _add_roof_parapet_ring(bm_pit, pu_pts, 23.6, height=0.45, thickness=0.84, mat_index=15)
+            # Rooftop translucent skylight ridge strips on main mall roof (matches satellite photo!)
+            _add_box_prim(bm_pit, (1765.0, -585.0, 25.0), (14.0, 72.0, 1.1), yaw=math.radians(-16.0), mat_index=18)
+            _add_box_prim(bm_pit, (1825.0, -565.0, 25.0), (14.0, 58.0, 1.1), yaw=math.radians(-16.0), mat_index=18)
             ring_pu = _ensure_ccw(pu_pts)
             south_edge = None
             best_south_score = 1e9
@@ -3237,7 +3240,17 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
 
         is_near_r2km = (dist_center <= 2550.0)
         is_comm_podium = (not is_krestovsky_fg) and (h_bldg < 24.0) and (max_span >= 20.0)
-        top_roof_mat = 7 if (is_near_r2km and is_comm_podium) else 4
+        # Sprint 50: Authentic daylight St. Petersburg light-grey/warm-beige gravel flat roofs (NO pitch-black charcoal roofs!)
+        if is_krestovsky_fg:
+            top_roof_mat = 7
+        elif is_glass_office:
+            top_roof_mat = 7 if seed < 0.6 else 2
+        elif blk_hash < 0.46:
+            top_roof_mat = 7  # Warm pale-grey concrete/gravel flat roof
+        elif blk_hash < 0.78:
+            top_roof_mat = 6  # Warm sandy-beige travertine/gravel flat roof
+        else:
+            top_roof_mat = 2  # Cool muted light-slate concrete flat roof
         if not _add_polygon_prism(bm_primorsky, pts, z0, z_top, wall_mat_idx=wall_mat, top_mat_idx=top_roof_mat):
             continue
         primorsky_count += 1
@@ -3596,10 +3609,77 @@ def _build_osm_typology_districts(parent_col, mats, osm_data, z_sampler):
                                     mat_alloy=17, mat_tail=18, mat_trim=12,
                                 )
 
-    # Sprint 25: Paved urban asphalt/granite superblock aprons & curbed courtyard lawns across Primorsky (arch_07)
+    # Sprint 50: REAL 1-to-1 OpenStreetMap Primorsky Street Network (Primorskiy Prospekt, Savushkina, Turistskaya, Yakhtennaya, Begovaya)
+    # Replaces the fake 90-degree green/white checkerboard grid inside X=480..2560 with the EXACT real -16.5 deg St. Petersburg road network!
+    # 1) Render EVERY real OSM street & avenue inside Primorsky District (`X=460..2720, Y=-600..+1050`), terrain-following!
+    for r_pr in osm_data.get("roads_bridges", []):
+        hw_p = str(r_pr.get("highway") or "").lower()
+        if hw_p not in ("primary", "trunk", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "primary_link", "secondary_link", "tertiary_link"):
+            continue
+        if r_pr.get("bridge") or r_pr.get("railway"):
+            continue
+        r_pts = r_pr.get("pts_xy") or []
+        if len(r_pts) < 2:
+            continue
+        rcx_p = sum(p[0] for p in r_pts) / len(r_pts)
+        rcy_p = sum(p[1] for p in r_pts) / len(r_pts)
+        if not (460.0 <= rcx_p <= 2720.0 and -600.0 <= rcy_p <= 1050.0):
+            continue
+        if _in_peninsula_kz2_zone(rcx_p, rcy_p):
+            continue
+        # Keep Park 300-letiya interior green lawns free of service roads
+        if 640.0 <= rcx_p <= 1760.0 and rcy_p < (-210.0 - 0.295 * (rcx_p - 640.0)):
+            continue
+        r_simp = _simplify_polyline(r_pts, min_step=5.0)
+        if hw_p in ("primary", "trunk", "primary_link"):
+            hw_a, hw_s, z_off_r = 9.0, 11.4, 0.14
+        elif hw_p in ("secondary", "tertiary", "secondary_link", "tertiary_link"):
+            hw_a, hw_s, z_off_r = 6.0, 8.0, 0.13
+        elif hw_p in ("residential", "unclassified", "living_street"):
+            hw_a, hw_s, z_off_r = 4.0, 5.4, 0.11
+        else:
+            hw_a, hw_s, z_off_r = 2.6, 0.0, 0.10
+        if hw_s > 0.0:
+            _add_extruded_strip(
+                bm_prim_drives, r_simp, hw_s,
+                z_top_fn=lambda x, y: _ground_z_at(x, y, z_sampler) + 0.07,
+                z_bot_fn=lambda x, y, zt: zt - 0.28,
+                mat_index=1,
+            )
+        _add_extruded_strip(
+            bm_prim_drives, r_simp, hw_a,
+            z_top_fn=lambda x, y, _zo=z_off_r: _ground_z_at(x, y, z_sampler) + _zo,
+            z_bot_fn=lambda x, y, zt: zt - 0.28,
+            mat_index=0,
+        )
+        # Crisp dashed white centerlines on major St. Petersburg avenues (Primorskiy Prospekt, Savushkina, Turistskaya, Yakhtennaya)
+        if hw_p in ("primary", "trunk", "secondary", "tertiary"):
+            r_res = _resample_polyline(r_simp, step=18.0)
+            for ri_d in range(len(r_res) - 1):
+                dp0, dp1 = r_res[ri_d], r_res[ri_d + 1]
+                dmx, dmy = 0.5 * (dp0[0] + dp1[0]), 0.5 * (dp0[1] + dp1[1])
+                dyaw = math.atan2(dp1[1] - dp0[1], dp1[0] - dp0[0])
+                zg_d = _ground_z_at(dmx, dmy, z_sampler)
+                if zg_d > 0.05:
+                    _add_box_prim(bm_prim_drives, (dmx, dmy, zg_d + z_off_r + 0.02), (6.5, 0.24, 0.02), yaw=dyaw, mat_index=15)
+
+    # 2) Fill former mud triangle between Lakhta Plaza & Park 300-letiya (`X=540..700, Y=-310..-50`) w/ real ГБОУ Школа №683 + lush Smotrovaya park!
+    zg_sch = _ground_z_at(618.0, -165.0, z_sampler)
+    _add_box_prim(bm_prim_drives, (618.0, -185.0, zg_sch + 0.05), (135.0, 210.0, 0.28), yaw=math.radians(-16.5), mat_index=2)
+    # School #683 terracotta sports pitch + courtyard apron
+    _add_box_prim(bm_prim_drives, (565.0, -145.0, zg_sch + 0.20), (48.0, 32.0, 0.14), yaw=math.radians(-16.5), mat_index=13)
+    # ГБОУ Школа №683 multi-wing warm terracotta/cream building at (635, -138)
+    _add_spb_modern_tower_block(bm_primorsky, 635.0, -138.0, zg_sch, 66.0, 22.0, 16.5, math.radians(-16.5), 0, 4, 3, 5, 13, 0.35, add_balconies=False)
+    _add_spb_modern_tower_block(bm_primorsky, 622.0, -168.0, zg_sch, 46.0, 18.0, 14.0, math.radians(-16.5), 1, 4, 3, 5, 13, 0.45, add_balconies=False)
+    for sm_i in range(42):
+        smx = 505.0 + 185.0 * _det_hash(float(sm_i), 17.0, salt=771)
+        smy = -375.0 + 295.0 * _det_hash(float(sm_i), 29.0, salt=772)
+        if math.hypot(smx - 625.0, smy + 148.0) < 62.0 or smy < -200.0 - 1.05 * (smx - 430.0):
+            continue
+        _add_organic_foliage_cluster(bm_prim_drives, smx, smy, _ground_z_at(smx, smy, z_sampler) + 0.18, _det_hash(smx, smy, salt=773), mode="pine" if sm_i % 2 == 0 else "birch", mat_pine=4, mat_birch=5, mat_bark=6)
+
+    # Eastern procedural Primorsky district superblocks ONLY (X >= 2580m, strictly outside real OSM footprint!)
     prim_urban_zones = [
-        # (x0, x1, y0, y1, step_x, step_y) — strictly north/east of Park 300-letiya & clear of Gulf water
-        (740.0, 2460.0, -120.0, 960.0, 130.0, 125.0),
         (2580.0, 4280.0, -320.0, 1480.0, 165.0, 155.0),
     ]
     for xs0, xs1, ys0, ys1, stx, sty in prim_urban_zones:
@@ -4751,19 +4831,20 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
     # --- 1. SPRINT 35 SMOOTH UNDERWATER-TAPERED CRESCENT BEACH + COASTAL SURF FOAM + CRAGGY GRANITE RIPRAP ---
     bm_sand = bmesh.new()
     # mats: [0=sand, 1=boulder, 2=shore_foam]
-    # Continuous golden sandy crescent along the full 1km Park 300-letiya beach (Photo #3 match: from West Flagpole cape past Sobakina Otmel to East Flagpole!)
+    # Continuous WIDE warm golden sandy crescent along the full 1km Park 300-letiya beach (Sprint 50: z_shore=+0.40m -> sunlit golden quartz sand, 1-to-1 w/ Photo #3!)
     main_crescent = [
-        (715.0, -482.0), (775.0, -514.0), (835.0, -545.0),
-        (894.0, -563.0), (930.8, -561.5), (974.1, -576.4),
-        (1050.6, -611.2), (1123.5, -644.1), (1201.5, -685.6), (1255.1, -718.9),
-        (1320.3, -763.6), (1369.4, -801.1), (1426.5, -827.5), (1453.6, -859.4),
+        (648.0, -408.0), (695.0, -455.0), (745.0, -496.0), (805.0, -532.0),
+        (865.0, -556.0), (930.8, -562.5), (985.0, -582.0),
+        (1055.0, -616.0), (1128.0, -650.0), (1205.0, -692.0), (1262.0, -724.0),
+        (1325.0, -766.0), (1380.0, -802.0), (1435.0, -830.0), (1475.0, -836.0),
+        (1545.0, -808.0), (1625.0, -782.0), (1715.0, -768.0), (1815.0, -764.0),
     ]
-    _add_sloped_beach_ribbon(bm_sand, main_crescent, inland_w=32.0, offshore_w=24.0, z_inland=0.58, z_shore=-0.04, z_offshore=-1.10, mat_index=0, mat_foam=2)
+    _add_sloped_beach_ribbon(bm_sand, main_crescent, inland_w=46.0, offshore_w=26.0, z_inland=0.72, z_shore=0.40, z_offshore=-1.10, mat_index=0, mat_foam=2)
 
     east_beach = [
-        (1660.0, -764.0), (1706.0, -772.0), (1756.0, -784.0), (1815.0, -804.0), (1865.0, -818.0), (1904.0, -830.0),
+        (1815.0, -764.0), (1860.0, -766.0), (1898.0, -768.0),
     ]
-    _add_sloped_beach_ribbon(bm_sand, east_beach, inland_w=26.0, offshore_w=22.0, z_inland=0.54, z_shore=-0.04, z_offshore=-1.05, mat_index=0, mat_foam=2)
+    _add_sloped_beach_ribbon(bm_sand, east_beach, inland_w=24.0, offshore_w=20.0, z_inland=0.64, z_shore=0.38, z_offshore=-1.05, mat_index=0, mat_foam=2)
 
     # Craggy angular faceted Baltic granite boulder groynes, seawall armor & shoreline riprap clusters (ZERO smooth potatoes!)
     groyne_lines = [
@@ -4952,13 +5033,13 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             bm_alleys,
             [(sx + 18.0 * math.cos(ang), sy + 18.0 * math.sin(ang)),
              (sx + 114.0 * math.cos(ang), sy + 114.0 * math.sin(ang))],
-            3.2,
+            2.2,
             z_top_fn=lambda x, y: 0.58,
             z_bot_fn=lambda x, y, zt: 0.25,
             mat_index=0,
         )
 
-    # Actual OSM pedestrian alleys inside Park 300-letiya
+    # Actual OSM pedestrian alleys inside Park 300-letiya (refined natural 2.3m width -> crisp, not chalky!)
     for pw in (wf_data or {}).get("pedestrian_ways", []):
         p_pts = pw.get("pts_xy") or []
         if len(p_pts) < 2:
@@ -4966,7 +5047,7 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         if not all(650.0 <= q[0] <= 1850.0 and -860.0 <= q[1] <= -200.0 for q in p_pts):
             continue
         _add_extruded_strip(
-            bm_alleys, _simplify_polyline(p_pts, min_step=5.0), 1.9,
+            bm_alleys, _simplify_polyline(p_pts, min_step=5.0), 1.15,
             z_top_fn=lambda x, y: 0.54,
             z_bot_fn=lambda x, y, zt: 0.15,
             mat_index=0,
@@ -5139,11 +5220,38 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                         and math.hypot(jx - 1406.8, jy - (-443.6)) > 30.0
                     ):
                         sd = _det_hash(jx, jy, salt=53)
-                        t_mode = "pine" if sd > 0.62 else "birch"
+                        t_mode = "pine" if sd > 0.58 else "birch"
                         _add_organic_foliage_cluster(bm_trees, jx, jy, 0.35, sd, mode=t_mode, mat_pine=0, mat_birch=1, mat_bark=2)
                         tree_count += 1
-                gy += 16.0
-            gx += 16.0
+                gy += 10.5
+            gx += 10.5
+
+    # Sprint 50: Dense lush mature woodland groves filling ALL green lawn sectors of Park 300-letiya (matches real forested satellite photo!)
+    for pti_l in range(950):
+        jx = 640.0 + 1040.0 * _det_hash(float(pti_l), 13.0, salt=781)
+        jy = -775.0 + 575.0 * _det_hash(float(pti_l), 27.0, salt=782)
+        # Strictly inside Park 300-letiya triangular green boundary (south of Primorskiy Prospekt, north of sandy beach, west of Piterland!)
+        y_north_p3 = -210.0 - 0.295 * (jx - 640.0)
+        y_south_p3 = -425.0 - 0.39 * max(0.0, jx - 640.0) if jx <= 1450.0 else (-740.0 + 0.16 * (jx - 1450.0))
+        if jy > y_north_p3 - 14.0 or jy < y_south_p3 + 22.0:
+            continue
+        if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 155.0:
+            continue
+        if (
+            math.hypot(jx - lx, jy - ly) <= 54.0
+            or math.hypot(jx - sx, jy - sy) <= 26.0
+            or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 36.0
+            or math.hypot(jx - 1225.2, jy - (-395.1)) <= 32.0
+            or math.hypot(jx - 1015.0, jy - (-455.0)) <= 26.0
+            or math.hypot(jx - 1406.8, jy - (-443.6)) <= 30.0
+        ):
+            continue
+        # Keep Central Trident Axis & left/right rays clear
+        if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 16.0:
+            continue
+        sd_l = _det_hash(jx, jy, salt=783)
+        _add_organic_foliage_cluster(bm_trees, jx, jy, 0.42, sd_l, mode=("pine" if sd_l > 0.52 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
+        tree_count += 1
 
     obj_trees = _finalize_bmesh_obj(
         bm_trees, "Mesh_SPB_Park300_Trees", "SPB_Park300_Trees",
@@ -5245,12 +5353,12 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                         _add_strut(bm_flags, (p0_b[0] + nx_b * (sd_b * 0.94), p0_b[1] + ny_b * (sd_b * 0.94), zr_b),
                                    (p1_b[0] + nx_b * (sd_b * 0.94), p1_b[1] + ny_b * (sd_b * 0.94), zr_b), radius=0.042, segments=4, mat_index=2)
 
-    # 3 Monumental 179.5m Flagpoles DEAD-CENTER on Exact OpenStreetMap Surveyed Hydro-Pier Islands (Photo #3 10cm accuracy!)
+    # 3 Monumental 179.5m Flagpoles DEAD-CENTER on Exact OpenStreetMap Surveyed Hydro-Pier Islands (Photo #3 10cm accuracy, flags streaming WNW!)
     flag_specs = [
-        # (x, y, flag_mat_idx, wind_yaw)
-        (579.6, -413.7, 4, 0.65),    # West Pier (OSM way/1426773314): Russian Empire Black/Gold/White
-        (831.7, -696.1, 5, 0.68),    # Center Pier (OSM way/1426773299, Sobakina Otmel): USSR Crimson Banner
-        (1447.6, -913.4, 3, 0.62),   # East Pier (OSM way/1426773292): Russian Federation Tricolor
+        # (x, y, flag_mat_idx, wind_yaw) — wind_yaw=2.55 rad (~146 deg WNW over Gulf, exact match to Photo #3!)
+        (579.6, -413.7, 4, 2.55),    # West Pier (OSM way/1426773314): Russian Empire Black/Gold/White
+        (831.7, -696.1, 5, 2.58),    # Center Pier (OSM way/1426773299, Sobakina Otmel): USSR Crimson Banner
+        (1447.6, -913.4, 3, 2.52),   # East Pier (OSM way/1426773292): Russian Federation Tricolor
     ]
     for fx, fy, flag_mat_idx, wyaw in flag_specs:
         ux_f, uy_f = math.cos(wyaw), math.sin(wyaw)
@@ -10361,26 +10469,24 @@ def _build_vasilievsky_and_horizon_skyline(parent_col, mats, z_sampler):
             continue
         _add_hor_tree(ztx, zty, 0.52, 12.5 + 4.0 * _det_hash(ztx, zty, salt=737), 5.0, is_pine=(zti % 3 == 0), detailed=True)
 
-    # 5) Wooded Primorsky Waterfront Park strictly NORTH of the carved deep bay cove (ZERO lawn slab floating over water!)
-    _add_box_prim(bm_hor, (2045.0, -518.0, 0.38), (240.0, 200.0, 0.28), yaw=0.0, mat_index=13)   # West bank around Tri Vetra
-    _add_box_prim(bm_hor, (2345.0, -492.0, 0.38), (370.0, 175.0, 0.28), yaw=0.0, mat_index=13)   # North wooded cove bank (Y >= -580!)
+    # 5) Natural Organic Wooded Coastal Cove Belt between Piterland, Tri Vetra & Mistral (ZERO artificial 90-deg green rectangle carpet!)
     osm_prim_excl = (
         (1938.0, 2136.0, -640.0, -525.0),  # Tri Vetra / waterfront block
         (2355.0, 2425.0, -560.0, -502.0),  # Small lakeside pavilion building
         (2525.0, 2715.0, -602.0, -430.0),  # Mistral / Briz / Norte
     )
-    for pwi in range(170):
-        tx_pw = 1925.0 + 595.0 * _det_hash(float(pwi), 29.0, salt=711)
-        ty_pw = -615.0 + 205.0 * _det_hash(float(pwi), 41.0, salt=712)
-        if ty_pw < _polyline_y_at_x(tx_pw, prim_shore_pts) + 18.0:
+    for pwi in range(420):
+        tx_pw = 1915.0 + 625.0 * _det_hash(float(pwi), 29.0, salt=711)
+        ty_pw = -630.0 + 230.0 * _det_hash(float(pwi), 41.0, salt=712)
+        if ty_pw < _polyline_y_at_x(tx_pw, prim_shore_pts) + 14.0:
             continue  # Strictly north of carved deep bay cove water!
         if any(x0 <= tx_pw <= x1 and y0 <= ty_pw <= y1 for x0, x1, y0, y1 in osm_prim_excl):
             continue
         _add_hor_tree(
-            tx_pw, ty_pw, 0.52,
-            12.0 + 4.5 * _det_hash(tx_pw, ty_pw, salt=713),
-            4.8 + 1.8 * _det_hash(tx_pw, ty_pw, salt=714),
-            is_pine=(pwi % 3 == 0),
+            tx_pw, ty_pw, 0.36,
+            13.0 + 5.5 * _det_hash(tx_pw, ty_pw, salt=713),
+            5.6 + 2.4 * _det_hash(tx_pw, ty_pw, salt=714),
+            is_pine=(pwi % 2 == 0),
             detailed=True,
         )
 

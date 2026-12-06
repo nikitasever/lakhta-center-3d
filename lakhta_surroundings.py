@@ -1586,9 +1586,9 @@ def _build_smooth_height_sampler(osm_data, wf_data=None):
                 t_wx = min(1.0, max(0.0, (-1400.0 - x) / 240.0))
                 water_mask *= 1.0 - (0.5 - 0.5 * math.cos(math.pi * t_wg)) * (0.5 - 0.5 * math.cos(math.pi * t_wx))
 
-        # Carve open Elagin Fairway bay (`Елагинский фарватер`) seamlessly into Gulf water (-0.60m)
-        # strictly SOUTH of Tri Vetra/Mistral (Y <= -635) & NORTH of Krestovsky (Y >= -1145), ZERO mud dam!
-        el_carve = _elagin_bay_carve(x, y)
+        # Carve open Elagin Fairway bay (`Елагинский фарватер`) & Park 300-letiya offshore Gulf waters seamlessly below -0.60m
+        # Eliminates 120m brown mud aprons around all 3 flagpoles, south of Piterland & inside Lakhta East Harbor inlet!
+        el_carve = max(_elagin_bay_carve(x, y), _park300_shore_carve(x, y))
         if el_carve > 0.0:
             water_mask *= (1.0 - el_carve)
 
@@ -1617,6 +1617,59 @@ def _kotlin_height(x, y):
         return 1.0
     t = (1.25 - r) / 0.50
     return 0.5 - 0.5 * math.cos(math.pi * t)
+
+
+def _park300_shore_carve(x, y):
+    """Returns 0..1 water-carve mask (Sprint 50) keeping deep blue Gulf of Finland water cleanly right up to
+    Park 300-letiya's real golden sandy beach, Piterland waterfront & Lakhta East Harbor inlet:
+    - Eliminates the 120m brown mud aprons protruding around all 3 offshore 179.5m flagpole islands!
+    - Eliminates the 150m brown mud shoal south of Piterland (`X=1460..1850`)!
+    - Carves the real deep-blue Lakhta East Lagoon channel between Lakhta Center & Lakhta Plaza / Smotrovaya!
+    Uses smooth 68m cosine shoreline ramps so ENV_03 dz stays < 1.15m (< 1.50m) on every 20.4m z16 quad."""
+    if x < 240.0 or x > 1920.0 or y > 165.0 or y < -1320.0:
+        return 0.0
+    m = 0.0
+
+    # 1. Clean East Lakhta Lagoon / Harbor Channel (between Lakhta Peninsula X~235 and Lakhta Plaza / Smotrovaya X~440)
+    if 240.0 <= x <= 520.0 and y <= 160.0:
+        # West bank stays outside Hero Peninsula (X >= 250); east bank curves gently SE from (415, 110) -> (455, -80) -> (540, -250)
+        if y >= -80.0:
+            x_east = 415.0 + max(0.0, (110.0 - y) / 190.0) * 40.0
+        else:
+            x_east = 455.0 + min(1.0, max(0.0, (-80.0 - y) / 280.0)) * 135.0
+        if x < x_east + 68.0:
+            fy_in = 1.0 if y <= 92.0 else (0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (160.0 - y) / 68.0))))
+            fx_e = 1.0 if x <= x_east else (0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (x_east + 68.0 - x) / 68.0))))
+            fx_w = 1.0 if x >= 305.0 else (0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (x - 240.0) / 65.0))))
+            m = max(m, fx_w * fx_e * fy_in)
+
+    # 2. Park 300-letiya Real Sandy Beach & Piterland Waterfront Shoreline Curve (X=450..1890)
+    # Everything south of y_sh(x) smoothly transitions into deep dark-blue Gulf water (all 3 flagpole piers sit in clean open sea!)
+    if 430.0 <= x <= 1900.0 and y <= -180.0:
+        p300_pts = (
+            (430.0, -200.0), (520.0, -295.0), (635.0, -405.0), (725.0, -478.0),
+            (845.0, -542.0), (945.0, -562.0), (1085.0, -622.0), (1245.0, -708.0),
+            (1385.0, -792.0), (1470.0, -828.0), (1625.0, -782.0), (1765.0, -762.0),
+            (1900.0, -758.0),
+        )
+        y_sh = p300_pts[-1][1]
+        for i in range(len(p300_pts) - 1):
+            x0, y0 = p300_pts[i]
+            x1, y1 = p300_pts[i + 1]
+            if x0 <= x <= x1:
+                t = (x - x0) / max(1e-6, x1 - x0)
+                y_sh = y0 + t * (y1 - y0)
+                break
+        if y < y_sh + 68.0:
+            fy = 1.0 if y <= y_sh else (0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (y_sh + 68.0 - y) / 68.0))))
+            fx = 1.0
+            if x < 498.0:
+                fx = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (x - 430.0) / 68.0)))
+            elif x > 1832.0:
+                fx = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, (1900.0 - x) / 68.0)))
+            m = max(m, fx * fy)
+
+    return m
 
 
 def _elagin_bay_carve(x, y):
