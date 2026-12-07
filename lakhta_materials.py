@@ -20617,10 +20617,13 @@ def _apply_real_pbr_to_mat(
     # Samples rotated 37-deg macro 2K photo, normalizes luminance around 1.0 (0.58..1.42), and MULTIPLIES onto crisp micro 2K photo.
     _dual_scale_sets = {
         "beach_sand": ("beach_sand", 5.8, 0.42),
+        "baltic_fine_sand": ("baltic_fine_sand", 5.6, 0.36),
         "granite_light": ("concrete_raw", 4.6, 0.32),
+        "plaza_concrete_pale": ("concrete_raw", 5.2, 0.24),
         "granite_dark": ("concrete_raw", 4.8, 0.30),
         "paver_stone": ("concrete_raw", 5.2, 0.32),
         "park_grass": ("forest_ground", 6.2, 0.44),
+        "park_meadow_grass": ("forest_ground", 5.8, 0.44),
         "stadium_turf": ("forest_ground", 6.4, 0.46),
         "asphalt_road": ("concrete_raw", 5.2, 0.28),
         "urban_ground": ("concrete_raw", 5.4, 0.32),
@@ -20680,10 +20683,13 @@ def _apply_real_pbr_to_mat(
     # Luminance-preserving photographic color calibration (ZERO opaque MIX fog on ground/stone sets!)
     _photo_ground_hsv = {
         "beach_sand": (0.506, 1.24, 1.52, (1.10, 0.99, 0.80)),
+        "baltic_fine_sand": (0.504, 1.18, 1.54, (1.12, 1.00, 0.82)),
         "granite_light": (0.500, 0.16, 1.88, (1.02, 1.04, 1.07)),
+        "plaza_concrete_pale": (0.500, 0.22, 1.52, (1.04, 1.04, 1.05)),
         "granite_dark": (0.500, 0.22, 1.18, (0.94, 0.96, 1.00)),
         "paver_stone": (0.500, 0.28, 1.68, (1.02, 1.02, 1.04)),
         "stadium_turf": (0.562, 1.72, 1.38, (0.76, 1.26, 0.56)),
+        "park_meadow_grass": (0.556, 1.62, 1.34, (0.82, 1.24, 0.56)),
         "park_grass": (0.558, 1.62, 1.34, (0.78, 1.22, 0.58)),
     }
     if set_name in _photo_ground_hsv and not blend_existing_color:
@@ -20742,53 +20748,53 @@ def _apply_real_pbr_to_mat(
         mr_m.inputs["To Max"].default_value = min(1.35, 1.0 + macro_breakup * 0.55)
         links.new(mac_n.outputs["Fac"], mr_m.inputs["Value"])
 
-        # Organic sun-dappled mowed summer park grass modulation (preserves real 2K turf photo contrast while adding straw/clover/shade patches!)
-        if set_name in ("park_grass", "stadium_turf"):
+        # Organic sun-dappled mowed summer park grass modulation (real golden-straw dry summer patches, crisp mowing stripes & lush shade!)
+        if set_name in ("park_grass", "stadium_turf", "park_meadow_grass"):
             n_g1 = nodes.new("ShaderNodeTexNoise")
             n_g1.location = (-860, 260)
-            n_g1.inputs["Scale"].default_value = 0.038
-            n_g1.inputs["Detail"].default_value = 6.5
-            n_g1.inputs["Roughness"].default_value = 0.68
+            n_g1.inputs["Scale"].default_value = 0.045
+            n_g1.inputs["Detail"].default_value = 7.5
+            n_g1.inputs["Roughness"].default_value = 0.72
             links.new(geom.outputs["Position"], n_g1.inputs["Vector"])
 
             n_g2 = nodes.new("ShaderNodeTexNoise")
             n_g2.location = (-860, 420)
-            n_g2.inputs["Scale"].default_value = 0.16
-            n_g2.inputs["Detail"].default_value = 5.5
-            n_g2.inputs["Roughness"].default_value = 0.72
+            n_g2.inputs["Scale"].default_value = 0.22
+            n_g2.inputs["Detail"].default_value = 6.5
+            n_g2.inputs["Roughness"].default_value = 0.76
             links.new(geom.outputs["Position"], n_g2.inputs["Vector"])
 
             w_mow = nodes.new("ShaderNodeTexWave")
             w_mow.wave_type = "BANDS"
             w_mow.bands_direction = "X"
             w_mow.location = (-860, 580)
-            w_mow.inputs["Scale"].default_value = 0.08
-            w_mow.inputs["Distortion"].default_value = 0.42
+            w_mow.inputs["Scale"].default_value = 0.14
+            w_mow.inputs["Distortion"].default_value = 0.28
             links.new(geom.outputs["Position"], w_mow.inputs["Vector"])
 
             g_ramp = nodes.new("ShaderNodeValToRGB")
             g_ramp.location = (-580, 320)
-            g_ramp.color_ramp.elements[0].position = 0.22
-            g_ramp.color_ramp.elements[0].color = (0.58, 0.78, 0.56, 1.0)
-            g_ramp.color_ramp.elements[1].position = 0.80
-            g_ramp.color_ramp.elements[1].color = (1.36, 1.18, 0.72, 1.0)
+            g_ramp.color_ramp.elements[0].position = 0.26
+            g_ramp.color_ramp.elements[0].color = (0.48, 0.74, 0.44, 1.0)
+            g_ramp.color_ramp.elements[1].position = 0.74
+            g_ramp.color_ramp.elements[1].color = (1.58, 1.28, 0.64, 1.0)
             g_mid = g_ramp.color_ramp.elements.new(0.50)
-            g_mid.color = (0.96, 1.04, 0.90, 1.0)
+            g_mid.color = (0.94, 1.04, 0.86, 1.0)
             mx_gn = nodes.new("ShaderNodeMix"); mx_gn.data_type = "FLOAT"; mx_gn.location = (-700, 320)
-            mx_gn.inputs[0].default_value = 0.38
+            mx_gn.inputs[0].default_value = 0.42
             links.new(n_g1.outputs["Fac"], mx_gn.inputs[2])
             links.new(n_g2.outputs["Fac"], mx_gn.inputs[3])
             links.new(mx_gn.outputs[0], g_ramp.inputs["Fac"])
 
             # Multiplicative meadow patch variation preserves 100% of real 2K turf + forest_ground photo detail!
             mx_gc = nodes.new("ShaderNodeMix"); mx_gc.data_type = "RGBA"; mx_gc.blend_type = "MULTIPLY"; mx_gc.location = (-360, 260)
-            mx_gc.inputs[0].default_value = 0.88
+            mx_gc.inputs[0].default_value = 0.92
             links.new(col_soc, mx_gc.inputs[6])
             links.new(g_ramp.outputs["Color"], mx_gc.inputs[7])
 
             mr_mow = nodes.new("ShaderNodeMapRange"); mr_mow.clamp = True; mr_mow.location = (-580, 580)
-            mr_mow.inputs["To Min"].default_value = 0.89
-            mr_mow.inputs["To Max"].default_value = 1.11
+            mr_mow.inputs["To Min"].default_value = 0.86
+            mr_mow.inputs["To Max"].default_value = 1.14
             links.new(w_mow.outputs["Fac"], mr_mow.inputs["Value"])
 
             mx_mow = nodes.new("ShaderNodeMix"); mx_mow.data_type = "RGBA"; mx_mow.blend_type = "MULTIPLY"; mx_mow.location = (-160, 260)
@@ -20825,7 +20831,7 @@ def _apply_real_pbr_to_mat(
             links.new(col_soc, mx_bl_c.inputs[6])
             links.new(mr_bl_c.outputs["Result"], mx_bl_c.inputs[7])
             col_soc = mx_bl_c.outputs[2]
-        elif set_name == "beach_sand":
+        elif set_name in ("beach_sand", "baltic_fine_sand"):
             n_sd = nodes.new("ShaderNodeTexNoise")
             n_sd.location = (-860, 260)
             n_sd.inputs["Scale"].default_value = 0.055
@@ -21009,7 +21015,7 @@ def _apply_real_pbr_to_mat(
         if norm_in.is_linked:
             orig_norm = norm_in.links[0].from_socket
             links.new(orig_norm, bump.inputs["Normal"])
-        if set_name in ("park_grass", "stadium_turf"):
+        if set_name in ("park_grass", "stadium_turf", "park_meadow_grass"):
             # Chain razor-crisp spiky 3D grass-blade micro-relief (Voronoi tufts Scale=18 + sharp blades Scale=62) so grass NEVER looks smooth!
             vor_bl = nodes.new("ShaderNodeTexVoronoi")
             vor_bl.location = (-580, -1120)
@@ -21055,7 +21061,7 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         # 2. Light St. Petersburg Granite Plazas & Promenades
         ("promenade_granite", "granite_light", 4.8, (0.60, 0.56, 0.52), 0.25, 0.92, 0.55, 0.38, 0.68, 0.18, False, None),
         ("plaza_granite_radial", "granite_light", 5.2, (0.58, 0.55, 0.52), 0.24, 0.90, 0.52, 0.38, 0.66, 0.16, False, None),
-        ("park300_granite_warm", "granite_light", 4.6, (0.68, 0.69, 0.70), 0.0, 1.05, 0.68, 0.48, 0.84, 0.28, False, None),
+        ("park300_granite_warm", "plaza_concrete_pale", 4.8, (0.76, 0.77, 0.78), 0.0, 1.08, 0.54, 0.56, 0.88, 0.24, False, None),
         ("hercules_striped_granite", "granite_light", 4.5, (0.56, 0.54, 0.52), 0.22, 0.88, 0.50, 0.40, 0.70, 0.16, False, None),
         ("east_pavilion_stone", "granite_light", 4.2, (0.66, 0.63, 0.59), 0.22, 0.95, 0.48, 0.44, 0.72, 0.14, False, None),
         # 3. Dark Granite Seawalls & Curbs
@@ -21066,12 +21072,12 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         ("park300_rapakivi_granite", "granite_rapakivi", 4.2, (0.42, 0.24, 0.19), 0.34, 0.86, 0.55, 0.30, 0.62, 0.14, False, None),
         ("victory_fountain_granite", "granite_rapakivi", 3.8, (0.44, 0.25, 0.20), 0.34, 0.88, 0.52, 0.28, 0.58, 0.12, False, None),
         ("station_granite_red", "granite_rapakivi", 4.2, (0.40, 0.22, 0.18), 0.32, 0.86, 0.52, 0.32, 0.62, 0.14, False, None),
-        # 5. Dual-Scale Real 2K Golden Baltic Beach Sand (100% real pebble/sand photo contrast, ZERO mirror clearcoat!)
-        ("park300_beach_sand", "beach_sand", 3.4, (0.90, 0.72, 0.42), 0.0, 1.04, 0.78, 0.84, 0.98, 0.28, False, -0.36),
-        ("sandy_beach", "beach_sand", 3.8, (0.88, 0.70, 0.40), 0.0, 1.02, 0.78, 0.84, 0.98, 0.28, False, -0.36),
-        # 6. Dual-Scale Real 2K Living Summer Park Lawns (`stadium_turf` + `forest_ground` macro + spiky blade relief + velvet sheen!)
-        ("promenade_lawn", "stadium_turf", 2.6, (0.145, 0.305, 0.046), 0.0, 1.02, 0.88, 0.86, 0.98, 0.28, False, None),
-        ("terrain_biome_grass", "stadium_turf", 3.6, (0.135, 0.285, 0.044), 0.0, 1.00, 0.85, 0.86, 0.98, 0.30, False, None),
+        # 5. Dual-Scale Real 2K Golden Fine Baltic Beach Sand (`dense_sand`, matte dry sand, ZERO mirror clearcoat!)
+        ("park300_beach_sand", "baltic_fine_sand", 3.6, (0.90, 0.72, 0.42), 0.0, 1.04, 0.72, 0.86, 0.98, 0.26, False, -0.36),
+        ("sandy_beach", "baltic_fine_sand", 4.0, (0.88, 0.70, 0.40), 0.0, 1.02, 0.72, 0.86, 0.98, 0.26, False, -0.36),
+        # 6. Dual-Scale Real 2K Living Summer Park Lawns (`grass_ground` + `forest_ground` macro + straw/mowing stripes + 3D grass carpet!)
+        ("promenade_lawn", "park_meadow_grass", 3.0, (0.145, 0.305, 0.046), 0.0, 0.80, 0.88, 0.86, 0.98, 0.30, False, None),
+        ("terrain_biome_grass", "park_meadow_grass", 4.0, (0.135, 0.285, 0.044), 0.0, 0.84, 0.85, 0.86, 0.98, 0.32, False, None),
         # 7. Urban Courtyard Ground, Gravel & Park Towpaths
         ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
         ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),

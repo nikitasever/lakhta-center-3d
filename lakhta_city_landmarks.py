@@ -4905,6 +4905,19 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         z_bot_fn=lambda x, y, zt: -0.25,
         mat_index=0,
     )
+    # Architectural raised granite curbstone (`поребрик`) framing inner inland edge of beachfront promenade (zero knife-edge cut into lawn!)
+    inland_curb_pts = []
+    for wi_c, (wx_c, wy_c) in enumerate(walk_res):
+        p_n = walk_res[min(len(walk_res) - 1, wi_c + 1)] if wi_c + 1 < len(walk_res) else walk_res[max(0, wi_c - 1)]
+        dx_c, dy_c = (p_n[0] - wx_c, p_n[1] - wy_c) if wi_c + 1 < len(walk_res) else (wx_c - p_n[0], wy_c - p_n[1])
+        dl_c = max(1e-4, math.hypot(dx_c, dy_c))
+        inland_curb_pts.append((wx_c + (-dy_c / dl_c) * 4.85, wy_c + (dx_c / dl_c) * 4.85))
+    _add_extruded_strip(
+        bm_alleys, inland_curb_pts, 0.22,
+        z_top_fn=lambda x, y: 0.68,
+        z_bot_fn=lambda x, y, zt: 0.35,
+        mat_index=1,
+    )
     # Stepped granite promenade seawall rail & beach-access stairs along beachfront walk
     for wi in range(len(walk_res) - 1):
         p0, p1 = walk_res[wi], walk_res[wi + 1]
@@ -4995,7 +5008,18 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
 
     # Central Trident Axis -> Lighthouse Plaza -> Shoreline Balcony + Left & Right Trident Rays
     lx, ly = PARK300_LIGHTHOUSE_XY
-    _add_disc_prism(bm_alleys, lx, ly, 46.0, 45.5, -0.25, 0.68, segments=36, mat_side=1, mat_top=0)
+    _add_disc_prism(bm_alleys, lx, ly, 46.0, 45.5, -0.25, 0.68, segments=48, mat_side=1, mat_top=0)
+    # Raised St. Petersburg granite perimeter curbstone (`поребрик`) encircling Lighthouse Plaza (R=46.0m, Z=0.73m)
+    plaza_curb_ring = [
+        (lx + 46.05 * math.cos(2.0 * math.pi * ki / 64.0), ly + 45.55 * math.sin(2.0 * math.pi * ki / 64.0))
+        for ki in range(65)
+    ]
+    _add_extruded_strip(
+        bm_alleys, plaza_curb_ring, 0.22,
+        z_top_fn=lambda x, y: 0.73,
+        z_bot_fn=lambda x, y, zt: 0.35,
+        mat_index=1,
+    )
     trident_rays = [
         ([north_sq_xy, (1225.2, -395.1), (1252.0, -512.0), (lx, ly), (1276.0, -688.0)], 9.8),
         ([north_sq_xy, (1085.0, -355.0), (1015.0, -455.0), (922.0, -545.0)], 5.6),
@@ -5073,12 +5097,20 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             mat_index=0,
         )
 
-    # Actual OSM pedestrian alleys inside Park 300-letiya (refined natural 2.3m width -> crisp, not chalky!)
+    # Actual OSM pedestrian alleys inside Park 300-letiya (filter out isolated dead-end stubs & stray lawn fragments!)
     for pw in (wf_data or {}).get("pedestrian_ways", []):
         p_pts = pw.get("pts_xy") or []
         if len(p_pts) < 2:
             continue
         if not all(650.0 <= q[0] <= 1850.0 and -860.0 <= q[1] <= -200.0 for q in p_pts):
+            continue
+        poly_len = sum(math.hypot(p_pts[k + 1][0] - p_pts[k][0], p_pts[k + 1][1] - p_pts[k][1]) for k in range(len(p_pts) - 1))
+        if poly_len < 34.0:
+            continue
+        # Keep the iconic open sunlit lawn immediately south/southeast of Lighthouse Plaza completely unobstructed (matches real photo!)
+        mx_pw = sum(q[0] for q in p_pts) / len(p_pts)
+        my_pw = sum(q[1] for q in p_pts) / len(p_pts)
+        if 1255.0 <= mx_pw <= 1395.0 and -745.0 <= my_pw <= -615.0 and poly_len < 95.0:
             continue
         _add_extruded_strip(
             bm_alleys, _simplify_polyline(p_pts, min_step=5.0), 1.15,
@@ -5219,10 +5251,9 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         parent_col, [mat_rapakivi, mat_granite_dark, mat_mullion, mat_lamp, mat_cove, mat_water_fnt, mat_bronze, mat_granite_rad, mat_spray], stage=1,
     )
 
-    # --- 4. PARK 300-LETIYA ORGANIC TREE GROVES ---
-    bm_trees = bmesh.new()
-    # mats: [0=pine, 1=birch, 2=bark]
-    tree_count = 0
+    # --- 4. PARK 300-LETIYA REAL CC0 BOTANICAL TREES, SHRUBS & 230,000-CLUMP 3D GRASS CARPET (Geometry Nodes Instancing!) ---
+    tree_specs = []   # (x, y, z, scale_xyz, yaw_rad)
+    shrub_specs = []  # (x, y, z, scale_xyz, yaw_rad)
     for pg in osm_data.get("parks_vegetation", {}).get("polygons", []):
         if pg.get("kind") not in ("forest", "wood"):
             continue
@@ -5244,7 +5275,6 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                 jx = gx + (_det_hash(gx, gy, salt=51) - 0.5) * 9.0
                 jy = gy + (_det_hash(gx, gy, salt=52) - 0.5) * 9.0
                 if _signed_dist_poly(jx, jy, pts) <= -2.5:
-                    # Keep clear of Lighthouse Plaza/Colonnade, Trident avenues/fountains & star center
                     if (
                         math.hypot(jx - lx, jy - ly) > 54.0
                         and math.hypot(jx - sx, jy - sy) > 26.0
@@ -5254,26 +5284,21 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                         and math.hypot(jx - 1406.8, jy - (-443.6)) > 30.0
                     ):
                         sd = _det_hash(jx, jy, salt=53)
-                        t_mode = "pine" if sd > 0.58 else "birch"
-                        _add_organic_foliage_cluster(bm_trees, jx, jy, 0.35, sd, mode=t_mode, mat_pine=0, mat_birch=1, mat_bark=2)
-                        tree_count += 1
-                gy += 10.5
-            gx += 10.5
+                        sc = 1.85 + 1.25 * _det_hash(jx, jy, salt=54)
+                        tree_specs.append((jx, jy, 0.36, (sc, sc, sc * (0.92 + 0.18 * sd)), sd * math.tau))
+                gy += 11.5
+            gx += 11.5
 
-    # Sprint 56: Naturalistic Billowing Interlocking Woodland Groves & Open Meadow Clearings (1-to-1 w/ Real Photo 2!)
-    # Instead of scattered isolated lollipop pins, cluster mature broadleaf groves tightly along woodland belts while preserving real open sunny lawns!
+    # Naturalistic interlocking woodland groves & open meadow clearings (1-to-1 w/ Real Photo 2!)
     grove_hubs = [
-        # Primorskiy Prospekt lush green noise-buffer forest belt (right side of Photo 2)
         (760.0, -235.0, 58.0), (885.0, -255.0, 62.0), (1020.0, -275.0, 65.0),
         (1125.0, -305.0, 52.0), (1295.0, -345.0, 65.0), (1435.0, -405.0, 68.0), (1565.0, -495.0, 62.0),
-        # Dense central-east & central-west interlocking woodland groves framing central avenue & Lighthouse Plaza (Photo 2 center!)
         (820.0, -425.0, 68.0), (960.0, -445.0, 64.0), (1095.0, -475.0, 66.0),
         (1145.0, -565.0, 54.0), (1365.0, -565.0, 66.0), (1485.0, -645.0, 70.0), (1585.0, -645.0, 56.0),
-        # Iconic dense tree wall directly behind Lighthouse Column & Fountain (Photo 1 background!)
         (1205.0, -540.0, 38.0), (1275.0, -525.0, 42.0), (1335.0, -555.0, 40.0),
     ]
     for gi_h, (hcx, hcy, hrad) in enumerate(grove_hubs):
-        n_cl = int(hrad * 0.62)
+        n_cl = int(hrad * 0.78)
         for ti_g in range(n_cl):
             ang_g = _det_hash(float(gi_h * 100 + ti_g), 17.0, salt=811) * math.tau
             dist_g = hrad * (0.12 + 0.88 * (_det_hash(float(gi_h * 100 + ti_g), 29.0, salt=812) ** 0.62))
@@ -5297,11 +5322,10 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 14.0:
                 continue
             sd_l = _det_hash(jx, jy, salt=813)
-            _add_organic_foliage_cluster(bm_trees, jx, jy, 0.44, sd_l, mode=("pine" if sd_l > 0.80 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
-            tree_count += 1
+            sc = 2.20 + 1.35 * _det_hash(jx, jy, salt=814)
+            tree_specs.append((jx, jy, 0.38, (sc, sc, sc * (0.90 + 0.20 * sd_l)), sd_l * math.tau))
 
-    # Secondary natural scattered park specimen trees & blue spruce rows (bottom-left of Photo 2!)
-    for pti_l in range(520):
+    for pti_l in range(420):
         jx = 630.0 + 1020.0 * _det_hash(float(pti_l), 13.0, salt=781)
         jy = -775.0 + 575.0 * _det_hash(float(pti_l), 27.0, salt=782)
         y_north_p3 = -200.0 - 0.285 * (jx - 640.0)
@@ -5322,10 +5346,10 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 14.5:
             continue
         sd_l = _det_hash(jx, jy, salt=783)
-        _add_organic_foliage_cluster(bm_trees, jx, jy, 0.44, sd_l, mode=("pine" if sd_l > 0.76 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
-        tree_count += 1
+        sc = 1.70 + 1.25 * _det_hash(jx, jy, salt=784)
+        tree_specs.append((jx, jy, 0.38, (sc, sc, sc * (0.90 + 0.22 * sd_l)), sd_l * math.tau))
 
-    # 160 lush low flowering/green shrub clumps along Park 300 lawns & avenues (matches real ground-level Photo #3!)
+    # 160 natural multi-clump leafy meadow shrubs (ZERO smooth green plastic melon spheres!)
     for sbi in range(160):
         bx_s = 650.0 + 960.0 * _det_hash(float(sbi), 31.0, salt=791)
         by_s = -755.0 + 540.0 * _det_hash(float(sbi), 47.0, salt=792)
@@ -5337,73 +5361,159 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             continue
         if abs((bx_s - 1192.0) - 0.185 * (-236.0 - by_s)) < 13.0:
             continue
-        r_sh = 1.65 + 1.45 * _det_hash(bx_s, by_s, salt=793)
-        for ci_s in range(3):
-            ox_s = (_det_hash(bx_s + ci_s, by_s, salt=794) - 0.5) * r_sh * 1.4
-            oy_s = (_det_hash(bx_s, by_s + ci_s, salt=795) - 0.5) * r_sh * 1.4
-            _add_organic_blob(bm_trees, bx_s + ox_s, by_s + oy_s, 0.44 + r_sh * 0.42, r_sh * 0.85, r_sh * 0.78, r_sh * 0.55, mat_index=1, u_seg=8, v_rings=4, jitter_seed=float(sbi * 7 + ci_s))
+        for ci_s in range(4):
+            ox_s = (_det_hash(bx_s + ci_s, by_s, salt=794) - 0.5) * 2.8
+            oy_s = (_det_hash(bx_s, by_s + ci_s, salt=795) - 0.5) * 2.8
+            sc_s = 3.2 + 2.4 * _det_hash(bx_s + ci_s, by_s + ci_s, salt=796)
+            yaw_s = _det_hash(bx_s, by_s, salt=797 + ci_s) * math.tau
+            shrub_specs.append((bx_s + ox_s, by_s + oy_s, 0.40, (sc_s * 1.15, sc_s * 1.15, sc_s * 0.92), yaw_s))
 
-    obj_trees = _finalize_bmesh_obj(
-        bm_trees, "Mesh_SPB_Park300_Trees", "SPB_Park300_Trees",
-        parent_col, [mat_pine, mat_birch, mat_bark], stage=1,
-    )
-    if obj_trees:
-        obj_trees["park300_trees_count"] = tree_count
+    # Helper to compute exact beachfront promenade inland Y boundary for clean grass clipping
+    def _walk_inland_y(gx_q):
+        for k_w in range(len(walk_pts) - 1):
+            x0_w, y0_w = walk_pts[k_w]
+            x1_w, y1_w = walk_pts[k_w + 1]
+            if x0_w <= gx_q <= x1_w:
+                t_w = (gx_q - x0_w) / max(1e-4, x1_w - x0_w)
+                return y0_w + t_w * (y1_w - y0_w) + 5.6
+        return -999.0
 
-    # --- 4B. REAL 3D GEOMETRIC GRASS BLADE TUFTS ALONG LIGHTHOUSE PLAZA & PARK 300 LAWNS (zero smooth flat lawn!) ---
-    bm_grass3d = bmesh.new()
-    # mats: [0=lawn, 1=birch_tip]
-    def _add_grass_tuft_3d(bm_g, gx, gy, gz, h_t, seed_t):
-        for bi_g in range(4):
-            ang_b = seed_t * 6.283 + bi_g * 1.571 + (_det_hash(gx + bi_g, gy, salt=901) - 0.5) * 0.55
-            ca_b, sa_b = math.cos(ang_b), math.sin(ang_b)
-            px_b, py_b = -sa_b * 0.045, ca_b * 0.045
-            lean = h_t * (0.35 + 0.30 * _det_hash(gx, gy + bi_g, salt=902))
-            hb = h_t * (0.72 + 0.42 * _det_hash(gx + bi_g, gy + bi_g, salt=903))
-            v0 = bm_g.verts.new((gx - px_b, gy - py_b, gz - 0.02))
-            v1 = bm_g.verts.new((gx + px_b, gy + py_b, gz - 0.02))
-            v2 = bm_g.verts.new((gx + ca_b * lean, gy + sa_b * lean, gz + hb))
-            try:
-                f_b = bm_g.faces.new((v0, v1, v2))
-                f_b.material_index = 1 if (bi_g == 0 and seed_t > 0.55) else 0
-            except ValueError:
-                pass
-
-    # Dense 3D grass carpet around Lighthouse Plaza perimeter & foreground (R=46..98m around (1265.5, -613.5), directly visible in s55_02!)
-    for gi_lh in range(3600):
-        ang_l = _det_hash(float(gi_lh), 11.0, salt=911) * math.tau
-        rad_l = 45.8 + 52.0 * (_det_hash(float(gi_lh), 23.0, salt=912) ** 0.72)
-        gx = lx + rad_l * math.cos(ang_l)
-        gy = ly + rad_l * math.sin(ang_l)
-        # Keep strictly north of beachfront promenade (on the green lawn, not on sand!)
-        y_sh_g = -425.0 - 0.385 * max(0.0, gx - 640.0) if gx <= 1450.0 else (-736.0 + 0.16 * (gx - 1450.0))
-        if gy < y_sh_g + 4.0:
+    # 280,000 wide overlapping sunlit photogrammetry 3D grass mats carpeting Park 300 lawns (100% seamless velvety turf, ZERO polka-dot gaps!)
+    grass_specs = []
+    # Tier A: Seamless overlapping hero turf carpet covering Lighthouse Plaza foreground, promenade border & SE lawn (1080..1480)
+    for gi_h in range(200000):
+        gx = 1080.0 + 400.0 * _det_hash(float(gi_h), 11.0, salt=911)
+        gy = -805.0 + 325.0 * _det_hash(float(gi_h), 23.0, salt=912)
+        if gy < _walk_inland_y(gx):
             continue
-        # Skip central trident granite alley (x ~ 1252..1276)
+        if math.hypot(gx - lx, gy - ly) < 46.2:
+            continue
         if abs((gx - 1192.0) - 0.185 * (-236.0 - gy)) < 10.2:
             continue
-        h_g = 0.14 + 0.16 * _det_hash(gx, gy, salt=913)
-        _add_grass_tuft_3d(bm_grass3d, gx, gy, 0.44, h_g, _det_hash(gx, gy, salt=914))
+        if math.hypot(gx - 1406.8, gy - (-443.6)) < 20.0:
+            continue
+        sc_xy = 3.60 + 2.10 * _det_hash(gx, gy, salt=913)
+        sc_z = 0.88 + 0.58 * _det_hash(gx, gy, salt=915)
+        yaw_g = _det_hash(gx, gy, salt=914) * math.tau
+        grass_specs.append((gx, gy, 0.42, (sc_xy, sc_xy, sc_z), yaw_g))
 
-    # Natural meadow grass tufts scattered along Park 300 lawn borders & around tree trunks (breaks straight lawn edges in s55_01!)
-    for gi_m in range(2200):
-        gx = 650.0 + 960.0 * _det_hash(float(gi_m), 37.0, salt=921)
-        gy = -755.0 + 545.0 * _det_hash(float(gi_m), 53.0, salt=922)
-        y_n_g = -205.0 - 0.285 * (gx - 640.0)
-        y_s_g = -425.0 - 0.385 * max(0.0, gx - 640.0) if gx <= 1450.0 else (-736.0 + 0.16 * (gx - 1450.0))
-        if gy > y_n_g - 10.0 or gy < y_s_g + 12.0:
+    # Tier B: Broad Park 300 meadow carpet across entire park (625..1645) for seamless drone & overview depth
+    for gi_m in range(85000):
+        gx = 625.0 + 1020.0 * _det_hash(float(gi_m), 37.0, salt=921)
+        gy = -795.0 + 605.0 * _det_hash(float(gi_m), 53.0, salt=922)
+        y_n_g = -196.0 - 0.285 * (gx - 640.0)
+        if gy > y_n_g - 6.0 or gy < _walk_inland_y(gx):
             continue
-        if math.hypot(gx - lx, gy - ly) < 47.0 or math.hypot(gx - PITERLAND_DOME_CENTER[0], gy - PITERLAND_DOME_CENTER[1]) < 152.0:
+        if math.hypot(gx - lx, gy - ly) < 46.5 or math.hypot(gx - PITERLAND_DOME_CENTER[0], gy - PITERLAND_DOME_CENTER[1]) < 150.0:
             continue
-        if abs((gx - 1192.0) - 0.185 * (-236.0 - gy)) < 11.0:
+        if math.hypot(gx - sx, gy - sy) < 23.0 or math.hypot(gx - north_sq_xy[0], gy - north_sq_xy[1]) < 33.0:
             continue
-        h_g = 0.18 + 0.22 * _det_hash(gx, gy, salt=923)
-        _add_grass_tuft_3d(bm_grass3d, gx, gy, 0.44, h_g, _det_hash(gx, gy, salt=924))
+        if abs((gx - 1192.0) - 0.185 * (-236.0 - gy)) < 10.5:
+            continue
+        if (
+            math.hypot(gx - 1225.2, gy - (-395.1)) < 23.0
+            or math.hypot(gx - 1015.0, gy - (-455.0)) < 19.0
+            or math.hypot(gx - 1406.8, gy - (-443.6)) < 20.0
+        ):
+            continue
+        sc_xy = 4.40 + 2.40 * _det_hash(gx, gy, salt=923)
+        sc_z = 0.95 + 0.65 * _det_hash(gx, gy, salt=925)
+        yaw_g = _det_hash(gx, gy, salt=924) * math.tau
+        grass_specs.append((gx, gy, 0.42, (sc_xy, sc_xy, sc_z), yaw_g))
 
-    _finalize_bmesh_obj(
-        bm_grass3d, "Mesh_SPB_Park300_Grass_3D", "SPB_Park300_Grass_3D",
-        parent_col, [mat_lawn, mat_birch], stage=1,
-    )
+    bot_blend = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets_botanical", "botanical_assets.blend")
+    used_real_botanical = False
+    if os.path.exists(bot_blend):
+        # Append lightweight CC0 Poly Haven botanical prototype collections (2.4 MB total) and keep them underground at Z=-250m
+        asset_col = bpy.data.collections.get("Park300_Botanical_Assets")
+        if asset_col is None:
+            asset_col = bpy.data.collections.new("Park300_Botanical_Assets")
+            parent_col.children.link(asset_col)
+        req_cols = ["PH_Trees", "PH_Shrubs", "PH_Grass", "PH_Tree_Sprigs_Hidden"]
+        missing_cols = [c for c in req_cols if bpy.data.collections.get(c) is None]
+        if missing_cols:
+            with bpy.data.libraries.load(bot_blend, link=False) as (d_from, d_to):
+                d_to.collections = [c for c in missing_cols if c in d_from.collections]
+            for c_app in d_to.collections:
+                if c_app is not None and c_app.name not in asset_col.children:
+                    asset_col.children.link(c_app)
+
+        col_ph_trees = bpy.data.collections.get("PH_Trees")
+        col_ph_shrubs = bpy.data.collections.get("PH_Shrubs")
+        col_ph_grass = bpy.data.collections.get("PH_Grass")
+        if col_ph_trees and col_ph_shrubs and col_ph_grass:
+            # Normalize PH_Tree_B height (3.69m -> 5.0m) to match PH_Tree_A (5.03m) and hide all prototypes cleanly underground at Z=-250m
+            for sub_c in (col_ph_trees, col_ph_shrubs, col_ph_grass, bpy.data.collections.get("PH_Tree_Sprigs_Hidden")):
+                if sub_c is None:
+                    continue
+                for po in sub_c.all_objects:
+                    po.location = (0.0, 0.0, -250.0)
+                    if po.name == "PH_Tree_B" and abs(po.scale.z - 1.0) < 0.05:
+                        po.scale = (1.35, 1.35, 1.35)
+
+            def _make_gn_scatter_obj(obj_name, specs, src_col, tilt_amp=0.05):
+                mesh = bpy.data.meshes.new(f"Mesh_{obj_name}")
+                coords = [(p[0], p[1], p[2]) for p in specs]
+                mesh.from_pydata(coords, [], [])
+                mesh.update()
+                # Store per-point scale & euler rotation as mesh point attributes (zero Python object overhead!)
+                attr_sc = mesh.attributes.new("inst_scale", "FLOAT_VECTOR", "POINT")
+                attr_rt = mesh.attributes.new("inst_rot", "FLOAT_VECTOR", "POINT")
+                sc_flat = []
+                rt_flat = []
+                for idx_p, p in enumerate(specs):
+                    sc_flat.extend(p[3])
+                    tx_r = (_det_hash(p[0], p[1], salt=601 + (idx_p % 17)) - 0.5) * 2.0 * tilt_amp
+                    ty_r = (_det_hash(p[1], p[0], salt=631 + (idx_p % 19)) - 0.5) * 2.0 * tilt_amp
+                    rt_flat.extend((tx_r, ty_r, p[4]))
+                attr_sc.data.foreach_set("vector", sc_flat)
+                attr_rt.data.foreach_set("vector", rt_flat)
+                obj_sc = bpy.data.objects.new(obj_name, mesh)
+                parent_col.objects.link(obj_sc)
+                obj_sc["construction_stage"] = 1
+
+                gn_mod = obj_sc.modifiers.new(f"GN_{obj_name}", "NODES")
+                nt_g = bpy.data.node_groups.new(f"GNTree_{obj_name}", "GeometryNodeTree")
+                nt_g.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+                nt_g.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+                gn_mod.node_group = nt_g
+                gi = nt_g.nodes.new("NodeGroupInput"); gi.location = (-600, 0)
+                go = nt_g.nodes.new("NodeGroupOutput"); go.location = (420, 0)
+                ci = nt_g.nodes.new("GeometryNodeCollectionInfo"); ci.location = (-360, -240)
+                ci.inputs[0].default_value = src_col
+                ci.inputs["Separate Children"].default_value = True
+                ci.inputs["Reset Children"].default_value = True
+                na_sc = nt_g.nodes.new("GeometryNodeInputNamedAttribute"); na_sc.data_type = "FLOAT_VECTOR"; na_sc.location = (-360, -440)
+                na_sc.inputs["Name"].default_value = "inst_scale"
+                na_rt = nt_g.nodes.new("GeometryNodeInputNamedAttribute"); na_rt.data_type = "FLOAT_VECTOR"; na_rt.location = (-360, -600)
+                na_rt.inputs["Name"].default_value = "inst_rot"
+                inst = nt_g.nodes.new("GeometryNodeInstanceOnPoints"); inst.location = (80, 0)
+                inst.inputs["Pick Instance"].default_value = True
+                nt_g.links.new(gi.outputs["Geometry"], inst.inputs["Points"])
+                nt_g.links.new(ci.outputs["Instances"], inst.inputs["Instance"])
+                nt_g.links.new(na_rt.outputs["Attribute"], inst.inputs["Rotation"])
+                nt_g.links.new(na_sc.outputs["Attribute"], inst.inputs["Scale"])
+                nt_g.links.new(inst.outputs["Instances"], go.inputs["Geometry"])
+                return obj_sc
+
+            obj_trees = _make_gn_scatter_obj("SPB_Park300_Trees", tree_specs, col_ph_trees, tilt_amp=0.045)
+            obj_trees["park300_trees_count"] = len(tree_specs)
+            _make_gn_scatter_obj("SPB_Park300_Shrubs", shrub_specs, col_ph_shrubs, tilt_amp=0.08)
+            _make_gn_scatter_obj("SPB_Park300_Grass_3D", grass_specs, col_ph_grass, tilt_amp=0.14)
+            used_real_botanical = True
+            print(f"[Park 300] Real CC0 GN Instancing: {len(tree_specs)} trees, {len(shrub_specs)} shrubs, {len(grass_specs)} 3D grass clumps!")
+
+    if not used_real_botanical:
+        bm_trees = bmesh.new()
+        for jx, jy, jz, _, yaw_t in tree_specs:
+            sd_f = yaw_t / math.tau
+            _add_organic_foliage_cluster(bm_trees, jx, jy, jz, sd_f, mode=("pine" if sd_f > 0.78 else "birch"), mat_pine=0, mat_birch=1, mat_bark=2)
+        obj_trees = _finalize_bmesh_obj(
+            bm_trees, "Mesh_SPB_Park300_Trees", "SPB_Park300_Trees",
+            parent_col, [mat_pine, mat_birch, mat_bark], stage=1,
+        )
+        if obj_trees:
+            obj_trees["park300_trees_count"] = len(tree_specs)
 
     # --- 5. VINTAGE CAST-IRON PARK LANTERNS & CURVED BEACHFRONT LAMP STRINGS ---
     bm_lamps = bmesh.new()
