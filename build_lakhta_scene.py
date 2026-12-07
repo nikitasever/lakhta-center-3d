@@ -140,8 +140,8 @@ def setup_compositor(scene):
             scene.view_layers[0].use_pass_mist = True
         if scene.world and hasattr(scene.world, "mist_settings"):
             scene.world.mist_settings.use_mist = True
-            scene.world.mist_settings.start = 1850.0
-            scene.world.mist_settings.depth = 13500.0
+            scene.world.mist_settings.start = 380.0
+            scene.world.mist_settings.depth = 4800.0
             scene.world.mist_settings.falloff = "QUADRATIC"
 
         ng = bpy.data.node_groups.get("Compositor")
@@ -173,10 +173,10 @@ def setup_compositor(scene):
         in_a, in_b = rgba_ins[0], rgba_ins[1]
         out_res = next(s for s in haze_mix.outputs if s.type == "RGBA")
 
-        # Keyframe Baltic aerial mist matched 1-to-1 to Sprint 54b azure horizon radiance
+        # Keyframe Baltic aerial mist matched 1-to-1 to sunny azure horizon & real drone aerial perspective
         haze_keys = [
-            (1, (0.50, 0.66, 0.84, 1.0)),
-            (1245, (0.50, 0.66, 0.84, 1.0)),
+            (1, (0.58, 0.73, 0.89, 1.0)),
+            (1245, (0.58, 0.73, 0.89, 1.0)),
             (1303, (0.82, 0.40, 0.18, 1.0)),
             (1365, (0.058, 0.095, 0.165, 1.0)),
             (1405, (0.022, 0.034, 0.058, 1.0)),
@@ -194,9 +194,9 @@ def setup_compositor(scene):
         if "Quality" in glare.inputs:
             glare.inputs["Quality"].default_value = "High"
         if "Threshold" in glare.inputs:
-            glare.inputs["Threshold"].default_value = 2.6
+            glare.inputs["Threshold"].default_value = 1.9
         if "Strength" in glare.inputs:
-            glare.inputs["Strength"].default_value = 0.22
+            glare.inputs["Strength"].default_value = 0.16
         if "Size" in glare.inputs:
             glare.inputs["Size"].default_value = 0.65
         if "Clamp" in glare.inputs:

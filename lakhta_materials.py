@@ -983,20 +983,20 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
     lang_open = _math_op(nodes, links, "MULTIPLY", lang_mr.outputs["Result"], wind_exp, loc=(-640, 180))
     foam_final = _math_op(nodes, links, "MAXIMUM", foam_mr.outputs["Result"], lang_open, loc=(-380, 320))
 
-    # --- REAL NEVA BAY OPTICAL ALBEDO (Deep Baltic Steel-Indigo -> Shallow Sandy-Peat Teal -> Lacy Surf Foam) ---
+    # --- REAL NEVA BAY OPTICAL ALBEDO (Nordic Baltic Steel-Blue -> Translucent Sandy Shallows -> Lacy Surf Foam) ---
     base_col = get_principled_socket(principled, "Base Color")
     if base_col:
-        c_deep = (0.006, 0.018, 0.032, 1.0) if is_lagoon else (0.0045, 0.014, 0.034, 1.0)
-        c_lane = (0.010, 0.026, 0.042, 1.0) if is_lagoon else (0.0085, 0.024, 0.048, 1.0)
+        c_deep = (0.008, 0.020, 0.034, 1.0) if is_lagoon else (0.009, 0.022, 0.038, 1.0)
+        c_lane = (0.014, 0.030, 0.046, 1.0) if is_lagoon else (0.016, 0.034, 0.054, 1.0)
         c_open = _mix_rgba(nodes, links, gust_ramp.outputs["Color"], c_deep, c_lane, loc=(-80, 560))
 
-        # Shallow Neva Bay peat/sandy coastal translucency near Park 300-letiya & Krestovsky beaches
-        c_shallow = (0.014, 0.034, 0.038, 1.0) if is_lagoon else (0.028, 0.048, 0.044, 1.0)
-        shallow_w = _math_op(nodes, links, "MULTIPLY", shallow_soc, 0.72, loc=(-80, 420))
+        # Shallow Neva Bay translucent sandy-amber coastal water near Park 300-letiya & Krestovsky beaches
+        c_shallow = (0.024, 0.042, 0.040, 1.0) if is_lagoon else (0.068, 0.072, 0.048, 1.0)
+        shallow_w = _math_op(nodes, links, "MULTIPLY", shallow_soc, 0.90, loc=(-80, 420))
         c_bathy = _mix_rgba(nodes, links, shallow_w, c_open, c_shallow, loc=(240, 480))
 
         # Blend lacy off-white Baltic surf foam on top
-        c_foam = (0.76, 0.80, 0.82, 1.0)
+        c_foam = (0.82, 0.85, 0.87, 1.0)
         c_final = _mix_rgba(nodes, links, foam_final, c_bathy, c_foam, loc=(580, 420))
         links.new(c_final, base_col)
 
@@ -2023,7 +2023,7 @@ def create_osm_city_building_material(name="Mat_OSM_City_Building") -> bpy.types
 
     blind_thresh = _mix_float(nodes, links, wn_win.outputs["Value"], 0.42, 0.88, loc=(320, -1380))
     has_blind = _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "GREATER_THAN", v_frac, blind_thresh, loc=(460, -1380)), _math_op(nodes, links, "GREATER_THAN", wn_win.outputs["Value"], 0.56, loc=(460, -1260)), loc=(600, -1320))
-    glass_cavity = _mix_rgba(nodes, links, has_blind, (0.015, 0.025, 0.040, 1.0), (0.075, 0.082, 0.090, 1.0), loc=(640, -1180))
+    glass_cavity = _mix_rgba(nodes, links, has_blind, (0.14, 0.22, 0.34, 1.0), (0.48, 0.49, 0.48, 1.0), loc=(640, -1180))
 
     # Roof tones (authentic St. Petersburg standing-seam zinc, muted moss-green, dark slate & iron-oxide)
     roof_ramp = nodes.new("ShaderNodeValToRGB")
@@ -3910,12 +3910,14 @@ def _create_primorsky_residential_material(
     links.new(vor_blk.outputs["Color"], sep_blk.inputs["Color"])
     blk_tint_ramp = nodes.new("ShaderNodeValToRGB")
     blk_tint_ramp.location = (120, 420)
-    blk_tint_ramp.color_ramp.elements[0].position = 0.08
-    blk_tint_ramp.color_ramp.elements[0].color = (0.80, 0.81, 0.84, 1.0)
-    blk_tint_ramp.color_ramp.elements[1].position = 0.92
-    blk_tint_ramp.color_ramp.elements[1].color = (1.16, 1.13, 1.08, 1.0)
-    e_bt = blk_tint_ramp.color_ramp.elements.new(0.50)
-    e_bt.color = (1.0, 0.99, 0.98, 1.0)
+    blk_tint_ramp.color_ramp.elements[0].position = 0.06
+    blk_tint_ramp.color_ramp.elements[0].color = (1.16, 1.15, 1.12, 1.0)  # Bright sunlit Petersburg white concrete
+    blk_tint_ramp.color_ramp.elements[1].position = 0.94
+    blk_tint_ramp.color_ramp.elements[1].color = (1.08, 0.72, 0.56, 1.0)  # Warm Russian terracotta / salmon-brick
+    e_bt1 = blk_tint_ramp.color_ramp.elements.new(0.34)
+    e_bt1.color = (1.12, 1.04, 0.90, 1.0)                                 # Warm sunlit sandy-cream stucco
+    e_bt2 = blk_tint_ramp.color_ramp.elements.new(0.66)
+    e_bt2.color = (0.94, 0.94, 0.95, 1.0)                                 # Pale Nordic limestone grey
     links.new(sep_blk.outputs["Red"], blk_tint_ramp.inputs["Fac"])
 
     wall_tone_var = nodes.new("ShaderNodeMix")
@@ -4020,32 +4022,32 @@ def _create_primorsky_residential_material(
     curtain_pal = nodes.new("ShaderNodeValToRGB")
     curtain_pal.location = (440, -1040)
     curtain_pal.color_ramp.elements[0].position = 0.20
-    curtain_pal.color_ramp.elements[0].color = (0.045, 0.068, 0.095, 1.0)    # Tinted balcony glass
+    curtain_pal.color_ramp.elements[0].color = (0.20, 0.29, 0.40, 1.0)       # Sky-reflective balcony glazing
     curtain_pal.color_ramp.elements[1].position = 0.85
-    curtain_pal.color_ramp.elements[1].color = (0.21, 0.20, 0.185, 1.0)      # Sheer warm-ivory curtains
+    curtain_pal.color_ramp.elements[1].color = (0.58, 0.56, 0.52, 1.0)       # Bright sheer sunlit ivory curtains
     e_bl = curtain_pal.color_ramp.elements.new(0.55)
-    e_bl.color = (0.115, 0.125, 0.135, 1.0)                                  # Pale grey roller blind
+    e_bl.color = (0.38, 0.40, 0.43, 1.0)                                     # Sunlit pale roller blinds
     links.new(wn_apt.outputs["Value"], curtain_pal.inputs["Fac"])
 
-    deep_room = _mix_rgba(nodes, links, is_loggia, (0.015, 0.024, 0.038, 1.0), (0.036, 0.058, 0.082, 1.0), loc=(460, -900))
+    deep_room = _mix_rgba(nodes, links, is_loggia, (0.14, 0.22, 0.34, 1.0), (0.24, 0.34, 0.46, 1.0), loc=(460, -900))
     glass_cavity = _mix_rgba(nodes, links, has_blind, deep_room, curtain_pal.outputs["Color"], loc=(660, -1120))
 
     # Horizontal slab/balcony cornice rhythm + glazed loggia balustrade tint
     is_slab_band = _math_op(nodes, links, "LESS_THAN", v_frac, 0.08, loc=(380, 80))
-    wall_with_slab = _mix_rgba(nodes, links, _math_op(nodes, links, "MULTIPLY", is_slab_band, 0.32, loc=(440, 80)), ao_mult.outputs[2], (0.14, 0.15, 0.17, 1.0), loc=(460, 180))
+    wall_with_slab = _mix_rgba(nodes, links, _math_op(nodes, links, "MULTIPLY", is_slab_band, 0.24, loc=(440, 80)), ao_mult.outputs[2], (0.28, 0.28, 0.29, 1.0), loc=(460, 180))
 
     facade_vs_roof = _mix_rgba(nodes, links, is_wall, roof_col, wall_with_slab, loc=(520, 200))
     base_final = _mix_rgba(nodes, links, win_mask, facade_vs_roof, glass_cavity, loc=(660, 180))
     links.new(base_final, bsdf.inputs["Base Color"])
 
     wall_rough = 0.78 if use_brick else 0.46
-    glass_rough = _mix_float(nodes, links, wn_win.outputs["Value"], 0.03, 0.06, loc=(480, 20))
+    glass_rough = _mix_float(nodes, links, wn_win.outputs["Value"], 0.02, 0.05, loc=(480, 20))
     links.new(_mix_float(nodes, links, win_mask, wall_rough, glass_rough, loc=(660, 20)), bsdf.inputs["Roughness"])
-    links.new(_mix_float(nodes, links, win_mask, 0.0, 0.16, loc=(660, -80)), bsdf.inputs["Metallic"])
+    links.new(_mix_float(nodes, links, win_mask, 0.0, 0.44, loc=(660, -80)), bsdf.inputs["Metallic"])
 
     spec = get_principled_socket(bsdf, "Specular IOR Level")
     if spec:
-        links.new(_mix_float(nodes, links, win_mask, 0.38, 0.86, loc=(660, -160)), spec)
+        links.new(_mix_float(nodes, links, win_mask, 0.38, 0.96, loc=(660, -160)), spec)
     coat_w = get_principled_socket(bsdf, "Coat Weight")
     if coat_w:
         links.new(win_mask, coat_w)
@@ -9500,7 +9502,14 @@ def create_water_wake_foam_material(name="Mat_Water_Wake_Foam") -> bpy.types.Mat
 
     al = get_principled_socket(bsdf, "Alpha")
     if al:
-        links.new(_mix_float(nodes, links, foam_fac, 0.55, 0.92, loc=(40, -100)), al)
+        tc_w = nodes.new("ShaderNodeTexCoord"); tc_w.location = (-780, -280)
+        sep_w = nodes.new("ShaderNodeSeparateXYZ"); sep_w.location = (-580, -280)
+        links.new(tc_w.outputs["Generated"], sep_w.inputs["Vector"])
+        # Feather edges smoothly in X & Y so boat wakes NEVER look like sharp white paper triangles!
+        edge_x = _math_op(nodes, links, "SUBTRACT", 1.0, _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "ABSOLUTE", _math_op(nodes, links, "SUBTRACT", sep_w.outputs["X"], 0.5, loc=(-400, -240)), loc=(-260, -240)), 2.0, loc=(-120, -240)), use_clamp=True, loc=(0, -240))
+        edge_y = _math_op(nodes, links, "SUBTRACT", 1.0, _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "ABSOLUTE", _math_op(nodes, links, "SUBTRACT", sep_w.outputs["Y"], 0.5, loc=(-400, -380)), loc=(-260, -380)), 2.0, loc=(-120, -380)), use_clamp=True, loc=(0, -380))
+        edge_f = _math_op(nodes, links, "MULTIPLY", edge_x, edge_y, use_clamp=True, loc=(140, -300))
+        links.new(_math_op(nodes, links, "MULTIPLY", _mix_float(nodes, links, foam_fac, 0.05, 0.52, loc=(40, -100)), edge_f, use_clamp=True, loc=(220, -160)), al)
     ss = get_principled_socket(bsdf, "Subsurface Weight")
     if ss:
         ss.default_value = 0.25
@@ -14543,21 +14552,29 @@ def create_living_sea_wake_foam_material(name="Mat_Living_Sea_Wake_Foam") -> bpy
     links.new(foam_lace, bump.inputs["Height"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
-    # Lacy feathered foam alpha (breaks into frothy wake ribbons showing dark Baltic water in troughs)
+    # Lacy feathered foam alpha with soft edge attenuation (dissolves organically into Baltic waves — zero sharp paper triangles!)
+    tc_lk = nodes.new("ShaderNodeTexCoord"); tc_lk.location = (-580, -480)
+    sep_lk = nodes.new("ShaderNodeSeparateXYZ"); sep_lk.location = (-380, -480)
+    links.new(tc_lk.outputs["Generated"], sep_lk.inputs["Vector"])
+    ex_lk = _math_op(nodes, links, "SUBTRACT", 1.0, _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "ABSOLUTE", _math_op(nodes, links, "SUBTRACT", sep_lk.outputs["X"], 0.5, loc=(-200, -440)), loc=(-60, -440)), 2.0, loc=(60, -440)), use_clamp=True, loc=(160, -440))
+    ey_lk = _math_op(nodes, links, "SUBTRACT", 1.0, _math_op(nodes, links, "MULTIPLY", _math_op(nodes, links, "ABSOLUTE", _math_op(nodes, links, "SUBTRACT", sep_lk.outputs["Y"], 0.5, loc=(-200, -560)), loc=(-60, -560)), 2.0, loc=(60, -560)), use_clamp=True, loc=(160, -560))
+    edge_lk = _math_op(nodes, links, "POWER", _math_op(nodes, links, "MULTIPLY", ex_lk, ey_lk, use_clamp=True, loc=(280, -500)), 0.75, use_clamp=True, loc=(400, -500))
+
     alpha_ramp = nodes.new("ShaderNodeValToRGB")
     alpha_ramp.location = (240, -340)
-    alpha_ramp.color_ramp.elements[0].position = 0.40
+    alpha_ramp.color_ramp.elements[0].position = 0.44
     alpha_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    alpha_ramp.color_ramp.elements[1].position = 0.72
-    alpha_ramp.color_ramp.elements[1].color = (0.92, 0.92, 0.92, 1.0)
+    alpha_ramp.color_ramp.elements[1].position = 0.78
+    alpha_ramp.color_ramp.elements[1].color = (0.52, 0.52, 0.52, 1.0)
     links.new(foam_lace, alpha_ramp.inputs["Fac"])
+    alpha_soft = _math_op(nodes, links, "MULTIPLY", alpha_ramp.outputs["Color"], edge_lk, use_clamp=True, loc=(560, -340))
 
     transp = nodes.new("ShaderNodeBsdfTransparent")
     transp.location = (540, -180)
 
     mix_sh = nodes.new("ShaderNodeMixShader")
     mix_sh.location = (860, 0)
-    links.new(alpha_ramp.outputs["Color"], mix_sh.inputs["Fac"])
+    links.new(alpha_soft, mix_sh.inputs["Fac"])
     links.new(transp.outputs["BSDF"], mix_sh.inputs[1])
     links.new(bsdf.outputs["BSDF"], mix_sh.inputs[2])
     links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
@@ -20682,8 +20699,8 @@ def _apply_real_pbr_to_mat(
 
     # Luminance-preserving photographic color calibration (ZERO opaque MIX fog on ground/stone sets!)
     _photo_ground_hsv = {
-        "beach_sand": (0.506, 1.24, 1.52, (1.10, 0.99, 0.80)),
-        "baltic_fine_sand": (0.504, 1.18, 1.54, (1.12, 1.00, 0.82)),
+        "beach_sand": (0.504, 0.72, 1.82, (1.10, 1.03, 0.88)),
+        "baltic_fine_sand": (0.502, 0.62, 1.96, (1.10, 1.04, 0.90)),
         "granite_light": (0.500, 0.16, 1.88, (1.02, 1.04, 1.07)),
         "plaza_concrete_pale": (0.500, 0.22, 1.52, (1.04, 1.04, 1.05)),
         "granite_dark": (0.500, 0.22, 1.18, (0.94, 0.96, 1.00)),

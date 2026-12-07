@@ -5054,6 +5054,29 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
             mat_granite=0, mat_dark=1, mat_water=3, mat_bronze=5, mat_spray=6,
         )
 
+    # 2 Authentic Park 300-letiya Central Playgrounds & Workout Courts (warm timber & stone borders matching real Photo #2!)
+    for pg_cx, pg_cy, pg_rx, pg_ry, pg_yaw in (
+        (1320.0, -495.0, 22.0, 15.0, math.radians(-16.0)),
+        (1105.0, -520.0, 18.0, 13.0, math.radians(-22.0)),
+    ):
+        _add_box_prim(bm_alleys, (pg_cx, pg_cy, 0.49), (pg_rx + 0.7, pg_ry + 0.7, 0.14), yaw=pg_yaw, mat_index=1)
+        _add_box_prim(bm_alleys, (pg_cx, pg_cy, 0.52), (pg_rx, pg_ry, 0.12), yaw=pg_yaw, mat_index=7)
+        # Timber climbing frames, pergola & benches inside playground
+        for f_k in (-4.5, 0.0, 4.5):
+            fx_p = pg_cx + f_k * math.cos(pg_yaw)
+            fy_p = pg_cy + f_k * math.sin(pg_yaw)
+            _add_strut(bm_alleys, (fx_p - 1.2, fy_p, 0.55), (fx_p - 1.2, fy_p, 2.85), radius=0.09, segments=5, mat_index=7)
+            _add_strut(bm_alleys, (fx_p + 1.2, fy_p, 0.55), (fx_p + 1.2, fy_p, 2.85), radius=0.09, segments=5, mat_index=7)
+            _add_strut(bm_alleys, (fx_p - 1.3, fy_p, 2.80), (fx_p + 1.3, fy_p, 2.80), radius=0.08, segments=5, mat_index=4)
+
+    # 2 Beach Volleyball Nets along the pale golden crescent beach
+    for vx_b, vy_b, vyaw_b in ((1095.0, -648.0, math.radians(-30.0)), (1345.0, -782.0, math.radians(-30.0))):
+        dx_v, dy_v = math.cos(vyaw_b) * 4.5, math.sin(vyaw_b) * 4.5
+        _add_strut(bm_alleys, (vx_b - dx_v, vy_b - dy_v, 0.25), (vx_b - dx_v, vy_b - dy_v, 2.75), radius=0.06, segments=5, mat_index=4)
+        _add_strut(bm_alleys, (vx_b + dx_v, vy_b + dy_v, 0.25), (vx_b + dx_v, vy_b + dy_v, 2.75), radius=0.06, segments=5, mat_index=4)
+        _add_strut(bm_alleys, (vx_b - dx_v, vy_b - dy_v, 2.55), (vx_b + dx_v, vy_b + dy_v, 2.55), radius=0.03, segments=4, mat_index=0)
+        _add_strut(bm_alleys, (vx_b - dx_v, vy_b - dy_v, 1.75), (vx_b + dx_v, vy_b + dy_v, 1.75), radius=0.03, segments=4, mat_index=0)
+
     # Curved Classical Stone Colonnade Pergola overlooking the Lighthouse & Gulf (north arc R=47.5m)
     col_r = 47.5
     n_cols = 13
@@ -5289,84 +5312,88 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
                 gy += 11.5
             gx += 11.5
 
-    # Naturalistic interlocking woodland groves & open meadow clearings (1-to-1 w/ Real Photo 2!)
+    # Naturalistic lush interlocking woodland groves & open meadow clearings (1-to-1 w/ Real Photo 2: ~2,400 rich multi-species trees!)
     grove_hubs = [
-        (760.0, -235.0, 58.0), (885.0, -255.0, 62.0), (1020.0, -275.0, 65.0),
-        (1125.0, -305.0, 52.0), (1295.0, -345.0, 65.0), (1435.0, -405.0, 68.0), (1565.0, -495.0, 62.0),
-        (820.0, -425.0, 68.0), (960.0, -445.0, 64.0), (1095.0, -475.0, 66.0),
-        (1145.0, -565.0, 54.0), (1365.0, -565.0, 66.0), (1485.0, -645.0, 70.0), (1585.0, -645.0, 56.0),
-        (1205.0, -540.0, 38.0), (1275.0, -525.0, 42.0), (1335.0, -555.0, 40.0),
+        # Primorskiy Prospekt lush green noise-buffer forest belt (right side of Photo 2)
+        (710.0, -230.0, 62.0), (815.0, -245.0, 68.0), (925.0, -262.0, 72.0), (1045.0, -282.0, 72.0),
+        (1145.0, -310.0, 62.0), (1295.0, -345.0, 72.0), (1415.0, -395.0, 76.0), (1535.0, -475.0, 72.0), (1620.0, -540.0, 58.0),
+        # Dense central-east & central-west interlocking woodland canopies framing alleys & Lighthouse Plaza (Photo 2 center!)
+        (720.0, -370.0, 70.0), (840.0, -430.0, 76.0), (960.0, -460.0, 74.0), (1085.0, -490.0, 74.0),
+        (1145.0, -565.0, 62.0), (1365.0, -560.0, 72.0), (1475.0, -635.0, 76.0), (1580.0, -645.0, 66.0),
+        # Iconic billowing tree wall directly behind Lighthouse Column & Colonnade + western beachfront grove belt
+        (1200.0, -535.0, 46.0), (1275.0, -518.0, 48.0), (1340.0, -545.0, 48.0),
+        (780.0, -475.0, 54.0), (910.0, -525.0, 56.0), (1035.0, -560.0, 54.0),
     ]
     for gi_h, (hcx, hcy, hrad) in enumerate(grove_hubs):
-        n_cl = int(hrad * 0.78)
+        n_cl = int(hrad * 1.48)
         for ti_g in range(n_cl):
-            ang_g = _det_hash(float(gi_h * 100 + ti_g), 17.0, salt=811) * math.tau
-            dist_g = hrad * (0.12 + 0.88 * (_det_hash(float(gi_h * 100 + ti_g), 29.0, salt=812) ** 0.62))
+            ang_g = _det_hash(float(gi_h * 200 + ti_g), 17.0, salt=811) * math.tau
+            dist_g = hrad * (0.08 + 0.92 * (_det_hash(float(gi_h * 200 + ti_g), 29.0, salt=812) ** 0.58))
             jx = hcx + dist_g * math.cos(ang_g)
             jy = hcy + dist_g * math.sin(ang_g)
             y_north_p3 = -196.0 - 0.285 * (jx - 640.0)
             y_south_p3 = -420.0 - 0.385 * max(0.0, jx - 640.0) if jx <= 1450.0 else (-732.0 + 0.16 * (jx - 1450.0))
-            if jy > y_north_p3 - 8.0 or jy < y_south_p3 + 15.0:
+            if jy > y_north_p3 - 7.0 or jy < y_south_p3 + 12.0:
                 continue
-            if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 150.0:
+            if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 146.0:
                 continue
             if (
-                math.hypot(jx - lx, jy - ly) <= 50.0
-                or math.hypot(jx - sx, jy - sy) <= 24.0
-                or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 34.0
-                or math.hypot(jx - 1225.2, jy - (-395.1)) <= 26.0
-                or math.hypot(jx - 1015.0, jy - (-455.0)) <= 22.0
-                or math.hypot(jx - 1406.8, jy - (-443.6)) <= 24.0
+                math.hypot(jx - lx, jy - ly) <= 49.0
+                or math.hypot(jx - sx, jy - sy) <= 23.0
+                or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 33.0
+                or math.hypot(jx - 1225.2, jy - (-395.1)) <= 25.0
+                or math.hypot(jx - 1015.0, jy - (-455.0)) <= 21.0
+                or math.hypot(jx - 1406.8, jy - (-443.6)) <= 23.0
             ):
                 continue
-            if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 14.0:
+            if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 13.5:
                 continue
             sd_l = _det_hash(jx, jy, salt=813)
-            sc = 2.20 + 1.35 * _det_hash(jx, jy, salt=814)
-            tree_specs.append((jx, jy, 0.38, (sc, sc, sc * (0.90 + 0.20 * sd_l)), sd_l * math.tau))
+            sc = 2.15 + 1.45 * _det_hash(jx, jy, salt=814)
+            tree_specs.append((jx, jy, 0.36, (sc, sc, sc * (0.88 + 0.22 * sd_l)), sd_l * math.tau))
 
-    for pti_l in range(420):
-        jx = 630.0 + 1020.0 * _det_hash(float(pti_l), 13.0, salt=781)
-        jy = -775.0 + 575.0 * _det_hash(float(pti_l), 27.0, salt=782)
-        y_north_p3 = -200.0 - 0.285 * (jx - 640.0)
+    for pti_l in range(960):
+        jx = 625.0 + 1030.0 * _det_hash(float(pti_l), 13.0, salt=781)
+        jy = -775.0 + 580.0 * _det_hash(float(pti_l), 27.0, salt=782)
+        y_north_p3 = -198.0 - 0.285 * (jx - 640.0)
         y_south_p3 = -420.0 - 0.385 * max(0.0, jx - 640.0) if jx <= 1450.0 else (-732.0 + 0.16 * (jx - 1450.0))
-        if jy > y_north_p3 - 10.0 or jy < y_south_p3 + 18.0:
+        if jy > y_north_p3 - 8.0 or jy < y_south_p3 + 15.0:
             continue
-        if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 152.0:
+        if math.hypot(jx - PITERLAND_DOME_CENTER[0], jy - PITERLAND_DOME_CENTER[1]) < 148.0:
             continue
         if (
-            math.hypot(jx - lx, jy - ly) <= 50.0
-            or math.hypot(jx - sx, jy - sy) <= 24.0
-            or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 34.0
-            or math.hypot(jx - 1225.2, jy - (-395.1)) <= 28.0
-            or math.hypot(jx - 1015.0, jy - (-455.0)) <= 22.0
-            or math.hypot(jx - 1406.8, jy - (-443.6)) <= 26.0
+            math.hypot(jx - lx, jy - ly) <= 49.0
+            or math.hypot(jx - sx, jy - sy) <= 23.0
+            or math.hypot(jx - north_sq_xy[0], jy - north_sq_xy[1]) <= 33.0
+            or math.hypot(jx - 1225.2, jy - (-395.1)) <= 26.0
+            or math.hypot(jx - 1015.0, jy - (-455.0)) <= 21.0
+            or math.hypot(jx - 1406.8, jy - (-443.6)) <= 24.0
         ):
             continue
-        if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 14.5:
+        if abs((jx - 1192.0) - 0.185 * (-236.0 - jy)) < 14.0:
             continue
         sd_l = _det_hash(jx, jy, salt=783)
-        sc = 1.70 + 1.25 * _det_hash(jx, jy, salt=784)
-        tree_specs.append((jx, jy, 0.38, (sc, sc, sc * (0.90 + 0.22 * sd_l)), sd_l * math.tau))
+        sc = 1.85 + 1.35 * _det_hash(jx, jy, salt=784)
+        tree_specs.append((jx, jy, 0.36, (sc, sc, sc * (0.88 + 0.22 * sd_l)), sd_l * math.tau))
 
-    # 160 natural multi-clump leafy meadow shrubs (ZERO smooth green plastic melon spheres!)
-    for sbi in range(160):
-        bx_s = 650.0 + 960.0 * _det_hash(float(sbi), 31.0, salt=791)
-        by_s = -755.0 + 540.0 * _det_hash(float(sbi), 47.0, salt=792)
+    # 300 natural multi-clump leafy meadow shrubs lining woodland borders & avenues
+    for sbi in range(300):
+        bx_s = 640.0 + 980.0 * _det_hash(float(sbi), 31.0, salt=791)
+        by_s = -755.0 + 545.0 * _det_hash(float(sbi), 47.0, salt=792)
         y_n_s = -205.0 - 0.285 * (bx_s - 640.0)
         y_s_s = -425.0 - 0.385 * max(0.0, bx_s - 640.0) if bx_s <= 1450.0 else (-736.0 + 0.16 * (bx_s - 1450.0))
-        if by_s > y_n_s - 12.0 or by_s < y_s_s + 16.0:
+        if by_s > y_n_s - 10.0 or by_s < y_s_s + 14.0:
             continue
-        if math.hypot(bx_s - lx, by_s - ly) <= 50.0 or math.hypot(bx_s - PITERLAND_DOME_CENTER[0], by_s - PITERLAND_DOME_CENTER[1]) < 155.0:
+        if math.hypot(bx_s - lx, by_s - ly) <= 49.0 or math.hypot(bx_s - PITERLAND_DOME_CENTER[0], by_s - PITERLAND_DOME_CENTER[1]) < 150.0:
             continue
-        if abs((bx_s - 1192.0) - 0.185 * (-236.0 - by_s)) < 13.0:
+        if abs((bx_s - 1192.0) - 0.185 * (-236.0 - by_s)) < 12.5:
             continue
         for ci_s in range(4):
-            ox_s = (_det_hash(bx_s + ci_s, by_s, salt=794) - 0.5) * 2.8
-            oy_s = (_det_hash(bx_s, by_s + ci_s, salt=795) - 0.5) * 2.8
-            sc_s = 3.2 + 2.4 * _det_hash(bx_s + ci_s, by_s + ci_s, salt=796)
+            ox_s = (_det_hash(bx_s + ci_s, by_s, salt=794) - 0.5) * 3.0
+            oy_s = (_det_hash(bx_s, by_s + ci_s, salt=795) - 0.5) * 3.0
+            sc_s = 3.4 + 2.6 * _det_hash(bx_s + ci_s, by_s + ci_s, salt=796)
             yaw_s = _det_hash(bx_s, by_s, salt=797 + ci_s) * math.tau
-            shrub_specs.append((bx_s + ox_s, by_s + oy_s, 0.40, (sc_s * 1.15, sc_s * 1.15, sc_s * 0.92), yaw_s))
+            shrub_specs.append((bx_s + ox_s, by_s + oy_s, 0.40, (sc_s * 1.20, sc_s * 1.20, sc_s * 0.95), yaw_s))
 
     # Helper to compute exact beachfront promenade inland Y boundary for clean grass clipping
     def _walk_inland_y(gx_q):
@@ -5442,14 +5469,12 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         col_ph_shrubs = bpy.data.collections.get("PH_Shrubs")
         col_ph_grass = bpy.data.collections.get("PH_Grass")
         if col_ph_trees and col_ph_shrubs and col_ph_grass:
-            # Normalize PH_Tree_B height (3.69m -> 5.0m) to match PH_Tree_A (5.03m) and hide all prototypes cleanly underground at Z=-250m
+            # Hide all botanical prototypes cleanly underground at Z=-250m (preserving exact species scales from botanical_assets.blend!)
             for sub_c in (col_ph_trees, col_ph_shrubs, col_ph_grass, bpy.data.collections.get("PH_Tree_Sprigs_Hidden")):
                 if sub_c is None:
                     continue
                 for po in sub_c.all_objects:
                     po.location = (0.0, 0.0, -250.0)
-                    if po.name == "PH_Tree_B" and abs(po.scale.z - 1.0) < 0.05:
-                        po.scale = (1.35, 1.35, 1.35)
 
             def _make_gn_scatter_obj(obj_name, specs, src_col, tilt_amp=0.05):
                 mesh = bpy.data.meshes.new(f"Mesh_{obj_name}")
