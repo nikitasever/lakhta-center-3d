@@ -4746,8 +4746,8 @@ def _build_baltic_shore_sand_material(name: str) -> bpy.types.Material:
     mr_dry.location = (-220, 180)
     mr_dry.interpolation_type = "SMOOTHSTEP"
     mr_dry.clamp = True
-    mr_dry.inputs["From Min"].default_value = 0.24
-    mr_dry.inputs["From Max"].default_value = 0.66
+    mr_dry.inputs["From Min"].default_value = -0.62
+    mr_dry.inputs["From Max"].default_value = -0.26
     mr_dry.inputs["To Min"].default_value = 0.0
     mr_dry.inputs["To Max"].default_value = 1.0
     links.new(z_swash, mr_dry.inputs["Value"])
@@ -4786,10 +4786,10 @@ def _build_baltic_shore_sand_material(name: str) -> bpy.types.Material:
 
     cw = get_principled_socket(bsdf, "Coat Weight")
     if cw:
-        links.new(_mix_float(nodes, links, mr_dry.outputs["Result"], 0.72, 0.0, loc=(320, -140)), cw)
+        links.new(_mix_float(nodes, links, mr_dry.outputs["Result"], 0.18, 0.0, loc=(320, -140)), cw)
     cr = get_principled_socket(bsdf, "Coat Roughness")
     if cr:
-        cr.default_value = 0.05
+        cr.default_value = 0.18
 
     peb_dome = _math_op(nodes, links, "SUBTRACT", 1.0, pebbles.outputs["Distance"], use_clamp=True, loc=(-560, -560))
     bump_h = _mix_float(nodes, links, 0.42, ripple.outputs["Fac"], _mix_float(nodes, links, 0.50, sand_grain.outputs["Fac"], peb_dome, loc=(-240, -480)), loc=(120, -340))
@@ -5058,28 +5058,28 @@ def _build_foliage_canopy_material(
     links.new(_mix_rgba(nodes, links, ao.outputs["AO"], (0.32, 0.38, 0.30, 1.0), (1.0, 1.0, 1.0, 1.0), loc=(320, 440)), ao_col.inputs[7])
     links.new(ao_col.outputs[2], bsdf.inputs["Base Color"])
 
-    # Waxy botanical leaf roughness (2K scanned leaf roughness + subtle sunlit leaf cuticle Coat!)
+    # Natural matte-satin botanical leaf roughness (zero plastic ball glare!)
     if leaf_tex_rgh is not None:
         mr_lr = nodes.new("ShaderNodeMapRange")
         mr_lr.clamp = True
         mr_lr.location = (220, 0)
         mr_lr.inputs["From Min"].default_value = 0.0
         mr_lr.inputs["From Max"].default_value = 1.0
-        mr_lr.inputs["To Min"].default_value = 0.34
-        mr_lr.inputs["To Max"].default_value = 0.62
+        mr_lr.inputs["To Min"].default_value = 0.48
+        mr_lr.inputs["To Max"].default_value = 0.76
         links.new(leaf_tex_rgh, mr_lr.inputs["Value"])
         links.new(mr_lr.outputs["Result"], bsdf.inputs["Roughness"])
     else:
-        links.new(_mix_float(nodes, links, r_micro.outputs["Color"], 0.36, 0.62, loc=(220, 0)), bsdf.inputs["Roughness"])
+        links.new(_mix_float(nodes, links, r_micro.outputs["Color"], 0.50, 0.76, loc=(220, 0)), bsdf.inputs["Roughness"])
     spec = get_principled_socket(bsdf, "Specular IOR Level")
     if spec:
-        spec.default_value = 0.38
+        spec.default_value = 0.24
     cw = get_principled_socket(bsdf, "Coat Weight")
     if cw:
-        cw.default_value = 0.22
+        cw.default_value = 0.06
     cr = get_principled_socket(bsdf, "Coat Roughness")
     if cr:
-        cr.default_value = 0.28
+        cr.default_value = 0.42
     ss = get_principled_socket(bsdf, "Subsurface Weight")
     if ss:
         ss.default_value = max(0.24, ss_weight)
@@ -5132,21 +5132,21 @@ def _build_foliage_canopy_material(
 
         n_edge = nodes.new("ShaderNodeTexNoise")
         n_edge.location = (-560, -340)
-        n_edge.inputs["Scale"].default_value = max(5.5, fine_scale * 0.38)
+        n_edge.inputs["Scale"].default_value = max(8.5, fine_scale * 0.52)
         n_edge.inputs["Detail"].default_value = 10.0
-        n_edge.inputs["Roughness"].default_value = 0.76
-        n_edge.inputs["Distortion"].default_value = 0.65
+        n_edge.inputs["Roughness"].default_value = 0.78
+        n_edge.inputs["Distortion"].default_value = 0.72
         links.new(geom.outputs["Position"], n_edge.inputs["Vector"])
 
         leaf_density = _mix_float(nodes, links, 0.42, n_edge.outputs["Fac"], r_micro.outputs["Color"], loc=(-320, -300))
-        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.15, loc=(-120, -440))
+        edge_bias = _math_op(nodes, links, "MULTIPLY", lw.outputs["Facing"], 0.30, loc=(-120, -440))
         d_eff = _math_op(nodes, links, "SUBTRACT", leaf_density, edge_bias, use_clamp=True, loc=(60, -420))
 
         alpha_ramp = nodes.new("ShaderNodeValToRGB")
         alpha_ramp.location = (480, -440)
-        alpha_ramp.color_ramp.elements[0].position = 0.26
+        alpha_ramp.color_ramp.elements[0].position = 0.34
         alpha_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-        alpha_ramp.color_ramp.elements[1].position = 0.36
+        alpha_ramp.color_ramp.elements[1].position = 0.44
         alpha_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
         links.new(d_eff, alpha_ramp.inputs["Fac"])
 
@@ -20604,7 +20604,7 @@ def _apply_real_pbr_to_mat(
     v_scale.inputs["Scale"].default_value = 1.0 / max(0.25, float(tile_m))
     links.new(geom.outputs["Position"], v_scale.inputs[0])
 
-    # Color (Albedo) Image Texture — Triplanar BOX projection
+    # Color (Albedo) Image Texture — Dual-Scale Triplanar BOX projection (Micro photo detail + Rotated Macro 6.5x photo layer so textures stay 100% real from BOTH 3m AND 350m drone altitude!)
     tex_col = nodes.new("ShaderNodeTexImage")
     tex_col.image = img_col
     tex_col.projection = "BOX"
@@ -20613,25 +20613,116 @@ def _apply_real_pbr_to_mat(
     links.new(v_scale.outputs["Vector"], tex_col.inputs["Vector"])
     col_soc = tex_col.outputs["Color"]
 
-    # Optional St. Petersburg architectural color tint calibration
-    if tint_rgb is not None and tint_fac > 0.001:
-        mx_t = nodes.new("ShaderNodeMix")
-        mx_t.data_type = "RGBA"
-        mx_t.blend_type = "MIX"
-        mx_t.clamp_factor = True
-        mx_t.location = (-540, -300)
-        mx_t.inputs["Factor"].default_value = float(tint_fac)
-        links.new(col_soc, mx_t.inputs[6])
-        mx_t.inputs[7].default_value = (tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0)
-        col_soc = mx_t.outputs[2]
+    # Linear-safe Dual-Scale 2K Photo Modulation (NEVER uses linear OVERLAY which crushes dark sRGB-decoded photos to black!)
+    # Samples rotated 37-deg macro 2K photo, normalizes luminance around 1.0 (0.58..1.42), and MULTIPLIES onto crisp micro 2K photo.
+    _dual_scale_sets = {
+        "beach_sand": ("beach_sand", 5.8, 0.42),
+        "granite_light": ("concrete_raw", 4.6, 0.32),
+        "granite_dark": ("concrete_raw", 4.8, 0.30),
+        "paver_stone": ("concrete_raw", 5.2, 0.32),
+        "park_grass": ("forest_ground", 6.2, 0.44),
+        "stadium_turf": ("forest_ground", 6.4, 0.46),
+        "asphalt_road": ("concrete_raw", 5.2, 0.28),
+        "urban_ground": ("concrete_raw", 5.4, 0.32),
+    }
+    macro_tex_rgh_soc = None
+    if set_name in _dual_scale_sets and not blend_existing_color:
+        _mac_set, _mac_mult, _mac_amp = _dual_scale_sets[set_name]
+        _img_mac_col = _load_pbr_img(_mac_set, "color", "sRGB")
+        if _img_mac_col is not None:
+            mp_mac = nodes.new("ShaderNodeMapping")
+            mp_mac.location = (-1120, -240)
+            mp_mac.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(37.0))
+            _ms = 1.0 / max(1.0, float(tile_m) * _mac_mult)
+            mp_mac.inputs["Scale"].default_value = (_ms, _ms, _ms)
+            links.new(geom.outputs["Position"], mp_mac.inputs["Vector"])
 
-    # Exposure / value calibration (prevents washed-out asphalt or overly bright roofs under AgX)
-    if abs(val_mult - 1.0) > 0.01:
-        hsv = nodes.new("ShaderNodeHueSaturation")
-        hsv.location = (-360, -300)
-        hsv.inputs["Value"].default_value = float(val_mult)
-        links.new(col_soc, hsv.inputs["Color"])
-        col_soc = hsv.outputs["Color"]
+            tex_mac = nodes.new("ShaderNodeTexImage")
+            tex_mac.image = _img_mac_col
+            tex_mac.projection = "BOX"
+            tex_mac.projection_blend = 0.28
+            tex_mac.location = (-860, -140)
+            links.new(mp_mac.outputs["Vector"], tex_mac.inputs["Vector"])
+
+            bw_mac = nodes.new("ShaderNodeRGBToBW")
+            bw_mac.location = (-720, -140)
+            links.new(tex_mac.outputs["Color"], bw_mac.inputs["Color"])
+
+            mr_mac = nodes.new("ShaderNodeMapRange")
+            mr_mac.clamp = True
+            mr_mac.location = (-580, -140)
+            mr_mac.inputs["From Min"].default_value = 0.06
+            mr_mac.inputs["From Max"].default_value = 0.36
+            mr_mac.inputs["To Min"].default_value = max(0.50, 1.0 - float(_mac_amp))
+            mr_mac.inputs["To Max"].default_value = min(1.50, 1.0 + float(_mac_amp))
+            links.new(bw_mac.outputs["Val"], mr_mac.inputs["Value"])
+
+            mx_ds = nodes.new("ShaderNodeMix")
+            mx_ds.data_type = "RGBA"
+            mx_ds.blend_type = "MULTIPLY"
+            mx_ds.clamp_factor = True
+            mx_ds.location = (-440, -320)
+            mx_ds.inputs["Factor"].default_value = 1.0
+            links.new(col_soc, mx_ds.inputs[6])
+            links.new(mr_mac.outputs["Result"], mx_ds.inputs[7])
+            col_soc = mx_ds.outputs[2]
+
+            _img_mac_rgh = _load_pbr_img(_mac_set, "roughness", "Non-Color")
+            if _img_mac_rgh is not None:
+                tex_mr = nodes.new("ShaderNodeTexImage")
+                tex_mr.image = _img_mac_rgh
+                tex_mr.projection = "BOX"
+                tex_mr.projection_blend = 0.28
+                tex_mr.location = (-860, -480)
+                links.new(mp_mac.outputs["Vector"], tex_mr.inputs["Vector"])
+                macro_tex_rgh_soc = tex_mr.outputs["Color"]
+
+    # Luminance-preserving photographic color calibration (ZERO opaque MIX fog on ground/stone sets!)
+    _photo_ground_hsv = {
+        "beach_sand": (0.506, 1.24, 1.52, (1.10, 0.99, 0.80)),
+        "granite_light": (0.500, 0.16, 1.88, (1.02, 1.04, 1.07)),
+        "granite_dark": (0.500, 0.22, 1.18, (0.94, 0.96, 1.00)),
+        "paver_stone": (0.500, 0.28, 1.68, (1.02, 1.02, 1.04)),
+        "stadium_turf": (0.562, 1.72, 1.38, (0.76, 1.26, 0.56)),
+        "park_grass": (0.558, 1.62, 1.34, (0.78, 1.22, 0.58)),
+    }
+    if set_name in _photo_ground_hsv and not blend_existing_color:
+        _ph_h, _ph_s, _ph_v, _ph_m = _photo_ground_hsv[set_name]
+        hsv_p = nodes.new("ShaderNodeHueSaturation")
+        hsv_p.location = (-360, -300)
+        hsv_p.inputs["Hue"].default_value = float(_ph_h)
+        hsv_p.inputs["Saturation"].default_value = float(_ph_s)
+        hsv_p.inputs["Value"].default_value = float(_ph_v) * float(val_mult)
+        links.new(col_soc, hsv_p.inputs["Color"])
+        mx_pm = nodes.new("ShaderNodeMix")
+        mx_pm.data_type = "RGBA"
+        mx_pm.blend_type = "MULTIPLY"
+        mx_pm.clamp_factor = True
+        mx_pm.location = (-220, -300)
+        mx_pm.inputs["Factor"].default_value = 1.0
+        links.new(hsv_p.outputs["Color"], mx_pm.inputs[6])
+        mx_pm.inputs[7].default_value = (_ph_m[0], _ph_m[1], _ph_m[2], 1.0)
+        col_soc = mx_pm.outputs[2]
+    else:
+        # Optional St. Petersburg architectural color tint calibration
+        if tint_rgb is not None and tint_fac > 0.001:
+            mx_t = nodes.new("ShaderNodeMix")
+            mx_t.data_type = "RGBA"
+            mx_t.blend_type = "MIX"
+            mx_t.clamp_factor = True
+            mx_t.location = (-540, -300)
+            mx_t.inputs["Factor"].default_value = float(tint_fac)
+            links.new(col_soc, mx_t.inputs[6])
+            mx_t.inputs[7].default_value = (tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0)
+            col_soc = mx_t.outputs[2]
+
+        # Exposure / value calibration (prevents washed-out asphalt or overly bright roofs under AgX)
+        if abs(val_mult - 1.0) > 0.01:
+            hsv = nodes.new("ShaderNodeHueSaturation")
+            hsv.location = (-360, -300)
+            hsv.inputs["Value"].default_value = float(val_mult)
+            links.new(col_soc, hsv.inputs["Color"])
+            col_soc = hsv.outputs["Color"]
 
     # Large-scale organic anti-tiling macro modulation (eliminates repeating tiles from 2.2 km satellite view!)
     if macro_breakup > 0.01:
@@ -20651,53 +20742,53 @@ def _apply_real_pbr_to_mat(
         mr_m.inputs["To Max"].default_value = min(1.35, 1.0 + macro_breakup * 0.55)
         links.new(mac_n.outputs["Fac"], mr_m.inputs["Value"])
 
-        # Organic sun-dappled mowed summer park grass modulation (breaks flat green sheet into natural straw/clover/shade turf like Photo 2 & 3!)
-        if set_name == "park_grass":
+        # Organic sun-dappled mowed summer park grass modulation (preserves real 2K turf photo contrast while adding straw/clover/shade patches!)
+        if set_name in ("park_grass", "stadium_turf"):
             n_g1 = nodes.new("ShaderNodeTexNoise")
             n_g1.location = (-860, 260)
-            n_g1.inputs["Scale"].default_value = 0.032
-            n_g1.inputs["Detail"].default_value = 6.0
-            n_g1.inputs["Roughness"].default_value = 0.65
+            n_g1.inputs["Scale"].default_value = 0.038
+            n_g1.inputs["Detail"].default_value = 6.5
+            n_g1.inputs["Roughness"].default_value = 0.68
             links.new(geom.outputs["Position"], n_g1.inputs["Vector"])
 
             n_g2 = nodes.new("ShaderNodeTexNoise")
             n_g2.location = (-860, 420)
-            n_g2.inputs["Scale"].default_value = 0.14
-            n_g2.inputs["Detail"].default_value = 5.0
-            n_g2.inputs["Roughness"].default_value = 0.70
+            n_g2.inputs["Scale"].default_value = 0.16
+            n_g2.inputs["Detail"].default_value = 5.5
+            n_g2.inputs["Roughness"].default_value = 0.72
             links.new(geom.outputs["Position"], n_g2.inputs["Vector"])
 
-            # Subtle real park lawnmower stripes (~3.5m wide bands)
             w_mow = nodes.new("ShaderNodeTexWave")
             w_mow.wave_type = "BANDS"
             w_mow.bands_direction = "X"
             w_mow.location = (-860, 580)
-            w_mow.inputs["Scale"].default_value = 0.09
-            w_mow.inputs["Distortion"].default_value = 0.35
+            w_mow.inputs["Scale"].default_value = 0.08
+            w_mow.inputs["Distortion"].default_value = 0.42
             links.new(geom.outputs["Position"], w_mow.inputs["Vector"])
 
             g_ramp = nodes.new("ShaderNodeValToRGB")
             g_ramp.location = (-580, 320)
-            g_ramp.color_ramp.elements[0].position = 0.24
-            g_ramp.color_ramp.elements[0].color = (0.048, 0.145, 0.020, 1.0)   # Shaded deep emerald turf
+            g_ramp.color_ramp.elements[0].position = 0.22
+            g_ramp.color_ramp.elements[0].color = (0.58, 0.78, 0.56, 1.0)
             g_ramp.color_ramp.elements[1].position = 0.80
-            g_ramp.color_ramp.elements[1].color = (0.310, 0.320, 0.088, 1.0)   # Warm sun-baked dry straw-grass patches (Photo 3!)
-            g_mid = g_ramp.color_ramp.elements.new(0.52)
-            g_mid.color = (0.145, 0.285, 0.042, 1.0)                           # Sunlit meadow clover green
+            g_ramp.color_ramp.elements[1].color = (1.36, 1.18, 0.72, 1.0)
+            g_mid = g_ramp.color_ramp.elements.new(0.50)
+            g_mid.color = (0.96, 1.04, 0.90, 1.0)
             mx_gn = nodes.new("ShaderNodeMix"); mx_gn.data_type = "FLOAT"; mx_gn.location = (-700, 320)
-            mx_gn.inputs[0].default_value = 0.35
+            mx_gn.inputs[0].default_value = 0.38
             links.new(n_g1.outputs["Fac"], mx_gn.inputs[2])
             links.new(n_g2.outputs["Fac"], mx_gn.inputs[3])
             links.new(mx_gn.outputs[0], g_ramp.inputs["Fac"])
 
-            mx_gc = nodes.new("ShaderNodeMix"); mx_gc.data_type = "RGBA"; mx_gc.blend_type = "MIX"; mx_gc.location = (-360, 260)
-            mx_gc.inputs[0].default_value = 0.62
+            # Multiplicative meadow patch variation preserves 100% of real 2K turf + forest_ground photo detail!
+            mx_gc = nodes.new("ShaderNodeMix"); mx_gc.data_type = "RGBA"; mx_gc.blend_type = "MULTIPLY"; mx_gc.location = (-360, 260)
+            mx_gc.inputs[0].default_value = 0.88
             links.new(col_soc, mx_gc.inputs[6])
             links.new(g_ramp.outputs["Color"], mx_gc.inputs[7])
 
             mr_mow = nodes.new("ShaderNodeMapRange"); mr_mow.clamp = True; mr_mow.location = (-580, 580)
-            mr_mow.inputs["To Min"].default_value = 0.91
-            mr_mow.inputs["To Max"].default_value = 1.08
+            mr_mow.inputs["To Min"].default_value = 0.89
+            mr_mow.inputs["To Max"].default_value = 1.11
             links.new(w_mow.outputs["Fac"], mr_mow.inputs["Value"])
 
             mx_mow = nodes.new("ShaderNodeMix"); mx_mow.data_type = "RGBA"; mx_mow.blend_type = "MULTIPLY"; mx_mow.location = (-160, 260)
@@ -20708,7 +20799,6 @@ def _apply_real_pbr_to_mat(
             spec_g = get_principled_socket(bsdf, "Specular IOR Level")
             if spec_g:
                 spec_g.default_value = 0.14
-            # Velvet sunlit grazing grass-tip fuzz (eliminates smooth plastic look at eye level!)
             sw_g = get_principled_socket(bsdf, "Sheen Weight")
             if sw_g:
                 sw_g.default_value = 0.72
@@ -20718,7 +20808,6 @@ def _apply_real_pbr_to_mat(
             st_g = get_principled_socket(bsdf, "Sheen Tint")
             if st_g:
                 st_g.default_value = (0.72, 0.78, 0.36, 1.0)
-            # Fine spiky grass-blade micro-shadow crevices (dark roots vs bright blade tips!)
             n_bl_c = nodes.new("ShaderNodeTexNoise")
             n_bl_c.location = (-580, 740)
             n_bl_c.inputs["Scale"].default_value = 32.0
@@ -20728,8 +20817,8 @@ def _apply_real_pbr_to_mat(
             mr_bl_c = nodes.new("ShaderNodeMapRange"); mr_bl_c.clamp = True; mr_bl_c.location = (-360, 740)
             mr_bl_c.inputs["From Min"].default_value = 0.25
             mr_bl_c.inputs["From Max"].default_value = 0.75
-            mr_bl_c.inputs["To Min"].default_value = 0.70
-            mr_bl_c.inputs["To Max"].default_value = 1.18
+            mr_bl_c.inputs["To Min"].default_value = 0.68
+            mr_bl_c.inputs["To Max"].default_value = 1.20
             links.new(n_bl_c.outputs["Fac"], mr_bl_c.inputs["Value"])
             mx_bl_c = nodes.new("ShaderNodeMix"); mx_bl_c.data_type = "RGBA"; mx_bl_c.blend_type = "MULTIPLY"; mx_bl_c.location = (-40, 420)
             mx_bl_c.inputs[0].default_value = 1.0
@@ -20737,9 +20826,50 @@ def _apply_real_pbr_to_mat(
             links.new(mr_bl_c.outputs["Result"], mx_bl_c.inputs[7])
             col_soc = mx_bl_c.outputs[2]
         elif set_name == "beach_sand":
+            n_sd = nodes.new("ShaderNodeTexNoise")
+            n_sd.location = (-860, 260)
+            n_sd.inputs["Scale"].default_value = 0.055
+            n_sd.inputs["Detail"].default_value = 7.0
+            n_sd.inputs["Roughness"].default_value = 0.68
+            n_sd.inputs["Distortion"].default_value = 0.55
+            links.new(geom.outputs["Position"], n_sd.inputs["Vector"])
+            mr_sd = nodes.new("ShaderNodeMapRange"); mr_sd.clamp = True; mr_sd.location = (-580, 260)
+            mr_sd.inputs["From Min"].default_value = 0.24
+            mr_sd.inputs["From Max"].default_value = 0.76
+            mr_sd.inputs["To Min"].default_value = 0.74
+            mr_sd.inputs["To Max"].default_value = 1.22
+            links.new(n_sd.outputs["Fac"], mr_sd.inputs["Value"])
+            mx_sd = nodes.new("ShaderNodeMix"); mx_sd.data_type = "RGBA"; mx_sd.blend_type = "MULTIPLY"; mx_sd.location = (-260, 260)
+            mx_sd.inputs[0].default_value = 1.0
+            links.new(col_soc, mx_sd.inputs[6])
+            links.new(mr_sd.outputs["Result"], mx_sd.inputs[7])
+            col_soc = mx_sd.outputs[2]
             spec_s = get_principled_socket(bsdf, "Specular IOR Level")
             if spec_s:
-                spec_s.default_value = 0.22
+                spec_s.default_value = 0.14
+            cw_s = get_principled_socket(bsdf, "Coat Weight")
+            if cw_s:
+                for lk in list(cw_s.links):
+                    links.remove(lk)
+                cw_s.default_value = 0.0
+        elif set_name in ("paver_stone", "granite_light") and not blend_existing_color:
+            br_st = nodes.new("ShaderNodeTexBrick")
+            br_st.location = (-860, 260)
+            br_st.offset = 0.5
+            br_st.inputs["Color1"].default_value = (0.86, 0.86, 0.85, 1.0)
+            br_st.inputs["Color2"].default_value = (1.12, 1.11, 1.08, 1.0)
+            br_st.inputs["Mortar"].default_value = (0.54, 0.54, 0.56, 1.0)
+            br_st.inputs["Scale"].default_value = 1.0
+            br_st.inputs["Brick Width"].default_value = 4.2
+            br_st.inputs["Row Height"].default_value = 4.2
+            br_st.inputs["Mortar Size"].default_value = 0.05
+            br_st.inputs["Mortar Smooth"].default_value = 0.25
+            links.new(geom.outputs["Position"], br_st.inputs["Vector"])
+            mx_st = nodes.new("ShaderNodeMix"); mx_st.data_type = "RGBA"; mx_st.blend_type = "MULTIPLY"; mx_st.location = (-260, 260)
+            mx_st.inputs[0].default_value = 0.78
+            links.new(col_soc, mx_st.inputs[6])
+            links.new(br_st.outputs["Color"], mx_st.inputs[7])
+            col_soc = mx_st.outputs[2]
 
         mx_m = nodes.new("ShaderNodeMix")
         mx_m.data_type = "RGBA"
@@ -20811,7 +20941,14 @@ def _apply_real_pbr_to_mat(
         mr_r.inputs["From Max"].default_value = 1.0
         mr_r.inputs["To Min"].default_value = float(rough_min)
         mr_r.inputs["To Max"].default_value = float(rough_max)
-        links.new(tex_rgh.outputs["Color"], mr_r.inputs["Value"])
+        if macro_tex_rgh_soc is not None:
+            mx_rr = nodes.new("ShaderNodeMix"); mx_rr.data_type = "FLOAT"; mx_rr.location = (-640, -640)
+            mx_rr.inputs[0].default_value = 0.45
+            links.new(tex_rgh.outputs["Color"], mx_rr.inputs[2])
+            links.new(macro_tex_rgh_soc, mx_rr.inputs[3])
+            links.new(mx_rr.outputs[0], mr_r.inputs["Value"])
+        else:
+            links.new(tex_rgh.outputs["Color"], mr_r.inputs["Value"])
         rgh_soc = mr_r.outputs["Result"]
 
         if wet_fac_soc is not None:
@@ -20821,8 +20958,20 @@ def _apply_real_pbr_to_mat(
             mx_wr.location = (-160, -640)
             links.new(wet_fac_soc, mx_wr.inputs["Factor"])
             links.new(rgh_soc, mx_wr.inputs[2])
-            mx_wr.inputs[3].default_value = 0.16
+            mx_wr.inputs[3].default_value = 0.22
             rgh_soc = mx_wr.outputs[0]
+            cw_w = get_principled_socket(bsdf, "Coat Weight")
+            if cw_w is not None:
+                for lk in list(cw_w.links):
+                    links.remove(lk)
+                mx_cw = nodes.new("ShaderNodeMix")
+                mx_cw.data_type = "FLOAT"
+                mx_cw.clamp_factor = True
+                mx_cw.location = (-160, -520)
+                links.new(wet_fac_soc, mx_cw.inputs["Factor"])
+                mx_cw.inputs[2].default_value = 0.0
+                mx_cw.inputs[3].default_value = 0.18
+                links.new(mx_cw.outputs[0], cw_w)
         links.new(rgh_soc, rgh_in)
 
     # Normal / Micro-Relief Bump Map (Non-Color, World-Space Box-Projected -> works cleanly without UV seams!)
@@ -20860,7 +21009,7 @@ def _apply_real_pbr_to_mat(
         if norm_in.is_linked:
             orig_norm = norm_in.links[0].from_socket
             links.new(orig_norm, bump.inputs["Normal"])
-        if set_name == "park_grass":
+        if set_name in ("park_grass", "stadium_turf"):
             # Chain razor-crisp spiky 3D grass-blade micro-relief (Voronoi tufts Scale=18 + sharp blades Scale=62) so grass NEVER looks smooth!
             vor_bl = nodes.new("ShaderNodeTexVoronoi")
             vor_bl.location = (-580, -1120)
@@ -20906,7 +21055,7 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         # 2. Light St. Petersburg Granite Plazas & Promenades
         ("promenade_granite", "granite_light", 4.8, (0.60, 0.56, 0.52), 0.25, 0.92, 0.55, 0.38, 0.68, 0.18, False, None),
         ("plaza_granite_radial", "granite_light", 5.2, (0.58, 0.55, 0.52), 0.24, 0.90, 0.52, 0.38, 0.66, 0.16, False, None),
-        ("park300_granite_warm", "granite_light", 2.6, (0.68, 0.67, 0.63), 0.34, 0.98, 0.48, 0.48, 0.78, 0.30, False, None),
+        ("park300_granite_warm", "granite_light", 4.6, (0.68, 0.69, 0.70), 0.0, 1.05, 0.68, 0.48, 0.84, 0.28, False, None),
         ("hercules_striped_granite", "granite_light", 4.5, (0.56, 0.54, 0.52), 0.22, 0.88, 0.50, 0.40, 0.70, 0.16, False, None),
         ("east_pavilion_stone", "granite_light", 4.2, (0.66, 0.63, 0.59), 0.22, 0.95, 0.48, 0.44, 0.72, 0.14, False, None),
         # 3. Dark Granite Seawalls & Curbs
@@ -20917,12 +21066,12 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         ("park300_rapakivi_granite", "granite_rapakivi", 4.2, (0.42, 0.24, 0.19), 0.34, 0.86, 0.55, 0.30, 0.62, 0.14, False, None),
         ("victory_fountain_granite", "granite_rapakivi", 3.8, (0.44, 0.25, 0.20), 0.34, 0.88, 0.52, 0.28, 0.58, 0.12, False, None),
         ("station_granite_red", "granite_rapakivi", 4.2, (0.40, 0.22, 0.18), 0.32, 0.86, 0.52, 0.32, 0.62, 0.14, False, None),
-        # 5. Warm Sunlit Golden-Honey Baltic Beach Sand (matches Real Photo 2! Wet swash ONLY strictly near waterline Z < -0.42m!)
-        ("park300_beach_sand", "beach_sand", 9.5, (0.88, 0.70, 0.42), 0.58, 1.16, 0.54, 0.80, 0.96, 0.24, False, -0.42),
-        ("sandy_beach", "beach_sand", 10.5, (0.86, 0.68, 0.40), 0.56, 1.14, 0.54, 0.80, 0.96, 0.24, False, -0.42),
-        # 6. Natural Sun-Dappled Mowed St. Petersburg Summer Park Lawns (3.2m sharp blade scale + spiky micro-relief + fuzzy sheen!)
-        ("promenade_lawn", "park_grass", 3.2, (0.145, 0.295, 0.048), 0.36, 0.95, 0.85, 0.88, 0.98, 0.28, False, None),
-        ("terrain_biome_grass", "park_grass", 4.5, (0.135, 0.280, 0.046), 0.36, 0.92, 0.82, 0.88, 0.98, 0.30, False, None),
+        # 5. Dual-Scale Real 2K Golden Baltic Beach Sand (100% real pebble/sand photo contrast, ZERO mirror clearcoat!)
+        ("park300_beach_sand", "beach_sand", 3.4, (0.90, 0.72, 0.42), 0.0, 1.04, 0.78, 0.84, 0.98, 0.28, False, -0.36),
+        ("sandy_beach", "beach_sand", 3.8, (0.88, 0.70, 0.40), 0.0, 1.02, 0.78, 0.84, 0.98, 0.28, False, -0.36),
+        # 6. Dual-Scale Real 2K Living Summer Park Lawns (`stadium_turf` + `forest_ground` macro + spiky blade relief + velvet sheen!)
+        ("promenade_lawn", "stadium_turf", 2.6, (0.145, 0.305, 0.046), 0.0, 1.02, 0.88, 0.86, 0.98, 0.28, False, None),
+        ("terrain_biome_grass", "stadium_turf", 3.6, (0.135, 0.285, 0.044), 0.0, 1.00, 0.85, 0.86, 0.98, 0.30, False, None),
         # 7. Urban Courtyard Ground, Gravel & Park Towpaths
         ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
         ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),

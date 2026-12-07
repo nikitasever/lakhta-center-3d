@@ -309,6 +309,8 @@ def main():
         ("s55_01_park300_photo2_drone_match_f1120.png", 1120, False, (1580.0, -610.0, 95.0), (0.0, 0.0, 115.0), 18.0),
         ("s55_02_park300_photo1_lighthouse_match_f1120.png", 1120, False, (1312.0, -650.0, 3.8), (1265.5, -613.5, 11.5), 22.0),
         ("s55_03_park300_flags_before_after_f1120.png", 1120, False, (520.0, -1080.0, 195.0), (1380.0, -480.0, 25.0), 24.0),
+        # Sprint 57: Zoomed Close-Up Audit of User's Cropped Beach / Promenade / Chain Curb / Plaza / Grass Region (v2.7.0)
+        ("s57_01_park300_beach_curb_closeup_f1120.png", 1120, False, (1410.0, -695.0, 48.0), (1240.0, -655.0, 0.5), 30.0),
     ]
 
     only_arg = None

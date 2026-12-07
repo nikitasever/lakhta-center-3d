@@ -4839,12 +4839,12 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         (1325.0, -766.0), (1380.0, -802.0), (1435.0, -830.0), (1475.0, -836.0),
         (1545.0, -808.0), (1625.0, -782.0), (1715.0, -768.0), (1815.0, -764.0),
     ]
-    _add_sloped_beach_ribbon(bm_sand, main_crescent, inland_w=46.0, offshore_w=26.0, z_inland=0.72, z_shore=0.40, z_offshore=-1.10, mat_index=0, mat_foam=2)
+    _add_sloped_beach_ribbon(bm_sand, main_crescent, inland_w=46.0, offshore_w=26.0, z_inland=0.42, z_shore=0.20, z_offshore=-1.10, mat_index=0, mat_foam=2)
 
     east_beach = [
         (1815.0, -764.0), (1860.0, -766.0), (1898.0, -768.0),
     ]
-    _add_sloped_beach_ribbon(bm_sand, east_beach, inland_w=24.0, offshore_w=20.0, z_inland=0.64, z_shore=0.38, z_offshore=-1.05, mat_index=0, mat_foam=2)
+    _add_sloped_beach_ribbon(bm_sand, east_beach, inland_w=24.0, offshore_w=20.0, z_inland=0.40, z_shore=0.18, z_offshore=-1.05, mat_index=0, mat_foam=2)
 
     # Craggy angular faceted Baltic granite boulder groynes, seawall armor & shoreline riprap clusters (ZERO smooth potatoes!)
     groyne_lines = [
@@ -4958,18 +4958,21 @@ def _build_park_300_letiya(parent_col, mats, osm_data, wf_data, z_sampler):
         a1 = 2.0 * math.pi * ((ri + 1) % 8) / 8.0
         _add_strut(bm_alleys, (1304.0 + 5.9 * math.cos(a0), -790.0 + 5.9 * math.sin(a0), 2.45), (1304.0 + 5.9 * math.cos(a1), -790.0 + 5.9 * math.sin(a1), 2.45), radius=0.07, segments=4, mat_index=4)
 
-    # Iconic St. Petersburg grey granite spheres linked by black iron chains along Lighthouse Promenade curb (Real Photo 1 foreground!)
-    chain_pts = [
-        (1170.0, -648.0), (1205.0, -660.0), (1245.0, -668.0), (1288.0, -672.0),
-        (1328.0, -688.0), (1362.0, -716.0),
-    ]
-    chain_res = _resample_polyline(chain_pts, step=5.5)
-    for ci_g, (gx_b, gy_b) in enumerate(chain_res):
+    # Iconic St. Petersburg grey granite spheres linked by black iron chains seated EXACTLY ON the stone promenade curb (never in grass!)
+    chain_walk_seg = [p for p in walk_res if 1135.0 <= p[0] <= 1395.0]
+    chain_res = _resample_polyline(chain_walk_seg, step=5.8) if len(chain_walk_seg) >= 2 else []
+    for ci_g, (gx_w, gy_w) in enumerate(chain_res):
+        p_n = chain_res[min(len(chain_res) - 1, ci_g + 1)] if ci_g + 1 < len(chain_res) else chain_res[max(0, ci_g - 1)]
+        dx_c, dy_c = (p_n[0] - gx_w, p_n[1] - gy_w) if ci_g + 1 < len(chain_res) else (gx_w - p_n[0], gy_w - p_n[1])
+        dl_c = max(1e-4, math.hypot(dx_c, dy_c))
+        # Offset +3.8m inland -> sits cleanly on the inner edge of the 9.6m-wide stone promenade (Z=0.62m)
+        nx_in, ny_in = -dy_c / dl_c, dx_c / dl_c
+        gx_b, gy_b = gx_w + nx_in * 3.8, gy_w + ny_in * 3.8
         _add_organic_blob(bm_alleys, gx_b, gy_b, 0.92, 0.34, 0.34, 0.34, mat_index=0, u_seg=10, v_rings=6, jitter_seed=0.0, smooth=True)
         _add_disc_prism(bm_alleys, gx_b, gy_b, 0.28, 0.24, 0.60, 0.72, segments=10, mat_side=1, mat_top=1)
         if ci_g + 1 < len(chain_res):
-            nx_b, ny_b = chain_res[ci_g + 1]
-            # Draped catenary black iron chain between neighboring granite spheres (4 sagged segments)
+            nx_w, ny_w = chain_res[ci_g + 1]
+            nx_b, ny_b = nx_w + nx_in * 3.8, ny_w + ny_in * 3.8
             p_prev = (gx_b, gy_b, 0.96)
             for s_k in range(1, 5):
                 t_c = s_k / 4.0
