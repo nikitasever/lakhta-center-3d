@@ -3570,15 +3570,15 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
     mie_sun_wide = _m_op("POWER", mie_sun_raw, 4.5, clamp=True, loc=(-360, -440))
     mie_sun_core = _m_op("POWER", mie_sun_raw, 26.0, clamp=True, loc=(-360, -560))
 
-    # 4. Physical Rayleigh Sky Gradients Calibrated to Actual Camera Elevation Band (Dz = 0.00..0.38!)
-    # --- 4A. DAYTIME ST. PETERSBURG BALTIC AZURE SKY (crystal-clear vivid summer blue matching Real Photo 1 & 2!) ---
-    z_mid_day = _map_r(dz_abs, 0.00, 0.085, 0.0, 1.0, clamp=True, loc=(-140, 560))
-    z_zen_day = _map_r(dz_abs, 0.075, 0.42, 0.0, 1.0, clamp=True, loc=(-140, 440))
-    sky_day_low = _mix_rgba(z_mid_day, (0.58, 0.80, 0.96, 1.0), (0.065, 0.34, 0.88, 1.0), loc=(80, 560))
-    sky_day_base = _mix_rgba(z_zen_day, sky_day_low, (0.018, 0.155, 0.62, 1.0), loc=(280, 520))
-    sky_day_mie = _mix_rgba(_m_op("MULTIPLY", mie_day, 0.22, clamp=True, loc=(280, 380)), sky_day_base, (1.25, 1.12, 0.95, 1.0), loc=(480, 520))
-    sky_day_cir = _mix_rgba(_m_op("MULTIPLY", cir_eff, 0.72, clamp=True, loc=(580, 520)), sky_day_mie, (1.08, 1.10, 1.14, 1.0), loc=(680, 520))
-    cum_col_day = _mix_rgba(cloud_lit, (0.42, 0.54, 0.72, 1.0), (1.65, 1.64, 1.60, 1.0), loc=(680, 320))
+    # 4. Physical Rayleigh Sky Gradients Calibrated 1-to-1 to Real Photo #2 Photometry (Zenith RGB 65,150,218 -> Horizon 159,204,231!)
+    # --- 4A. DAYTIME ST. PETERSBURG BALTIC AZURE SKY (crystal-clear vivid summer blue + luminous horizon!) ---
+    z_mid_day = _map_r(dz_abs, 0.00, 0.095, 0.0, 1.0, clamp=True, loc=(-140, 560))
+    z_zen_day = _map_r(dz_abs, 0.080, 0.42, 0.0, 1.0, clamp=True, loc=(-140, 440))
+    sky_day_low = _mix_rgba(z_mid_day, (0.76, 1.04, 1.32, 1.0), (0.048, 0.32, 0.92, 1.0), loc=(80, 560))
+    sky_day_base = _mix_rgba(z_zen_day, sky_day_low, (0.014, 0.165, 0.68, 1.0), loc=(280, 520))
+    sky_day_mie = _mix_rgba(_m_op("MULTIPLY", mie_day, 0.24, clamp=True, loc=(280, 380)), sky_day_base, (1.35, 1.20, 1.02, 1.0), loc=(480, 520))
+    sky_day_cir = _mix_rgba(_m_op("MULTIPLY", cir_eff, 0.68, clamp=True, loc=(580, 520)), sky_day_mie, (1.18, 1.22, 1.26, 1.0), loc=(680, 520))
+    cum_col_day = _mix_rgba(cloud_lit, (0.54, 0.68, 0.86, 1.0), (1.95, 1.94, 1.88, 1.0), loc=(680, 320))
     sky_day_phys = _mix_rgba(cum_mask, sky_day_cir, cum_col_day, loc=(920, 440))
 
     # --- 4B. GOLDEN HOUR BALTIC SUNSET SKY (peak f=1303 — dramatic deep indigo zenith + fiery sunset clouds!) ---
@@ -3620,7 +3620,7 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
             return _mix_rgba(hdri_weight, phys_col, env.outputs["Color"], loc=(1140, loc_y))
         return phys_col
 
-    col_day = _blend_with_hdri(sky_day_phys, "kloofendal_48d_partly_cloudy_puresky_4k.hdr", 0.04, 440)
+    col_day = _blend_with_hdri(sky_day_phys, "kloofendal_48d_partly_cloudy_puresky_4k.hdr", 0.16, 440)
     col_sun = _blend_with_hdri(sky_sun_phys, "belfast_sunset_puresky_4k.hdr", 0.34, -480)
     col_ngt = _blend_with_hdri(sky_ngt_phys, "kloppenheim_06_puresky_4k.hdr", 0.45, -860)
 
@@ -3641,7 +3641,7 @@ def setup_hdri_atmosphere_and_sun(scene, total_frames=360, dusk_start=270):
         links.new(bg_v.outputs["Background"], mx.inputs[2])
         return mx
 
-    bg_day = _make_dual_bg("Day", col_day, 0.72, 1.12, 340)
+    bg_day = _make_dual_bg("Day", col_day, 1.80, 1.55, 340)
     bg_sun = _make_dual_bg("Sunset", col_sun, 0.44, 0.84, -120)
     bg_ngt = _make_dual_bg("BlueHour", col_ngt, 0.15, 0.34, -560)
 

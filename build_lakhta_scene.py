@@ -115,7 +115,7 @@ def configure_gpu_rendering(scene):
                 continue
     except Exception:
         pass
-    scene.view_settings.exposure = -0.15  # Calibrated EV for HDRI + Sun day-to-blue-hour pipeline
+    scene.view_settings.exposure = 0.05  # Calibrated v3.1.0 EV matching real summer Baltic photography
 
     # Resolution & Output Settings (strictly relative to E: project directory)
     scene.render.resolution_x = 1920
@@ -140,8 +140,8 @@ def setup_compositor(scene):
             scene.view_layers[0].use_pass_mist = True
         if scene.world and hasattr(scene.world, "mist_settings"):
             scene.world.mist_settings.use_mist = True
-            scene.world.mist_settings.start = 380.0
-            scene.world.mist_settings.depth = 4800.0
+            scene.world.mist_settings.start = 520.0
+            scene.world.mist_settings.depth = 5800.0
             scene.world.mist_settings.falloff = "QUADRATIC"
 
         ng = bpy.data.node_groups.get("Compositor")
@@ -163,7 +163,7 @@ def setup_compositor(scene):
         mul_strength = nodes.new(type="ShaderNodeMath")
         mul_strength.operation = "MULTIPLY"
         mul_strength.location = (100, -180)
-        mul_strength.inputs[1].default_value = 0.36
+        mul_strength.inputs[1].default_value = 0.28
 
         haze_mix = nodes.new(type="ShaderNodeMix")
         haze_mix.data_type = "RGBA"

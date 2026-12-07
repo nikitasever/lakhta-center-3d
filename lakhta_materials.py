@@ -983,20 +983,20 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
     lang_open = _math_op(nodes, links, "MULTIPLY", lang_mr.outputs["Result"], wind_exp, loc=(-640, 180))
     foam_final = _math_op(nodes, links, "MAXIMUM", foam_mr.outputs["Result"], lang_open, loc=(-380, 320))
 
-    # --- REAL NEVA BAY OPTICAL ALBEDO (Nordic Baltic Steel-Blue -> Translucent Sandy Shallows -> Lacy Surf Foam) ---
+    # --- REAL NEVA BAY OPTICAL ALBEDO (Glassy Silvery-Blue Baltic Sky Mirror -> Warm Sandy Shallows -> Lacy Surf Foam) ---
     base_col = get_principled_socket(principled, "Base Color")
     if base_col:
-        c_deep = (0.008, 0.020, 0.034, 1.0) if is_lagoon else (0.009, 0.022, 0.038, 1.0)
-        c_lane = (0.014, 0.030, 0.046, 1.0) if is_lagoon else (0.016, 0.034, 0.054, 1.0)
+        c_deep = (0.015, 0.032, 0.052, 1.0) if is_lagoon else (0.018, 0.038, 0.062, 1.0)
+        c_lane = (0.024, 0.046, 0.070, 1.0) if is_lagoon else (0.028, 0.054, 0.082, 1.0)
         c_open = _mix_rgba(nodes, links, gust_ramp.outputs["Color"], c_deep, c_lane, loc=(-80, 560))
 
-        # Shallow Neva Bay translucent sandy-amber coastal water near Park 300-letiya & Krestovsky beaches
-        c_shallow = (0.024, 0.042, 0.040, 1.0) if is_lagoon else (0.068, 0.072, 0.048, 1.0)
-        shallow_w = _math_op(nodes, links, "MULTIPLY", shallow_soc, 0.90, loc=(-80, 420))
+        # Shallow Neva Bay warm sunlit sandy-amber coastal translucency near Park 300-letiya & Krestovsky beaches (matches Photo #2!)
+        c_shallow = (0.042, 0.058, 0.048, 1.0) if is_lagoon else (0.145, 0.118, 0.082, 1.0)
+        shallow_w = _math_op(nodes, links, "MULTIPLY", shallow_soc, 0.92, loc=(-80, 420))
         c_bathy = _mix_rgba(nodes, links, shallow_w, c_open, c_shallow, loc=(240, 480))
 
         # Blend lacy off-white Baltic surf foam on top
-        c_foam = (0.82, 0.85, 0.87, 1.0)
+        c_foam = (0.86, 0.88, 0.90, 1.0)
         c_final = _mix_rgba(nodes, links, foam_final, c_bathy, c_foam, loc=(580, 420))
         links.new(c_final, base_col)
 
@@ -1004,13 +1004,13 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
     if metallic:
         metallic.default_value = 0.0
 
-    # Wind-lane Roughness (0.055 calm dark-indigo slick -> 0.165 wind-roughened silvery lane, 0.72 on white surf foam!)
+    # Smooth glassy summer Baltic water Roughness (0.015..0.052 -> mirrors bright sky & luminous horizon cleanly like Photo #2!)
     roughness = get_principled_socket(principled, "Roughness")
     if roughness:
-        r_min = 0.038 if is_lagoon else 0.058
-        r_max = 0.105 if is_lagoon else 0.165
+        r_min = 0.012 if is_lagoon else 0.016
+        r_max = 0.038 if is_lagoon else 0.054
         r_wind = _mix_float(nodes, links, gust_ramp.outputs["Color"], r_min, r_max, loc=(320, 220))
-        r_final = _mix_float(nodes, links, foam_final, r_wind, 0.74, loc=(640, 220))
+        r_final = _mix_float(nodes, links, foam_final, r_wind, 0.72, loc=(640, 220))
         links.new(r_final, roughness)
 
     # True Single-Interface Air-Water Physical Fresnel (Coat=0.0 -> eliminates milky glass cloud blotches from satellite view!)
@@ -1104,35 +1104,35 @@ def _build_baltic_water_material(name: str, is_lagoon: bool = False) -> bpy.type
     cap_noise.inputs["Roughness"].default_value = 0.62
     links.new(cap_map.outputs["Vector"], cap_noise.inputs["Vector"])
 
-    # Chained 4-Stage Physical Wave Bump Hierarchy (modulated by harbor shelter & distance!)
-    sw_str = _math_op(nodes, links, "MULTIPLY", 0.14 if is_lagoon else 0.28, wind_exp, loc=(-420, -40))
+    # Chained 4-Stage Delicate Summer Baltic Wave Bump Hierarchy (preserves glassy horizon sky reflection!)
+    sw_str = _math_op(nodes, links, "MULTIPLY", 0.045 if is_lagoon else 0.085, wind_exp, loc=(-420, -40))
     bump_swell = nodes.new(type="ShaderNodeBump")
     bump_swell.location = (-160, -40)
-    bump_swell.inputs["Distance"].default_value = 0.22 if is_lagoon else 0.36
+    bump_swell.inputs["Distance"].default_value = 0.10 if is_lagoon else 0.16
     links.new(sw_str, bump_swell.inputs["Strength"])
     links.new(broad_swell.outputs["Fac"], bump_swell.inputs["Height"])
 
-    cr_str0 = _math_op(nodes, links, "MULTIPLY", 0.16 if is_lagoon else 0.30, mr_mid.outputs["Result"], loc=(-420, -240))
+    cr_str0 = _math_op(nodes, links, "MULTIPLY", 0.05 if is_lagoon else 0.09, mr_mid.outputs["Result"], loc=(-420, -240))
     cr_str = _math_op(nodes, links, "MULTIPLY", cr_str0, wind_exp, loc=(-240, -240))
     bump_cross = nodes.new(type="ShaderNodeBump")
     bump_cross.location = (120, -140)
-    bump_cross.inputs["Distance"].default_value = 0.14 if is_lagoon else 0.22
+    bump_cross.inputs["Distance"].default_value = 0.06 if is_lagoon else 0.10
     links.new(cr_str, bump_cross.inputs["Strength"])
     links.new(cross_noise.outputs["Fac"], bump_cross.inputs["Height"])
     links.new(bump_swell.outputs["Normal"], bump_cross.inputs["Normal"])
 
-    ch_str = _math_op(nodes, links, "MULTIPLY", 0.14 if is_lagoon else 0.26, mr_mid.outputs["Result"], loc=(120, -380))
+    ch_str = _math_op(nodes, links, "MULTIPLY", 0.045 if is_lagoon else 0.08, mr_mid.outputs["Result"], loc=(120, -380))
     bump_chop = nodes.new(type="ShaderNodeBump")
     bump_chop.location = (440, -240)
-    bump_chop.inputs["Distance"].default_value = 0.08 if is_lagoon else 0.12
+    bump_chop.inputs["Distance"].default_value = 0.04 if is_lagoon else 0.06
     links.new(ch_str, bump_chop.inputs["Strength"])
     links.new(chop_noise.outputs["Fac"], bump_chop.inputs["Height"])
     links.new(bump_cross.outputs["Normal"], bump_chop.inputs["Normal"])
 
-    cap_str = _math_op(nodes, links, "MULTIPLY", 0.12 if is_lagoon else 0.22, mr_close.outputs["Result"], loc=(440, -480))
+    cap_str = _math_op(nodes, links, "MULTIPLY", 0.04 if is_lagoon else 0.075, mr_close.outputs["Result"], loc=(440, -480))
     bump_cap = nodes.new(type="ShaderNodeBump")
     bump_cap.location = (780, -240)
-    bump_cap.inputs["Distance"].default_value = 0.025 if is_lagoon else 0.036
+    bump_cap.inputs["Distance"].default_value = 0.015 if is_lagoon else 0.022
     links.new(cap_str, bump_cap.inputs["Strength"])
     links.new(cap_noise.outputs["Fac"], bump_cap.inputs["Height"])
     links.new(bump_chop.outputs["Normal"], bump_cap.inputs["Normal"])
@@ -20933,16 +20933,27 @@ def _apply_real_pbr_to_mat(
     base_in = get_principled_socket(bsdf, "Base Color")
     if base_in is not None:
         if blend_existing_color and base_in.is_linked:
-            # Non-destructive detail overlay for windowed facades (keeps 100% of apartment windows & night lights!)
+            # Linear-safe normalized surface-detail MULTIPLY (ZERO dark linear OVERLAY crushing on sunlit white/brick facades!)
             orig_soc = base_in.links[0].from_socket
+            bw_ov = nodes.new("ShaderNodeRGBToBW")
+            bw_ov.location = (-80, -180)
+            links.new(col_soc, bw_ov.inputs["Color"])
+            mr_ov = nodes.new("ShaderNodeMapRange")
+            mr_ov.clamp = True
+            mr_ov.location = (40, -180)
+            mr_ov.inputs["From Min"].default_value = 0.06
+            mr_ov.inputs["From Max"].default_value = 0.42
+            mr_ov.inputs["To Min"].default_value = 0.84
+            mr_ov.inputs["To Max"].default_value = 1.14
+            links.new(bw_ov.outputs["Val"], mr_ov.inputs["Value"])
             mx_ov = nodes.new("ShaderNodeMix")
             mx_ov.data_type = "RGBA"
-            mx_ov.blend_type = "OVERLAY"
+            mx_ov.blend_type = "MULTIPLY"
             mx_ov.clamp_factor = True
-            mx_ov.location = (80, -180)
-            mx_ov.inputs["Factor"].default_value = 0.40
+            mx_ov.location = (180, -180)
+            mx_ov.inputs["Factor"].default_value = 0.85
             links.new(orig_soc, mx_ov.inputs[6])
-            links.new(col_soc, mx_ov.inputs[7])
+            links.new(mr_ov.outputs["Result"], mx_ov.inputs[7])
             links.new(mx_ov.outputs[2], base_in)
         else:
             links.new(col_soc, base_in)
@@ -21093,8 +21104,8 @@ def _upgrade_materials_to_real_pbr(materials: dict):
         ("park300_beach_sand", "baltic_fine_sand", 3.6, (0.90, 0.72, 0.42), 0.0, 1.04, 0.72, 0.86, 0.98, 0.26, False, -0.36),
         ("sandy_beach", "baltic_fine_sand", 4.0, (0.88, 0.70, 0.40), 0.0, 1.02, 0.72, 0.86, 0.98, 0.26, False, -0.36),
         # 6. Dual-Scale Real 2K Living Summer Park Lawns (`grass_ground` + `forest_ground` macro + straw/mowing stripes + 3D grass carpet!)
-        ("promenade_lawn", "park_meadow_grass", 3.0, (0.145, 0.305, 0.046), 0.0, 0.80, 0.88, 0.86, 0.98, 0.30, False, None),
-        ("terrain_biome_grass", "park_meadow_grass", 4.0, (0.135, 0.285, 0.044), 0.0, 0.84, 0.85, 0.86, 0.98, 0.32, False, None),
+        ("promenade_lawn", "park_meadow_grass", 3.0, (0.145, 0.305, 0.046), 0.0, 1.12, 0.88, 0.86, 0.98, 0.30, False, None),
+        ("terrain_biome_grass", "park_meadow_grass", 4.0, (0.135, 0.285, 0.044), 0.0, 1.08, 0.85, 0.86, 0.98, 0.32, False, None),
         # 7. Urban Courtyard Ground, Gravel & Park Towpaths
         ("urban_ground_distant", "urban_ground", 12.0, (0.28, 0.28, 0.27), 0.26, 0.86, 0.50, 0.72, 0.92, 0.26, False, None),
         ("harbor_reclamation_gravel", "urban_ground", 11.0, (0.34, 0.32, 0.29), 0.25, 0.90, 0.55, 0.74, 0.94, 0.26, False, None),

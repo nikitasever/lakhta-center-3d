@@ -771,10 +771,10 @@ def _sync_world_hdri_and_sun(scene):
         if sun_data.animation_data and sun_data.animation_data.action:
             for fc in get_action_fcurves(sun_data.animation_data.action):
                 fc.keyframe_points.clear()
-        sun_data.angle = math.radians(1.6)
+        sun_data.angle = math.radians(1.5)
         sun_keys = [
-            (1, (math.radians(52.0), math.radians(12.0), math.radians(-42.0)), 2.65, (1.0, 0.96, 0.89)),
-            (1235, (math.radians(52.0), math.radians(12.0), math.radians(-42.0)), 2.65, (1.0, 0.96, 0.89)),
+            (1, (math.radians(40.0), math.radians(10.0), math.radians(-38.0)), 5.80, (1.0, 0.965, 0.89)),
+            (1235, (math.radians(40.0), math.radians(10.0), math.radians(-38.0)), 5.80, (1.0, 0.965, 0.89)),
             (1275, (math.radians(82.0), math.radians(8.0), math.radians(-58.0)), 1.45, (1.0, 0.72, 0.40)),
             (1330, (math.radians(88.0), math.radians(5.0), math.radians(-62.0)), 1.05, (1.0, 0.60, 0.32)),
             (1365, (math.radians(100.0), math.radians(2.0), math.radians(-68.0)), 0.30, (0.58, 0.70, 0.95)),
