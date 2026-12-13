@@ -658,13 +658,20 @@ def build_scene(light_mode=None):
     except Exception as _pbr2_exc:
         print(f"[build_lakhta_scene] Stage-2 PBR note: {_pbr2_exc}")
 
+    # 8.05 Nano Banana 3 x Open-Scenes Environment Layer (14 multi-part Hero models + Macro-Anchored RNM normals + geo_imperfections)
+    try:
+        import lakhta_nb3_env_integrator
+        lakhta_nb3_env_integrator.integrate_nb3_environment(scene)
+    except Exception as _nb3_exc:
+        print(f"[build_lakhta_scene] NB3 Open-Scenes environment note: {_nb3_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
-    # externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
+    # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
         for _img in bpy.data.images:
             _fp = (_img.filepath or "").replace("\\", "/")
-            if "textures_pbr" in _fp:
-                continue  # Keep 2K CC0 PBR library external & portable via relative_remap=True!
+            if "textures_pbr" in _fp or "textures_nb3_pbr" in _fp:
+                continue  # Keep 2K CC0 & NB3 RNM PBR libraries external & portable via relative_remap=True!
             if _img.packed_file is None and _img.source == "FILE" and _img.filepath:
                 try:
                     _img.pack()
