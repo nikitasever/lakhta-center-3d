@@ -42,11 +42,12 @@ def setup_gpu(scene):
                     break
             except Exception:
                 continue
-    scene.cycles.samples = 48
+    scene.cycles.samples = 42
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.02
+    scene.render.use_persistent_data = False
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080
     scene.render.resolution_percentage = 100

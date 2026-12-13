@@ -665,6 +665,13 @@ def build_scene(light_mode=None):
     except Exception as _nb3_exc:
         print(f"[build_lakhta_scene] NB3 Open-Scenes environment note: {_nb3_exc}")
 
+    # 8.06 v5.0.0 Total World Overhaul (4K cloudy Baltic sky, JONSWAP FFT RNM water, 3D Primorsky botany & 3D 1st-line buildings)
+    try:
+        import lakhta_nb3_world_overhaul
+        lakhta_nb3_world_overhaul.apply_world_overhaul(scene)
+    except Exception as _v5_exc:
+        print(f"[build_lakhta_scene] v5.0.0 World Overhaul note: {_v5_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
