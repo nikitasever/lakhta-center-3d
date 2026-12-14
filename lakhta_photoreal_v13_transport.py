@@ -485,32 +485,100 @@ def upgrade_hero_spb_azure_bus(scene) -> dict:
     for sy in (-1.0, 1.0):
         _add_box(bm, (0.0, sy * (W_HALF - 0.08), Z_ROOF - 0.05), (11.68, 0.16, 0.14), bevel=0.055, segs=3, mat_idx=1, smooth=True)
 
-    # Sculpted single-piece aerodynamic FRONT MASK (`+X`, Volgabus-5270G style — ZERO split-box shading crease!)
-    front_rings = [
-        [(X_FRONT - 0.24, -W_HALF, 0.28), (X_FRONT - 0.24,  W_HALF, 0.28), (X_FRONT - 0.24,  W_HALF, 1.23), (X_FRONT - 0.24, -W_HALF, 1.23)],
-        [(X_FRONT + 0.02, -W_HALF + 0.05, 0.30), (X_FRONT + 0.02,  W_HALF - 0.05, 0.30), (X_FRONT + 0.02,  W_HALF - 0.04, 1.22), (X_FRONT + 0.02, -W_HALF + 0.04, 1.22)],
-        [(X_FRONT + 0.07, -W_HALF + 0.14, 0.36), (X_FRONT + 0.07,  W_HALF - 0.14, 0.36), (X_FRONT + 0.05,  W_HALF - 0.12, 1.18), (X_FRONT + 0.05, -W_HALF + 0.12, 1.18)],
-    ]
-    _add_loft(bm, front_rings, mat_idx=1, closed_ring=True, cap_start=False, cap_end=True, smooth=False)
-    # Recessed lower matte black bumper radiator air intake + subtle chrome grille accent bar
-    _add_box(bm, (X_FRONT + 0.065, 0.0, 0.43), (0.04, 1.56, 0.17), bevel=0.015, mat_idx=4)
-    _add_box(bm, (X_FRONT + 0.075, 0.0, 0.88), (0.02, 1.18, 0.032), bevel=0.008, mat_idx=10)  # sleek chrome nose trim!
+    # Sculpted single-piece aerodynamic FRONT MASK (`+X`, Volgabus-5270G style w/ TRUE 15cm rounded corners!)
+    def _rounded_rect_ring(x_center: float, y_half: float, z_lo: float, z_hi: float, x_bulge: float = 0.0, r_c: float = 0.15, seg_c: int = 4):
+        """Return an ordered closed loop (clockwise looking from +X) of (x, y, z) on a front/rear rounded-corner cross-section."""
+        pts = []
+        # Bottom edge: -Y -> +Y
+        pts.append((x_center + x_bulge * 0.65, -y_half + r_c, z_lo))
+        pts.append((x_center + x_bulge * 0.65,  y_half - r_c, z_lo))
+        # Right corner (+Y) bottom -> top (smoothly curves back in X as |y| -> y_half!)
+        for k in range(seg_c + 1):
+            ang = -math.pi * 0.5 + (math.pi * 0.5) * (k / float(seg_c))
+            cy = (y_half - r_c) + r_c * math.cos(ang)
+            cx = x_center + x_bulge * (0.65 * math.sin(ang) + 0.35) - r_c * (1.0 - math.sin(ang)) * 0.55
+            pts.append((cx, cy, z_lo + 0.02))
+        for k in range(seg_c + 1):
+            ang = (math.pi * 0.5) * (k / float(seg_c))
+            cy = (y_half - r_c) + r_c * math.cos(ang)
+            cx = x_center + x_bulge * (0.55 * math.cos(ang) + 0.45) - r_c * (1.0 - math.cos(ang)) * 0.55
+            pts.append((cx, cy, z_hi - 0.02))
+        pts.append((x_center + x_bulge * 0.60,  y_half - r_c, z_hi))
+        pts.append((x_center + x_bulge * 0.60, -y_half + r_c, z_hi))
+        return pts
+
+    # Build smooth 14cm horizontally-rounded front bumper & nose shell (`Z = 0.28 .. 1.24m`, wrapping cleanly into flanks!)
+    n_fseg = 12
+    f_r_corner = 0.165
+    f_rings = []
+    for zi, (zv, x_off, y_ins) in enumerate([
+        (0.28, -0.02, 0.045),
+        (0.35,  0.055, 0.015),
+        (0.62,  0.078, 0.000),
+        (1.06,  0.068, 0.002),
+        (1.23,  0.020, 0.012),
+    ]):
+        ring = []
+        # Walk perimeter around front nose from left flank (-Y, x=X_FRONT-0.22) around curved nose to right flank (+Y, x=X_FRONT-0.22)
+        yh = W_HALF - y_ins
+        # Left flank anchor (-Y)
+        ring.append((X_FRONT - 0.22, -yh, zv))
+        # Left front curved corner (quarter-arc radius f_r_corner)
+        for k in range(5):
+            a = math.pi * 0.5 * (k / 4.0)
+            cx = (X_FRONT + x_off - f_r_corner) + f_r_corner * math.sin(a)
+            cy = -(yh - f_r_corner) - f_r_corner * math.cos(a)
+            ring.append((cx, cy, zv))
+        # Gentle aerodynamic front nose crown across center (-Y -> +Y)
+        for k in range(1, 5):
+            u = -1.0 + 2.0 * (k / 5.0)
+            cy = u * (yh - f_r_corner)
+            cx = X_FRONT + x_off + 0.022 * (1.0 - u * u)
+            ring.append((cx, cy, zv))
+        # Right front curved corner
+        for k in range(5):
+            a = math.pi * 0.5 * (k / 4.0)
+            cx = (X_FRONT + x_off - f_r_corner) + f_r_corner * math.cos(a)
+            cy = (yh - f_r_corner) + f_r_corner * math.sin(a)
+            ring.append((cx, cy, zv))
+        # Right flank anchor (+Y)
+        ring.append((X_FRONT - 0.22, yh, zv))
+        f_rings.append(ring)
+    _add_loft(bm, f_rings, mat_idx=1, closed_ring=False, cap_start=False, cap_end=False, smooth=True)
+    # Cap front chin floor & upper cowl shelf cleanly
+    for z_cap, r_pts in ((0.28, f_rings[0]), (1.23, f_rings[-1])):
+        v_back = [bm.verts.new((X_FRONT - 0.22, p[1], z_cap)) for p in r_pts]
+        v_frnt = [bm.verts.new(p) for p in r_pts]
+        for k in range(len(r_pts) - 1):
+            try:
+                pts_q = (v_back[k], v_frnt[k], v_frnt[k+1], v_back[k+1]) if z_cap > 0.5 else (v_back[k], v_back[k+1], v_frnt[k+1], v_frnt[k])
+                f = bm.faces.new(pts_q)
+                f.material_index = 1 if z_cap > 0.5 else 4
+            except ValueError:
+                pass
+    # Smoothly rounded wrap-around A-pillars & black windshield surround (`R = 0.14m` corner columns, ZERO sharp box step!)
+    for sy in (-1.0, 1.0):
+        _add_cyl(bm, (X_FRONT - 0.11, sy * (W_HALF - 0.105), 1.96), 0.105, 0.095, 1.50, segs=14, rot=(0.0, -0.06, 0.0), mat_idx=4, smooth=True)
+    # Recessed lower matte black bumper radiator air intake + twin chrome Volgabus grille accent bars
+    _add_box(bm, (X_FRONT + 0.075, 0.0, 0.43), (0.04, 1.56, 0.17), bevel=0.015, mat_idx=4)
+    _add_box(bm, (X_FRONT + 0.092, 0.0, 0.89), (0.02, 1.18, 0.030), bevel=0.008, mat_idx=10)
+    _add_box(bm, (X_FRONT + 0.092, 0.0, 0.82), (0.02, 0.86, 0.022), bevel=0.006, mat_idx=10)
     # Angled modern black projector LED headlight pods w/ chrome parabolic rings + crisp LED DRL eyebrows + fog lamps!
     for sy in (-1.0, 1.0):
-        _add_box(bm, (X_FRONT + 0.062, sy * 0.94, 0.72), (0.05, 0.46, 0.21), rot=(0.0, 0.0, sy * -0.10), bevel=0.018, mat_idx=4)
+        _add_box(bm, (X_FRONT + 0.072, sy * 0.92, 0.72), (0.05, 0.46, 0.21), rot=(0.0, 0.0, sy * -0.14), bevel=0.022, segs=3, mat_idx=4, smooth=True)
         # Dual round chrome projector lamp housings inside black bezel!
-        _add_cyl(bm, (X_FRONT + 0.088, sy * 0.86, 0.72), 0.055, 0.055, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
-        _add_cyl(bm, (X_FRONT + 0.094, sy * 0.86, 0.72), 0.038, 0.038, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
-        _add_cyl(bm, (X_FRONT + 0.088, sy * 1.01, 0.73), 0.048, 0.048, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
-        _add_cyl(bm, (X_FRONT + 0.094, sy * 1.01, 0.73), 0.032, 0.032, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        _add_cyl(bm, (X_FRONT + 0.096, sy * 0.84, 0.72), 0.055, 0.055, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
+        _add_cyl(bm, (X_FRONT + 0.102, sy * 0.84, 0.72), 0.038, 0.038, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        _add_cyl(bm, (X_FRONT + 0.092, sy * 0.99, 0.73), 0.048, 0.048, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
+        _add_cyl(bm, (X_FRONT + 0.098, sy * 0.99, 0.73), 0.032, 0.032, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
         # Thin modern white LED DRL eyebrow strip along bottom of headlight pod + amber side blinker!
-        _add_box(bm, (X_FRONT + 0.088, sy * 0.94, 0.64), (0.02, 0.40, 0.024), rot=(0.0, 0.0, sy * -0.10), mat_idx=7)
-        _add_box(bm, (X_FRONT + 0.072, sy * 1.15, 0.74), (0.035, 0.07, 0.14), bevel=0.008, mat_idx=9)
+        _add_box(bm, (X_FRONT + 0.094, sy * 0.92, 0.64), (0.02, 0.40, 0.024), rot=(0.0, 0.0, sy * -0.14), mat_idx=7)
+        _add_box(bm, (X_FRONT + 0.064, sy * 1.13, 0.74), (0.035, 0.07, 0.14), rot=(0.0, 0.0, sy * -0.35), bevel=0.010, mat_idx=9)
         # Recessed lower round fog lamp in chrome ring
-        _add_cyl(bm, (X_FRONT + 0.082, sy * 0.98, 0.45), 0.064, 0.064, 0.024, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
-        _add_cyl(bm, (X_FRONT + 0.088, sy * 0.98, 0.45), 0.044, 0.044, 0.020, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
-    # Front curved panoramic raked windshield + black frit surround + EXACT 6:1 LED destination display!
-    _add_box(bm, (X_FRONT - 0.14, 0.0, 2.00), (0.16, 2.48, 1.54), rot=(0.0, -0.06, 0.0), bevel=0.03, mat_idx=4)
+        _add_cyl(bm, (X_FRONT + 0.088, sy * 0.95, 0.45), 0.064, 0.064, 0.024, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
+        _add_cyl(bm, (X_FRONT + 0.094, sy * 0.95, 0.45), 0.044, 0.044, 0.020, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+    # Front curved panoramic raked windshield + black frit backing + EXACT 6:1 LED destination display!
+    _add_box(bm, (X_FRONT - 0.15, 0.0, 2.00), (0.14, 2.36, 1.50), rot=(0.0, -0.06, 0.0), bevel=0.03, mat_idx=4)
     # Panoramic front glass pane (outward normal +X!)
     _add_uv_quad(
         bm,
@@ -532,21 +600,21 @@ def upgrade_hero_spb_azure_bus(scene) -> dict:
          (3.87, -W_HALF + 0.03, 2.48), (2.55, -W_HALF + 0.03, 2.48)],
         [(0, 0.25), (1, 0.25), (1, 0.75), (0, 0.75)], mat_idx=5
     )
-    # Crisp clean front roof visor header (flat-shaded bevels so zero smooth pillow artifacts!)
-    _add_box(bm, (X_FRONT - 0.16, 0.0, 2.83), (0.34, 2.48, 0.22), bevel=0.04, segs=2, mat_idx=1, smooth=False)
+    # Smoothly rounded fiberglass aerodynamic front roof visor brow (`12cm` radius rounding into roof crown!)
+    _add_box(bm, (X_FRONT - 0.18, 0.0, 2.83), (0.36, 2.50, 0.25), bevel=0.10, segs=4, mat_idx=1, smooth=True)
     for sy in (-0.88, 0.88):
-        _add_box(bm, (X_FRONT - 0.01, sy, 2.84), (0.04, 0.10, 0.04), bevel=0.008, mat_idx=9)
+        _add_box(bm, (X_FRONT - 0.01, sy, 2.83), (0.04, 0.10, 0.04), bevel=0.008, mat_idx=9)
     # Front Russian St. Petersburg License Plate (`А 778 ВЕ 198 RUS`, left=-Y -> right=+Y, normal=+X!)
-    _add_box(bm, (X_FRONT + 0.078, 0.0, 0.56), (0.02, 0.54, 0.125), bevel=0.004, mat_idx=4)
+    _add_box(bm, (X_FRONT + 0.094, 0.0, 0.56), (0.02, 0.54, 0.125), bevel=0.004, mat_idx=4)
     _add_uv_quad(
         bm,
-        [(X_FRONT + 0.092, -0.26, 0.504), (X_FRONT + 0.092, 0.26, 0.504),
-         (X_FRONT + 0.092, 0.26, 0.616), (X_FRONT + 0.092, -0.26, 0.616)],
+        [(X_FRONT + 0.108, -0.26, 0.504), (X_FRONT + 0.108, 0.26, 0.504),
+         (X_FRONT + 0.108, 0.26, 0.616), (X_FRONT + 0.108, -0.26, 0.616)],
         [(0, 0), (1, 0), (1, 1), (0, 1)], mat_idx=6
     )
 
-    # Sculpted clean REAR MASK (`-X`, crisp flat-shaded bevels so zero corner specular smudge!)
-    _add_box(bm, (X_REAR + 0.12, 0.0, 1.61), (0.32, 2.51, 2.66), bevel=0.045, segs=2, mat_idx=1, smooth=False)
+    # Sculpted rounded REAR MASK (`-X`, smooth 12cm vertical/top corner radii matching real Volgabus-5270G!)
+    _add_box(bm, (X_REAR + 0.16, 0.0, 1.61), (0.40, 2.52, 2.66), bevel=0.12, segs=4, mat_idx=1, smooth=True)
     # Recessed rear dark window + rear route LED sign + engine cooling louver slats
     _add_box(bm, (X_REAR - 0.01, 0.0, 2.34), (0.06, 1.88, 0.68), bevel=0.02, mat_idx=4)
     _add_uv_quad(

@@ -718,6 +718,16 @@ def build_scene(light_mode=None):
     except Exception as _v64_exc:
         print(f"[build_lakhta_scene] v6.4.0 Lighthouse/Crowd note: {_v64_exc}")
 
+    # 8.11 v6.5.0 Street-Level & Primorsky Architecture Polish
+    #      (Rounded Volgabus-5270G corners, worn tire-track asphalt, weathered granite sidewalk,
+    #       visible GOST white+yellow zebra crosswalks, 3D storm grates/manholes, lush July Linden
+    #       boulevard, summer commuters, Primorsky terracotta-brick variety, sky-catching windows & 3D rooftops!)
+    try:
+        import lakhta_photoreal_v16_street_facades
+        lakhta_photoreal_v16_street_facades.apply_v16_street_and_facades_photoreal(scene)
+    except Exception as _v65_exc:
+        print(f"[build_lakhta_scene] v6.5.0 Street/Facades note: {_v65_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
