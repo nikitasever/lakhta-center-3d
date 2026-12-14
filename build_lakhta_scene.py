@@ -700,13 +700,23 @@ def build_scene(light_mode=None):
         print(f"[build_lakhta_scene] v6.1.0/v6.2.0 Transport/Gulf note: {_v61_exc}")
 
     # 8.09 v6.3.0 World Polish (Zero-Step Rayleigh+NB3 Sky, Physical Distance Aerial Perspective Haze,
-    #      Blotch-Free July Lawn + Distance-Faded 3D Turf + Natural Shrubs, Dry NB3 Beach + Rapakivi Boulders,
+    #      Blotch-Free July Lawn + Natural Shrubs, Dry NB3 Beach + Rapakivi Boulders,
     #      Grounded Beach Benches, De-Collided Boardwalk & Naturalized Coastal Woodland!)
     try:
         import lakhta_photoreal_v14_world_polish
         lakhta_photoreal_v14_world_polish.apply_v14_world_polish(scene)
     except Exception as _v63_exc:
         print(f"[build_lakhta_scene] v6.3.0 World Polish note: {_v63_exc}")
+
+    # 8.10 v6.4.0 Lighthouse Column, Sparkling Fountain, Forged 3D Chain Links & July Summer Crowd
+    #      (Light-grey granite stepped pedestal, lime-salt column drip streaks, Baltic compass spire,
+    #       sparkling bright-white fountain jets & splash mist, interlocking 3D forged chain links,
+    #       parked 3D bicycles, Object-Z vibrant July summer outfits & beachgoers/towels/parasols!)
+    try:
+        import lakhta_photoreal_v15_lighthouse_crowd
+        lakhta_photoreal_v15_lighthouse_crowd.apply_v15_lighthouse_crowd_photoreal(scene)
+    except Exception as _v64_exc:
+        print(f"[build_lakhta_scene] v6.4.0 Lighthouse/Crowd note: {_v64_exc}")
 
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)

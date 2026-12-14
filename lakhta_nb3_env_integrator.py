@@ -421,10 +421,9 @@ def integrate_nb3_environment(scene=None) -> dict:
     for yx, yy, yz, yyaw in yacht_spots:
         spawn("09_Bay_Sailing_Yacht", (yx, yy, yz), yaw=yyaw)
 
-    # 10: 2 Hercules Yacht Club Wooden Lattice Lighthouses + Mooring Bollards with 3D Rope
-    #     Placed cleanly on western marina breakwater approach & Park 300 timber observation jetty tip!
+    # 10: Authentic Hercules Yacht Club Wooden Lattice Lighthouse + Mooring Bollards with 3D Rope
+    #     Placed strictly on western marina breakwater approach (removed non-authentic Park 300 beach pier instance in v6.4.0!)
     spawn("10_Hercules_Wooden_Lighthouse", (-642.0, -352.0, 1.85), yaw=0.45)
-    spawn("10_Hercules_Wooden_Lighthouse", (1304.0, -790.0, 1.40), yaw=-0.55, scale=0.72)
 
     # 13: Circular Glass-and-Granite Coastal Observation Pavilion & Riprap Ring on Western Park 300 Cape
     spawn("13_Flagpole_Pavilion_Base", (622.0, -442.0, 0.35), yaw=0.35, scale=0.82)
