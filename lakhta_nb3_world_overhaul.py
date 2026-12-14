@@ -418,10 +418,10 @@ def _blend_nb3_detail_albedo(
         mul.data_type = "RGBA"
         mul.blend_type = "MULTIPLY"
         mul.location = (bsdf.location.x - 160, bsdf.location.y + 520)
-        mul.inputs["Factor"].default_value = 0.88
-        nt.links.new(gam.outputs["Color"], mul.inputs["A"])
-        nt.links.new(ramp.outputs["Color"], mul.inputs["B"])
-        out_sock = mul.outputs["Result"]
+        mul.inputs[0].default_value = 0.88
+        nt.links.new(gam.outputs["Color"], mul.inputs[6])
+        nt.links.new(ramp.outputs["Color"], mul.inputs[7])
+        out_sock = mul.outputs[2]
 
     bc_in = bsdf.inputs["Base Color"]
     if factor >= 0.99:
@@ -432,13 +432,13 @@ def _blend_nb3_detail_albedo(
         mix.name = "NB3_V5_MEADOW_Mix"
         mix.data_type = "RGBA"
         mix.location = (bsdf.location.x - 80, bsdf.location.y + 260)
-        mix.inputs["Factor"].default_value = factor
+        mix.inputs[0].default_value = factor
         if bc_in.is_linked:
-            nt.links.new(bc_in.links[0].from_socket, mix.inputs["A"])
+            nt.links.new(bc_in.links[0].from_socket, mix.inputs[6])
         else:
-            mix.inputs["A"].default_value = tuple(bc_in.default_value)
-        nt.links.new(out_sock, mix.inputs["B"])
-        nt.links.new(mix.outputs["Result"], bc_in)
+            mix.inputs[6].default_value = tuple(bc_in.default_value)
+        nt.links.new(out_sock, mix.inputs[7])
+        nt.links.new(mix.outputs[2], bc_in)
 
 
 # =============================================================================

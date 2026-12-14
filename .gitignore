@@ -27,6 +27,10 @@ renders_phase2_audit/
 renders_sprint6_landmarks/
 renders_sprint8_2km/
 renders_sprint9_activity/
+renders_nb3_turntables/
+nb3_buildings/
+nb3_trees/
+nb3_environment_refs/
 render_*.png
 test_*.png
 *.mp4

@@ -672,6 +672,22 @@ def build_scene(light_mode=None):
     except Exception as _v5_exc:
         print(f"[build_lakhta_scene] v5.0.0 World Overhaul note: {_v5_exc}")
 
+    # 8.07 v6.0.0 Photo-Match & Native NB3 Forest/Buildings Photorealism Pass
+    #      (360 July Baltic Sky Dome, AgX Punchy 12:1 Sun, Mowed Turf, Dark Salt-Streaked Lighthouse Column,
+    #       Smart Plaza Slabs + Otsev Paths, 1:1 4-View NB3 Primorsky Buildings, 6-Species/14-Variant Micro-Leaf
+    #       NB3 Forest + Spiky Hybrid Blue-Green Spruces, Chain Bollards, Traffic & Summer Crowd!)
+    try:
+        import lakhta_photomatch_v7_trees
+        import lakhta_nb3_buildings_arch
+        import lakhta_nb3_park_trees
+        import lakhta_photoreal_v11_master
+        lakhta_photomatch_v7_trees.apply_v7_breakthrough(scene)
+        lakhta_nb3_buildings_arch.upgrade_primorsky_buildings_with_nb3(scene)
+        lakhta_nb3_park_trees.upgrade_park300_with_nb3_volumetric_trees(scene)
+        lakhta_photoreal_v11_master.apply_v11_photoreal_master(scene)
+    except Exception as _v6_exc:
+        print(f"[build_lakhta_scene] v6.0.0 Photorealism note: {_v6_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
@@ -700,7 +716,7 @@ def build_scene(light_mode=None):
     except Exception:
         pass
     blend_path = os.path.join(PROJECT_DIR, "lakhta_center_construction.blend")
-    bpy.ops.wm.save_as_mainfile(filepath=blend_path, relative_remap=True)
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, relative_remap=True, compress=True)
     print(f"\n[SUCCESS] Master scene saved to: {blend_path}")
 
     return blend_path
