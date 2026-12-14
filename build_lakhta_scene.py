@@ -739,6 +739,17 @@ def build_scene(light_mode=None):
     except Exception as _v66_exc:
         print(f"[build_lakhta_scene] v6.6.0 Micro-Realism note: {_v66_exc}")
 
+    # 8.13 v6.7.0 Cinema Horizon, Backlit NB3 Leaf Translucency & Lakhta Scandinavian Gardens NB3 Trees
+    #      (Replaces legacy triangular origami trees in Lakhta's 17 Scandinavian Gardens w/ NB3 3D volumetric
+    #       Silver Birches & Lindens, splices alpha-masked backlit sunlit translucency across all 14 NB3_V12_Leaf_*
+    #       materials, animates V14_Aerial_Perspective_Haze across Day/GoldenHour/Night for an infinite seamless
+    #       Baltic horizon, calms Olgino night pines & seats real photoscanned summer parents beside the stroller!)
+    try:
+        import lakhta_photoreal_v18_cinema_horizon_and_gardens
+        lakhta_photoreal_v18_cinema_horizon_and_gardens.apply_v18_cinema_horizon_and_gardens(scene)
+    except Exception as _v67_exc:
+        print(f"[build_lakhta_scene] v6.7.0 Cinema/Gardens note: {_v67_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
