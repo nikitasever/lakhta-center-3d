@@ -688,6 +688,18 @@ def build_scene(light_mode=None):
     except Exception as _v6_exc:
         print(f"[build_lakhta_scene] v6.0.0 Photorealism note: {_v6_exc}")
 
+    # 8.08 v6.1.0 Gulf of Finland & Transport Photorealism Overhaul
+    #      (BVHTree Neva Bay Bathymetry + UVMap Dual-Scale NB3 Wavelets + Lacy Surf/Kelvin Wakes + Z=-0.60 Wet Beach,
+    #       Flagship Volgabus-5270G Azure City Bus w/ 3D Cabin & LED 134, 42 Clearcoat Auto Paints + RU Plates,
+    #       Meteor 120R Hydrofoil, 12m Baltic Cruising Yachts & Seamless NB3 St. Petersburg Road Asphalt!)
+    try:
+        import lakhta_photoreal_v13_gulf_bay
+        import lakhta_photoreal_v13_transport
+        lakhta_photoreal_v13_gulf_bay.apply_v13_gulf_bay_photoreal(scene)
+        lakhta_photoreal_v13_transport.apply_v13_transport_photoreal(scene)
+    except Exception as _v61_exc:
+        print(f"[build_lakhta_scene] v6.1.0 Transport/Gulf note: {_v61_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
