@@ -688,17 +688,25 @@ def build_scene(light_mode=None):
     except Exception as _v6_exc:
         print(f"[build_lakhta_scene] v6.0.0 Photorealism note: {_v6_exc}")
 
-    # 8.08 v6.1.0 Gulf of Finland & Transport Photorealism Overhaul
-    #      (BVHTree Neva Bay Bathymetry + UVMap Dual-Scale NB3 Wavelets + Lacy Surf/Kelvin Wakes + Z=-0.60 Wet Beach,
-    #       Flagship Volgabus-5270G Azure City Bus w/ 3D Cabin & LED 134, 42 Clearcoat Auto Paints + RU Plates,
-    #       Meteor 120R Hydrofoil, 12m Baltic Cruising Yachts & Seamless NB3 St. Petersburg Road Asphalt!)
+    # 8.08 v6.1.0 / v6.2.0 Gulf of Finland & Transport Photorealism Overhaul
+    #      (KDTree Neva Bay Bathymetry + Physical Refracted Sandy Seabed + 3D Gerstner Swells + High-Contrast Cat's Paws
+    #       + Broken Scalloped Surf + Flagship Volgabus-5270G Azure City Bus + 42 Clearcoat Auto Paints + Meteor 120R + Yachts)
     try:
         import lakhta_photoreal_v13_gulf_bay
         import lakhta_photoreal_v13_transport
         lakhta_photoreal_v13_gulf_bay.apply_v13_gulf_bay_photoreal(scene)
         lakhta_photoreal_v13_transport.apply_v13_transport_photoreal(scene)
     except Exception as _v61_exc:
-        print(f"[build_lakhta_scene] v6.1.0 Transport/Gulf note: {_v61_exc}")
+        print(f"[build_lakhta_scene] v6.1.0/v6.2.0 Transport/Gulf note: {_v61_exc}")
+
+    # 8.09 v6.3.0 World Polish (Zero-Step Rayleigh+NB3 Sky, Physical Distance Aerial Perspective Haze,
+    #      Blotch-Free July Lawn + Distance-Faded 3D Turf + Natural Shrubs, Dry NB3 Beach + Rapakivi Boulders,
+    #      Grounded Beach Benches, De-Collided Boardwalk & Naturalized Coastal Woodland!)
+    try:
+        import lakhta_photoreal_v14_world_polish
+        lakhta_photoreal_v14_world_polish.apply_v14_world_polish(scene)
+    except Exception as _v63_exc:
+        print(f"[build_lakhta_scene] v6.3.0 World Polish note: {_v63_exc}")
 
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
