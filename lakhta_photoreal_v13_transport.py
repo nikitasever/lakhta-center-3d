@@ -563,20 +563,32 @@ def upgrade_hero_spb_azure_bus(scene) -> dict:
     _add_box(bm, (X_FRONT + 0.075, 0.0, 0.43), (0.04, 1.56, 0.17), bevel=0.015, mat_idx=4)
     _add_box(bm, (X_FRONT + 0.092, 0.0, 0.89), (0.02, 1.18, 0.030), bevel=0.008, mat_idx=10)
     _add_box(bm, (X_FRONT + 0.092, 0.0, 0.82), (0.02, 0.86, 0.022), bevel=0.006, mat_idx=10)
-    # Angled modern black projector LED headlight pods w/ chrome parabolic rings + crisp LED DRL eyebrows + fog lamps!
+    # Angled modern black projector LED headlight pods w/ deep chrome parabolic bowls, glossy projector lenses,
+    # clear outer polycarbonate headlamp cover glass + crisp LED DRL eyebrows + recessed fog lamps!
     for sy in (-1.0, 1.0):
-        _add_box(bm, (X_FRONT + 0.072, sy * 0.92, 0.72), (0.05, 0.46, 0.21), rot=(0.0, 0.0, sy * -0.14), bevel=0.022, segs=3, mat_idx=4, smooth=True)
-        # Dual round chrome projector lamp housings inside black bezel!
-        _add_cyl(bm, (X_FRONT + 0.096, sy * 0.84, 0.72), 0.055, 0.055, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
-        _add_cyl(bm, (X_FRONT + 0.102, sy * 0.84, 0.72), 0.038, 0.038, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
-        _add_cyl(bm, (X_FRONT + 0.092, sy * 0.99, 0.73), 0.048, 0.048, 0.022, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
-        _add_cyl(bm, (X_FRONT + 0.098, sy * 0.99, 0.73), 0.032, 0.032, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        _add_box(bm, (X_FRONT + 0.068, sy * 0.92, 0.72), (0.055, 0.46, 0.21), rot=(0.0, 0.0, sy * -0.14), bevel=0.022, segs=3, mat_idx=4, smooth=True)
+        # Dual deep chrome parabolic reflector bowls + inner dark optical projector rings + bright LED cores!
+        _add_cyl(bm, (X_FRONT + 0.094, sy * 0.84, 0.72), 0.058, 0.044, 0.028, segs=18, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
+        _add_cyl(bm, (X_FRONT + 0.098, sy * 0.84, 0.72), 0.036, 0.032, 0.020, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
+        _add_cyl(bm, (X_FRONT + 0.102, sy * 0.84, 0.72), 0.026, 0.022, 0.018, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        _add_cyl(bm, (X_FRONT + 0.090, sy * 0.99, 0.73), 0.050, 0.038, 0.026, segs=18, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
+        _add_cyl(bm, (X_FRONT + 0.094, sy * 0.99, 0.73), 0.030, 0.026, 0.018, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
+        _add_cyl(bm, (X_FRONT + 0.098, sy * 0.99, 0.73), 0.022, 0.018, 0.016, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
         # Thin modern white LED DRL eyebrow strip along bottom of headlight pod + amber side blinker!
-        _add_box(bm, (X_FRONT + 0.094, sy * 0.92, 0.64), (0.02, 0.40, 0.024), rot=(0.0, 0.0, sy * -0.14), mat_idx=7)
+        _add_box(bm, (X_FRONT + 0.094, sy * 0.92, 0.64), (0.018, 0.40, 0.022), rot=(0.0, 0.0, sy * -0.14), mat_idx=7)
         _add_box(bm, (X_FRONT + 0.064, sy * 1.13, 0.74), (0.035, 0.07, 0.14), rot=(0.0, 0.0, sy * -0.35), bevel=0.010, mat_idx=9)
-        # Recessed lower round fog lamp in chrome ring
-        _add_cyl(bm, (X_FRONT + 0.088, sy * 0.95, 0.45), 0.064, 0.064, 0.024, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
-        _add_cyl(bm, (X_FRONT + 0.094, sy * 0.95, 0.45), 0.044, 0.044, 0.020, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        # Flush glossy clear polycarbonate headlamp cover lens over entire pod!
+        _add_box(bm, (X_FRONT + 0.109, sy * 0.92, 0.72), (0.010, 0.44, 0.19), rot=(0.0, 0.0, sy * -0.14), bevel=0.004, mat_idx=3, smooth=True)
+        # Recessed lower round fog lamp in chrome ring + optical glass cover
+        _add_cyl(bm, (X_FRONT + 0.086, sy * 0.95, 0.45), 0.066, 0.056, 0.026, segs=18, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
+        _add_cyl(bm, (X_FRONT + 0.092, sy * 0.95, 0.45), 0.048, 0.038, 0.020, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=10)
+        _add_cyl(bm, (X_FRONT + 0.096, sy * 0.95, 0.45), 0.028, 0.024, 0.016, segs=14, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=7)
+        _add_cyl(bm, (X_FRONT + 0.104, sy * 0.95, 0.45), 0.052, 0.050, 0.008, segs=16, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=3)
+    # Sculpted Twin Pantograph Windshield Wipers resting flush along bottom windshield cowl!
+    for wy, dir_y in ((-0.52, 1.0), (0.52, -1.0)):
+        _add_cyl(bm, (X_FRONT + 0.005, wy, 1.24), 0.026, 0.022, 0.05, segs=10, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=4)
+        _add_strut(bm, (X_FRONT + 0.018, wy, 1.25), (X_FRONT - 0.008, wy + dir_y * 0.36, 1.54), radius=0.012, segs=6, mat_idx=4)
+        _add_strut(bm, (X_FRONT - 0.010, wy + dir_y * 0.08, 1.48), (X_FRONT - 0.014, wy + dir_y * 0.68, 1.62), radius=0.010, segs=6, mat_idx=4)
     # Front curved panoramic raked windshield + black frit backing + EXACT 6:1 LED destination display!
     _add_box(bm, (X_FRONT - 0.15, 0.0, 2.00), (0.14, 2.36, 1.50), rot=(0.0, -0.06, 0.0), bevel=0.03, mat_idx=4)
     # Panoramic front glass pane (outward normal +X!)

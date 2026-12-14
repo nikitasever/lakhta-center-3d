@@ -728,6 +728,17 @@ def build_scene(light_mode=None):
     except Exception as _v65_exc:
         print(f"[build_lakhta_scene] v6.5.0 Street/Facades note: {_v65_exc}")
 
+    # 8.12 v6.6.0 Micro-Realism Final Polish
+    #      (Fractured angular Rapakivi boulders + tide-line sand relief, airy backlit translucent foliage +
+    #       organic spruces + misty Olgino horizon, glossy wet granite fountain splash-ring + seated visitors
+    #       & baby stroller, lawn border kerb, paving bands, GOST tactile tiles, bike rack, bus-stop timetable,
+    #       bus-lane A, ground-floor retail awnings & Volgabus glass headlamp optical covers!)
+    try:
+        import lakhta_photoreal_v17_microrealism_polish
+        lakhta_photoreal_v17_microrealism_polish.apply_v17_microrealism_polish(scene)
+    except Exception as _v66_exc:
+        print(f"[build_lakhta_scene] v6.6.0 Micro-Realism note: {_v66_exc}")
+
     # 8A. Pack imported small assets (e.g. pedestrian textures) inside .blend while keeping 2K CC0 `textures_pbr/`
     # and `textures_nb3_pbr/` externally linked via portable relative paths (`//textures_pbr/...`, zero disk/blend duplication!)
     try:
