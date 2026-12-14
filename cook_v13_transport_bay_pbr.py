@@ -26,6 +26,7 @@ OUT   = ROOT / "textures_pbr" / "nb3_v13_transport_bay"
 SRC_WATER   = BRAIN / "baltic_water_seamless_texture_1797228712434.jpg"
 SRC_FOAM    = BRAIN / "baltic_sea_foam_tileable_v2_1797228731844.jpg"
 SRC_ASPHALT = BRAIN / "primorsky_asphalt_seamless_1797228714148.jpg"
+SRC_SEABED  = BRAIN / "baltic_seabed_seamless_1797233009520.jpg"
 
 
 def make_seamless_crossfade(arr: np.ndarray, border_frac: float = 0.16) -> np.ndarray:
@@ -282,11 +283,26 @@ def cook_spb_vehicle_decals():
     save_png(np.asarray(sim, dtype=np.uint8), d / "sail_dacron_panel.png")
 
 
+def cook_baltic_seabed():
+    if not SRC_SEABED.exists():
+        print("[COOK_V13] SRC_SEABED missing, skipping.")
+        return
+    im = Image.open(SRC_SEABED).convert("RGB").resize((1024, 1024), Image.LANCZOS)
+    arr = np.asarray(im, dtype=np.float32) / 255.0
+    arr = make_seamless_crossfade(arr, border_frac=0.14)
+    lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    nrm = sobel_normal_from_height(lum, strength=4.0)
+    d = OUT / "baltic_seabed"
+    save_png(np.clip(arr * 255, 0, 255).astype(np.uint8), d / "albedo.png")
+    save_png(nrm, d / "normal.png")
+
+
 def main():
-    print("[COOK_V13] Cooking seamless v6.1.0 Transport & Gulf of Finland PBR maps...")
+    print("[COOK_V13] Cooking seamless v6.1.0/v6.2.0 Transport & Gulf of Finland PBR maps...")
     cook_baltic_water_ripples()
     cook_baltic_sea_foam()
     cook_primorsky_asphalt()
+    cook_baltic_seabed()
     cook_spb_vehicle_decals()
     print("[COOK_V13] ALL DONE!")
 
